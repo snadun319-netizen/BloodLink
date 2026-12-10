@@ -50,6 +50,12 @@ and province are already supported by migration 009. Outreach matches by coordin
 and request radius, rather than district labels or an assigned blood bank. Development
 test profiles can be populated separately with `npm run seed:donors` (see backend README).
 
+`migration_013_donor_suspension_requests.sql` stores district-scoped suspension
+requests and their super admin review history. One pending request per donor is
+enforced by a partial unique index. Applying it leaves existing donor account
+statuses, sessions and records unchanged. Run `npm run migrate` from `backend`
+before starting the updated API.
+
 Run the API with a limited database role, not a PostgreSQL superuser. Use a separate
 migration owner and a separate CREATEDB-capable test account. Production backups, database
 TLS, document access control, retention policies, and monitoring require deployment setup.

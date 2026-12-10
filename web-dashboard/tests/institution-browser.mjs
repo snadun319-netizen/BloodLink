@@ -50,6 +50,7 @@ try {
   const donorId = await user('donor@example.test', 'donor');
   await pool.query(`INSERT INTO donor_profiles(user_id,full_name,blood_group,blood_group_verified,phone,latitude,longitude,consent_status,consent_recorded_at,availability_updated_at)
     VALUES ($1,'Test Donor','O-',true,'+94771234567',6.6801,80.4001,'granted',NOW(),NOW())`, [donorId]);
+  await pool.query('UPDATE donor_profiles SET district=$2 WHERE user_id=$1', [donorId, 'Ratnapura']);
   for (const [i, group] of ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].entries()) {
     const units = [42, 8, 31, 3, 18, 2, 55, 7][i];
     await pool.query('INSERT INTO blood_stocks(organization_id,blood_group,available_units,status) VALUES($1,$2,$3,$4)', [bankA, group, units, units <= 2 ? 'Critical' : units < 10 ? 'Low' : 'Normal']);
@@ -58,11 +59,115 @@ try {
   await new Promise(resolve => apiServer.listen(0, '127.0.0.1', resolve));
   const apiBase = `http://127.0.0.1:${apiServer.address().port}/api`;
   const resetLimits = () => { for (const limiter of Object.values(require('./dist/middleware/rateLimiter.middleware'))) limiter.resetKey('127.0.0.1'); };
+  async function rawApi(route, token, body, method = body ? 'POST' : 'GET') {
+    resetLimits();
+    const response = await fetch(apiBase + route, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, ...(body && { body: JSON.stringify(body) }) });
+    return { status: response.status, data: await response.json() };
+  }
   async function api(route, token, body) {
     resetLimits(); const response = await fetch(apiBase + route, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, ...(body && { body: JSON.stringify(body) }) });
     const data = await response.json(); assert.ok(response.ok, `API ${route} returned ${response.status}: ${JSON.stringify(data)}`); return data;
   }
   const donorSession = await api('/auth/login', null, { email: 'donor@example.test', password });
+  // Exercise directory scope, pagination and global account controls against real HTTP/PostgreSQL.
+  const bankSession = await api('/auth/login', null, { email: 'bank.b@example.test', password });
+  const foreignId = await user('outside@example.test', 'donor');
+  await pool.query("INSERT INTO donor_profiles(user_id,full_name,blood_group,district,phone) VALUES ($1,'Outside Donor','B+','Jaffna','+94779998888')", [foreignId]);
+  for (let i = 1; i <= 24; i++) {
+    const id = await user('local.' + i + '@example.test', 'donor');
+    await pool.query("INSERT INTO donor_profiles(user_id,full_name,blood_group,district) VALUES ($1,$2,'O+','Ratnapura')", [id, 'Local Donor ' + String(i).padStart(2, '0')]);
+  }
+  const localFirst = await api('/institution/donors', bankSession.accessToken);
+  assert.equal(localFirst.total, 25); assert.equal(localFirst.donors.length, 20); assert.equal(localFirst.can_manage, true);
+  const localSecond = await api('/institution/donors?page=2', bankSession.accessToken);
+  assert.equal(localSecond.donors.length, 5);
+  assert.ok(localFirst.donors.every(d => d.district === 'Ratnapura'));
+  assert.ok(!localSecond.donors.some(d => localFirst.donors.some(first => first.id === d.id)));
+  assert.equal((await api('/institution/donors?search=Outside', bankSession.accessToken)).total, 0);
+  assert.equal((await api('/institution/donors?search=Test%20Donor', bankSession.accessToken)).donors[0].id, donorId);
+  assert.equal((await api('/institution/donors?search=077123', bankSession.accessToken)).total, 0);
+  assert.equal((await api('/institution/donors?search=%2B94771234567', bankSession.accessToken)).donors[0].id, donorId);
+  assert.equal((await api('/institution/donors?search=0771234567', bankSession.accessToken)).donors[0].id, donorId);
+  assert.equal((await api('/institution/donors?search=%23' + foreignId, bankSession.accessToken)).donors[0].id, foreignId);
+  assert.equal((await api('/institution/donors?search=' + foreignId, bankSession.accessToken)).total, 1);
+  assert.equal((await api('/institution/donors?bloodGroup=O%2B', bankSession.accessToken)).total, 24);
+  assert.equal((await api('/institution/donors?page=999', bankSession.accessToken)).page, 2);
+  assert.equal((await rawApi('/institution/donors?page=0', bankSession.accessToken)).status, 400);
+  assert.equal((await rawApi('/institution/donors?status=invalid', bankSession.accessToken)).status, 400);
+  assert.equal((await rawApi('/institution/donors?search=one&search=two', bankSession.accessToken)).status, 400);
+  assert.equal((await rawApi('/institution/donors', donorSession.accessToken)).status, 403);
+  assert.equal((await rawApi('/institution/donors')).status, 401);
+  const foreignSession = await api('/auth/login', null, { email: 'outside@example.test', password });
+  const privateAlert = await api('/institution/health-alerts', bankSession.accessToken, { donorId: foreignId, subject: 'Private follow-up', message: 'Please contact the blood bank.' });
+  assert.ok(privateAlert.alert.id);
+  const foreignNotice = (await api('/notifications', foreignSession.accessToken)).find(n => n.hasPrivateMessage);
+  assert.ok(foreignNotice);
+  assert.equal((await api('/notifications/' + foreignNotice.id + '/health-message', foreignSession.accessToken)).alert.subject, 'Private follow-up');
+  assert.equal((await rawApi('/notifications/' + foreignNotice.id + '/health-message', donorSession.accessToken)).status, 404);
+  const hospitalId = (await pool.query("INSERT INTO organizations(name,type,district,verification_status) VALUES ('Test Hospital','hospital','Ratnapura','approved') RETURNING id")).rows[0].id;
+  await user('hospital@example.test', 'hospital_staff', hospitalId);
+  const hospital = await api('/auth/login', null, { email: 'hospital@example.test', password });
+  assert.equal((await api('/institution/donors?search=' + foreignId, hospital.accessToken)).total, 0);
+  await pool.query('INSERT INTO donations(donor_id,organization_id) VALUES ($1,$2)', [foreignId, hospitalId]);
+  assert.equal((await api('/institution/donors', hospital.accessToken)).donors[0].id, foreignId);
+  assert.equal((await api('/institution/donors', hospital.accessToken)).can_manage, false);
+  assert.equal((await rawApi('/institution/health-alerts', hospital.accessToken, { donorId, subject: 'Not permitted', message: 'No donation record here' })).status, 404);
+  assert.equal((await api('/institution/health-alerts', hospital.accessToken)).alerts.length, 0);
+  assert.equal((await rawApi('/institution/donors/' + foreignId + '/suspension-requests', hospital.accessToken, { reason: 'Not permitted' })).status, 403);
+  const secondaryId = await user('secondary@example.test', 'donor');
+  await pool.query("UPDATE users SET role='bloodbank_staff',organization_id=$2,is_bank_account=false WHERE id=$1", [secondaryId, bankA]);
+  const secondary = await api('/auth/login', null, { email: 'secondary@example.test', password });
+  const candidate = localFirst.donors[0];
+  const suspensionPath = '/institution/donors/' + candidate.id + '/suspension-requests';
+  const candidateSession = await api('/auth/login', null, { email: candidate.email, password });
+  const superSession = await api('/auth/login', null, { email: 'super.admin@example.test', password });
+  assert.equal((await api('/institution/donors', secondary.accessToken)).can_manage, false);
+  assert.equal((await rawApi(suspensionPath, secondary.accessToken, { reason: 'Test reason' })).status, 403);
+  assert.equal((await rawApi(suspensionPath, donorSession.accessToken, { reason: 'Not permitted' })).status, 403);
+  assert.equal((await rawApi(suspensionPath, bankSession.accessToken, {})).status, 400);
+  assert.equal((await rawApi('/institution/donors/' + foreignId + '/suspension-requests', bankSession.accessToken, { reason: 'Other district' })).status, 403);
+  assert.equal((await api('/institution/donors?search=' + foreignId, bankSession.accessToken)).donors[0].can_request_suspension, false);
+  assert.equal((await rawApi('/institution/donors/' + candidate.id + '/status', bankSession.accessToken, { status: 'suspended', reason: 'Old bypass' }, 'PATCH')).status, 404);
+  let submission = await api(suspensionPath, bankSession.accessToken, { reason: 'Clinical review required' });
+  assert.equal(submission.request.approval_status, 'Pending');
+  assert.equal((await api('/auth/me', candidateSession.accessToken)).user.status, 'active');
+  let listed = (await api('/institution/donors?search=' + candidate.id, bankSession.accessToken)).donors[0];
+  assert.equal(listed.status, 'active'); assert.equal(listed.suspension_pending, true); assert.equal(listed.can_request_suspension, false);
+  assert.equal((await rawApi(suspensionPath, bankSession.accessToken, { reason: 'Duplicate' })).status, 409);
+  const reviewPath = id => '/admin/donor-suspensions/' + id + '/review';
+  assert.equal((await rawApi('/admin/donor-suspensions', bankSession.accessToken)).status, 403);
+  assert.equal((await rawApi(reviewPath(submission.request.id), bankSession.accessToken, { decision: 'Approved' }, 'PATCH')).status, 403);
+  assert.equal((await api('/admin/donor-suspensions', superSession.accessToken)).requests[0].id, submission.request.id);
+  await pool.query("UPDATE donor_profiles SET district='Jaffna' WHERE user_id=$1", [candidate.id]);
+  assert.equal((await rawApi(reviewPath(submission.request.id), superSession.accessToken, { decision: 'Approved' }, 'PATCH')).status, 409);
+  assert.equal((await rawApi(reviewPath(submission.request.id), superSession.accessToken, { decision: 'Rejected' }, 'PATCH')).status, 400);
+  assert.equal((await rawApi(reviewPath(submission.request.id), superSession.accessToken, { decision: 'Rejected', reason: 'District changed' }, 'PATCH')).status, 200);
+  assert.equal((await api('/auth/me', candidateSession.accessToken)).user.status, 'active');
+  await pool.query("UPDATE donor_profiles SET district='Ratnapura' WHERE user_id=$1", [candidate.id]);
+  listed = (await api('/institution/donors?search=' + candidate.id, bankSession.accessToken)).donors[0];
+  assert.equal(listed.suspension_status, 'Rejected'); assert.equal(listed.suspension_review_reason, 'District changed');
+  await pool.query("ALTER TABLE audit_logs ADD CONSTRAINT test_submission_audit CHECK (action <> 'DONOR_SUSPENSION_REQUESTED') NOT VALID");
+  assert.equal((await rawApi(suspensionPath, bankSession.accessToken, { reason: 'Must roll back' })).status, 400);
+  assert.equal((await pool.query("SELECT id FROM donor_suspension_requests WHERE donor_id=$1 AND approval_status='Pending'", [candidate.id])).rowCount, 0);
+  await pool.query('ALTER TABLE audit_logs DROP CONSTRAINT test_submission_audit');
+  const concurrent = await Promise.all([rawApi(suspensionPath, bankSession.accessToken, { reason: 'Request one' }), rawApi(suspensionPath, bankSession.accessToken, { reason: 'Request two' })]);
+  assert.deepEqual(concurrent.map(r => r.status).sort(), [201, 409]);
+  submission = concurrent.find(r => r.status === 201).data;
+  await pool.query("ALTER TABLE audit_logs ADD CONSTRAINT test_donor_audit CHECK (action <> 'DONOR_SUSPENSION_REVIEWED') NOT VALID");
+  assert.equal((await rawApi(reviewPath(submission.request.id), superSession.accessToken, { decision: 'Approved' }, 'PATCH')).status, 400);
+  assert.equal((await pool.query('SELECT status FROM users WHERE id=$1', [candidate.id])).rows[0].status, 'active');
+  assert.equal((await pool.query('SELECT approval_status FROM donor_suspension_requests WHERE id=$1', [submission.request.id])).rows[0].approval_status, 'Pending');
+  assert.equal((await rawApi('/auth/me', candidateSession.accessToken)).status, 200);
+  await pool.query('ALTER TABLE audit_logs DROP CONSTRAINT test_donor_audit');
+  const reviews = await Promise.all([rawApi(reviewPath(submission.request.id), superSession.accessToken, { decision: 'Approved' }, 'PATCH'), rawApi(reviewPath(submission.request.id), superSession.accessToken, { decision: 'Approved' }, 'PATCH')]);
+  assert.deepEqual(reviews.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await rawApi('/auth/me', candidateSession.accessToken)).status, 401);
+  assert.equal((await rawApi('/auth/refresh', null, { refreshToken: candidateSession.refreshToken })).status, 401);
+  assert.equal((await rawApi('/auth/login', null, { email: candidate.email, password })).status, 403);
+  assert.equal((await api('/institution/donors?search=' + candidate.id, bankSession.accessToken)).donors[0].status, 'suspended');
+  assert.equal((await api('/admin/donor-suspensions?approvalStatus=Approved', superSession.accessToken)).total, 1);
+  assert.equal((await rawApi('/admin/users/' + candidate.id + '/status', superSession.accessToken, { status: 'active' }, 'PATCH')).status, 200);
+  console.log('PASS: District scope, exact-ID lookup, 20-row pages, private alerts, district-only suspension requests, approval/rejection, duplicate protection, session revocation and audit rollback');
   server = await preview({ preview: { host: '127.0.0.1', port: 5188, strictPort: true } });
   await fs.mkdir(output, { recursive: true });
   profile = await fs.mkdtemp(path.join(os.tmpdir(), 'bloodlink-bank-browser-'));
@@ -101,7 +206,7 @@ try {
   const shot = async name => { await evaluate('document.querySelector(".toast [aria-label=\\"Dismiss notification\\"]")?.click(); window.scrollTo(0, 0); document.fonts.ready.then(() => true)'); const result = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); await fs.writeFile(path.join(output, name + '.png'), Buffer.from(result.data, 'base64')); };
   const login = async (email, secret = password) => { await wait(`document.querySelector('[name="email"]')`); await fill('[name="email"]', email); await fill('[name="password"]', secret); await click('Sign in securely'); };
   const logout = async () => { const bank = await evaluate('!!document.querySelector(".bank-workspace")'); await evaluate(`document.querySelector('[aria-label="Sign out"]').click()`); if (bank) await click('Sign out'); await wait('document.querySelector("[name=email]")'); };
-  await send('Runtime.enable'); await send('Page.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: 'http://localhost:4000/api/*' }] });
+  await send('Runtime.enable'); await send('Page.enable'); await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] });
   await width(1440); await send('Page.navigate', { url: 'http://127.0.0.1:5188' });
   await login('bank.a@example.test'); await wait('document.querySelector("[name=currentPassword]")');
   await fill('[name="currentPassword"]', password); await fill('[name="password"]', newPassword); await fill('[name="confirmPassword"]', newPassword); await click('Update password');
@@ -137,7 +242,7 @@ try {
   console.log('PASS: Super admin approval publishes the real request to the mobile API and permits donor acceptance');
   await logout(); await login('bank.a@example.test', newPassword); await wait('document.querySelector("h1")?.textContent === "Blood bank dashboard"'); await shot('05-dashboard-active');
   await go('/bank/requests'); await shot('06-active-blood-requests');
-  for (const route of ['/bank', '/bank/stock', '/bank/requests', '/bank/health-alerts', '/bank/team']) {
+  for (const route of ['/bank', '/bank/stock', '/bank/requests', '/bank/donors', '/bank/team']) {
     await go(route);
     for (const size of [320, 390, 768, 1024, 1440]) {
       await width(size);
@@ -153,9 +258,33 @@ try {
   console.log('PASS: All institution screens fit desktop, tablet and 320px mobile viewports');
   await go('/bank/requests'); await click(`BLR-${String(request.id).padStart(5, '0')}`); await wait('document.querySelector("dialog")?.innerText.includes("Test Donor")');
   await click('Confirm donation'); await evaluate('document.querySelector(".bank-confirm-panel .primary").click()'); await wait('document.querySelector("dialog")?.innerText.includes("Fulfilled")'); await click('Close');
-  await go('/bank/health-alerts'); await wait('!document.querySelector(".heading-actions button").disabled'); await click('Send alert');
+  await go('/bank/donors');
+  await wait('document.querySelectorAll("tbody tr").length === 20');
+  await evaluate(`document.querySelector('[aria-label="Next page"]').click()`);
+  await wait('document.querySelectorAll("tbody tr").length === 5');
+  await fill('[aria-label="Search by donor name, email, phone or ID"]', String(foreignId));
+  await wait('document.querySelectorAll("tbody tr").length === 1 && document.querySelector("tbody").innerText.includes("Outside Donor")');
+  assert.equal(await evaluate('[...document.querySelectorAll("button")].some(b => b.textContent.includes("Request suspension"))'), false, 'Cross-district lookup does not permit suspension');
+  await fill('[aria-label="Search by donor name, email, phone or ID"]', String(candidate.id));
+  await wait('document.querySelector("tbody")?.innerText.includes("' + candidate.full_name + '")');
+  await click('Request suspension'); await fill('[name="reason"]', 'Review before next donation'); await click('Submit suspension request');
+  await wait('!document.querySelector("dialog[open]") && document.querySelector("tbody")?.innerText.includes("Suspension awaiting approval")');
+  assert.equal((await pool.query('SELECT status FROM users WHERE id=$1', [candidate.id])).rows[0].status, 'active');
+  await shot('14-donor-suspension-pending');
+  await logout(); await login('super.admin@example.test'); await wait('document.querySelector("h1")?.textContent === "Network overview"');
+  await go('/admin/donor-suspensions'); await wait('document.querySelector("tbody")?.innerText.includes("' + candidate.full_name + '")');
+  await shot('15-suspension-review-queue');
+  for (const size of [320, 390, 768, 1440]) { await width(size); assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'Suspension queue fits viewport'); }
+  await click('Review suspension'); await click('Approve suspension'); await click('Suspend donor');
+  await wait('!document.querySelector("dialog[open]")');
+  assert.equal((await pool.query('SELECT status FROM users WHERE id=$1', [candidate.id])).rows[0].status, 'suspended');
+  await logout(); await login('bank.a@example.test', newPassword); await wait('document.querySelector("h1")?.textContent === "Blood bank dashboard"');
+  await go('/bank/donors');
+  await fill('[aria-label="Search by donor name, email, phone or ID"]', 'Test Donor');
+  await wait('document.querySelectorAll("tbody tr").length === 1 && document.querySelector("tbody").innerText.includes("Test Donor")');
+  await click('Send health alert');
   await fill('[name="donorId"]', String(donorId)); await fill('[name="subject"]', 'Donation follow-up'); await fill('[name="message"]', 'Please contact our donation team for your follow-up appointment.'); await click('Send alert');
-  await wait('!document.querySelector("dialog[open]")'); await wait('document.querySelector("tbody")?.innerText.includes("Donation follow-up")'); await shot('08-health-alerts');
+  await wait('!document.querySelector("dialog[open]")'); await click('Sent health alerts'); await wait('document.querySelector("tbody")?.innerText.includes("Donation follow-up")'); await shot('08-health-alerts');
   const inbox = await api('/notifications', donorSession.accessToken), notice = inbox.find(n => n.hasPrivateMessage);
   assert.ok(notice); assert.ok(!JSON.stringify(inbox).includes('follow-up appointment'));
   assert.equal((await api(`/notifications/${notice.id}/health-message`, donorSession.accessToken)).alert.subject, 'Donation follow-up');
@@ -173,7 +302,7 @@ try {
   await evaluate(`document.querySelector('[aria-label="Team account status"] button:first-child').click()`);
   await fill('[aria-label="Search team by email"]', '');
   await shot('09-team-directory');
-  for (const [route, name] of [['/bank/stock', '10-stock-mobile'], ['/bank/requests', '11-requests-mobile'], ['/bank/health-alerts', '12-health-mobile'], ['/bank/team', '13-team-mobile']]) {
+  for (const [route, name] of [['/bank/stock', '10-stock-mobile'], ['/bank/requests', '11-requests-mobile'], ['/bank/donors', '12-health-mobile'], ['/bank/team', '13-team-mobile']]) {
     await go(route); if (route === '/bank/requests') await click('All'); await width(390); await shot(name);
     assert.ok(await evaluate(`[...document.querySelectorAll('.bank-subpage .table-scroll')].every(el => el.scrollWidth <= el.clientWidth + 1)`), `${route} table does not require horizontal scrolling on mobile`);
     await width(1440);
