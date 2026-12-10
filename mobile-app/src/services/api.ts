@@ -36,6 +36,11 @@ const getBaseUrl = (): string => {
 
 const BASE_URL = getBaseUrl();
 
+// The backend returns relative, short-lived download links rooted at /api.
+export function getApiUrl(path: string): string {
+  return new URL(path, BASE_URL + '/').toString();
+}
+
 // Token storage callbacks (set by AuthContext)
 let getAccessToken: (() => Promise<string | null>) | null = null;
 let getRefreshToken: (() => Promise<string | null>) | null = null;
@@ -171,7 +176,8 @@ async function request<T = any>(
 
     if (!response.ok) {
       throw new ApiClientError(
-        data.error || "Request failed",
+        response.status >= 500 ? "BloodLink is temporarily unavailable. Please try again shortly."
+          : data.error || "We could not complete your request. Please try again.",
         response.status,
         data.details
       );
@@ -224,6 +230,12 @@ export const api = {
   authPut: <T = any>(endpoint: string, body: any) =>
     request<T>(endpoint, {
       method: "PUT",
+      body: JSON.stringify(body),
+    }, true),
+
+  authPatch: <T = any>(endpoint: string, body: any) =>
+    request<T>(endpoint, {
+      method: "PATCH",
       body: JSON.stringify(body),
     }, true),
 

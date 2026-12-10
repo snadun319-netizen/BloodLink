@@ -104,8 +104,8 @@ export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
   const profile = await profileData(req.user!.id), rows = await matchedRequests(req.user!.id);
   const requests = rows.filter(row => row.response_status !== 'declined');
   const emergency = requests.find(row => row.priority === 'Emergency');
-  const stats = (await pool.query(`SELECT COALESCE(SUM(units_donated), 0)::integer AS units,
-    COALESCE(SUM(units_donated) FILTER (WHERE donation_date >= date_trunc('month', CURRENT_DATE)), 0)::integer AS monthly
+  const stats = (await pool.query(`SELECT COUNT(*)::integer AS donations,
+    COUNT(*) FILTER (WHERE donation_date >= date_trunc('month', CURRENT_DATE))::integer AS monthly
     FROM donations WHERE donor_id = $1`, [req.user!.id])).rows[0];
   const unread = (await pool.query(`SELECT COUNT(*)::integer AS count FROM notifications n
     LEFT JOIN blood_requests r ON r.id = n.request_id WHERE n.donor_id = $1 AND n.read_at IS NULL
@@ -118,7 +118,7 @@ export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
     nextEligibleStatus: intervalPassed ? 'Donation interval passed' : profile.nextEligibleDate,
     qualificationInterval: `${donationIntervalDays()}-day donation interval`,
     isEligible: intervalPassed && profile.bloodGroupVerified && profile.isAvailable,
-    totalDonations: stats.units, monthlyGain: stats.monthly,
+    totalDonations: stats.donations, monthlyGain: stats.monthly,
     urgentRequestsCount: requests.filter(row => row.priority !== 'Normal').length, matchedRequestsCount: requests.length,
     availableAlertsCount:requests.filter(row=>row.response_status!=='accepted').length,unreadNotificationsCount: unread,
   }, emergencyMatch: emergency ? {

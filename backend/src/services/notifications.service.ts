@@ -1,7 +1,7 @@
 import { GoogleAuth } from 'google-auth-library';
 import { pool } from '../db';
 import { transaction } from '../transaction';
-import { queueNotificationPush, donationIntervalDays, donorEligibilitySQL, requestOpenSQL, distanceSQL } from './coordination.service';
+import { queueNotificationPush, donationIntervalDays, donorEligibilitySQL, requestOpenSQL, distanceSQL, dispatchMatches } from './coordination.service';
 
 let auth: GoogleAuth | undefined;
 export function assertPushConfigured() {
@@ -79,6 +79,12 @@ export async function createEligibilityReminders() {
       await client.query(`UPDATE push_delivery_jobs j SET status='cancelled',lease_until=NULL FROM notifications n
         WHERE j.notification_id=n.id AND n.request_id=ANY($1::integer[]) AND j.status IN ('pending','processing')`,[expired.rows.map(r=>r.id)]);
     }
+    // Donors may become available or verified after a request was approved.
+    // Reconcile open requests using the same eligibility rules and unique inbox key.
+    const openRequests = await client.query(`SELECT r.id FROM blood_requests r
+      JOIN organizations o ON o.id=r.organization_id WHERE ${requestOpenSQL}
+      AND o.is_active AND o.verification_status='approved' ORDER BY r.id`);
+    for (const request of openRequests.rows) await dispatchMatches(client, request.id);
     const result = await client.query(`INSERT INTO notifications(donor_id, title, message, kind, category, dedupe_key)
       SELECT dp.user_id, 'Donation interval reminder', 'Your recorded donation interval has passed. Staff will assess eligibility before a donation.',
         'health_advisory', 'system', 'interval:' || dp.user_id::text || ':' || dp.next_eligible_date::text

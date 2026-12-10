@@ -28,7 +28,7 @@ export default function NotificationCard({
 }: Props) {
     const { colors } = useTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const cfg = KIND_CONFIG[n.kind];
+    const cfg = KIND_CONFIG[n.kind] || KIND_CONFIG.profile_synced;
 
     const iconBg = cfg.tone === 'primary' ? colors.primarySoft : colors.infoSoft;
     const iconColor = cfg.tone === 'primary' ? colors.primary : cfg.tone === 'info' ? colors.text : colors.textMuted;
@@ -162,7 +162,8 @@ export default function NotificationCard({
             )}
 
             {/* Health advisory footer */}
-            {n.kind === 'health_advisory' && (
+            {n.hasPrivateMessage ? <Pressable accessibilityRole="button" accessibilityLabel="Open private health message" onPress={() => onPress(n)} style={styles.linkButton}><Text style={styles.linkText}>Open private message</Text></Pressable> : null}
+            {n.kind === 'health_advisory' && n.eligibleInDays !== undefined && (
                 <View style={styles.footerRow}>
                     <View style={styles.distance}>
                         <MaterialCommunityIcons name="calendar-month-outline" size={18} color={colors.primary} />

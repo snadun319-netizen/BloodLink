@@ -10,6 +10,7 @@ export interface AlertRequestItem {
   bloodGroup: string;
   unitsNeeded: number;
   isUrgent?: boolean;
+  priority?: 'Emergency' | 'Urgent' | 'Normal';
   type: 'urgent' | 'standard' | 'scheduled';
   requirementLabel?: string;
   address?: string;
@@ -50,4 +51,7 @@ export interface RequestsData {
   activeCount: number;
   alerts: AlertRequestItem[];
   activeMission: ActiveMission | null;
+  availableAlertsCount?: number;
+  unreadNotificationsCount?: number;
+  emptyState?: { title: string; message: string; action?: 'profile' | 'active' } | null;
 }

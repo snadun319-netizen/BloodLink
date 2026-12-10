@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -37,25 +36,29 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
     const [fullName, setFullName] = useState(profile.fullName);
     const [phone, setPhone] = useState(profile.phone);
     const [district, setDistrict] = useState(profile.district || '');
-    const [errors, setErrors] = useState<{ fullName?: string; phone?: string }>({});
+    const [errors, setErrors] = useState<{ fullName?: string; phone?: string; district?: string }>({});
+    const [saveError, setSaveError] = useState('');
     const [saving, setSaving] = useState(false);
 
     const validate = (): boolean => {
-        const next: { fullName?: string; phone?: string } = {};
+        const next: { fullName?: string; phone?: string; district?: string } = {};
         if (fullName.trim().length < 3) next.fullName = 'Enter your full name (at least 3 characters).';
         if (!isValidSriLankanMobile(phone)) next.phone = 'Enter a valid mobile number, e.g. 077 123 4567.';
+        if (profile.district && !district) next.district = 'Choose your registered district.';
         setErrors(next);
         return Object.keys(next).length === 0;
     };
 
     const handleSave = async () => {
+        if (saving) return;
+        setSaveError('');
         if (!validate()) return;
         setSaving(true);
         try {
             await onSave({ fullName: fullName.trim(), phone: phone.trim(), district: district.trim() });
             onClose();
         } catch (e) {
-            Alert.alert('Could not save changes', e instanceof Error ? e.message : 'Please try again.');
+            setSaveError(e instanceof Error ? e.message : 'We could not save your changes. Please try again.');
         } finally {
             setSaving(false);
         }
@@ -65,7 +68,7 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
         <SafeAreaView style={styles.safe} edges={['top']}>
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <View style={styles.titleRow}>
-                    <Pressable onPress={onClose} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
+                    <Pressable onPress={onClose} disabled={saving} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back">
                         <Ionicons name="chevron-back" size={22} color={colors.text} />
                     </Pressable>
                     <Text style={styles.title}>Edit profile</Text>
@@ -81,6 +84,9 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                         placeholder="Your full name"
                         placeholderTextColor={colors.textMuted}
                         autoCapitalize="words"
+                        accessibilityLabel="Full name"
+                        maxLength={255}
+                        editable={!saving}
                     />
                     {errors.fullName && <Text style={styles.error}>{errors.fullName}</Text>}
 
@@ -92,12 +98,14 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                         placeholder="077 123 4567"
                         placeholderTextColor={colors.textMuted}
                         keyboardType="phone-pad"
+                        accessibilityLabel="Mobile number"
+                        editable={!saving}
                     />
                     {errors.phone && <Text style={styles.error}>{errors.phone}</Text>}
 
                     <Text style={styles.label}>District (optional)</Text>
                     <Text style={styles.hint}>
-                        Used only to match you with nearby blood requests. It is never shown to other users.
+                        Used to route donor reviews to the blood bank in your district. Nearby requests use your saved matching location.
                     </Text>
                     <View style={styles.chips}>
                         {DISTRICTS.map((d) => {
@@ -109,12 +117,15 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                                     style={[styles.chip, selected && styles.chipSelected]}
                                     accessibilityRole="button"
                                     accessibilityState={{ selected }}
+                                    disabled={saving}
                                 >
                                     <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{d}</Text>
                                 </Pressable>
                             );
                         })}
                     </View>
+
+                    {errors.district && <Text style={styles.error}>{errors.district}</Text>}
 
                     <Text style={styles.label}>Blood group</Text>
                     <View style={styles.readonly}>
@@ -125,6 +136,7 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                         Blood group can only be changed by uploading a new verification document.
                     </Text>
 
+                    {saveError ? <Text accessibilityRole="alert" style={styles.error}>{saveError}</Text> : null}
                     <Pressable
                         onPress={handleSave}
                         disabled={saving}

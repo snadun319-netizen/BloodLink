@@ -8,7 +8,7 @@ export const DonationRecommendationCard: React.FC = () => {
     <View style={styles.container}>
       <Ionicons name="heart-outline" size={22} color="#64748B" style={styles.icon} />
       <Text style={styles.text}>
-        Donations are recommended every 3–4 months. Only respond if you are feeling healthy and well.
+        Only respond when you are available and feeling well. Blood bank staff will confirm donation eligibility.
       </Text>
     </View>
   );

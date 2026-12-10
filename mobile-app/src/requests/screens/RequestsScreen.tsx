@@ -43,9 +43,12 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
     setActiveTab,
     data,
     loading,
+    error,
     refreshing,
     refresh,
     selectedRequest,
+    responseError,
+    responding,
     isDetailModalOpen,
     isCoordinatorModalOpen,
     setIsCoordinatorModalOpen,
@@ -69,7 +72,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
 
       {/* Screen Header */}
       <RequestsHeader
-        initials={data?.donorInitials || 'KP'}
+        initials={data?.donorInitials || 'D'}
         onAvatarPress={onNavigateToProfile}
       />
 
@@ -77,8 +80,8 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
       <RequestsTabs
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        alertsCount={data?.unreadAlertsCount ?? 3}
-        activeCount={data?.activeCount ?? 1}
+        alertsCount={data?.alerts.length ?? 0}
+        activeCount={data?.activeCount ?? 0}
       />
 
       {/* Main Content Area */}
@@ -100,6 +103,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
             />
           }
         >
+          {error ? <View style={styles.emptyMissionCard}><Text accessibilityRole="alert" style={styles.emptyMissionDesc}>{error}</Text><TouchableOpacity accessibilityRole="button" onPress={refresh}><Text style={styles.browseButtonText}>Try again</Text></TouchableOpacity></View> : null}
           {activeTab === 'alerts' ? (
             /* ================= WINDOW 1: NEW ALERTS ================= */
             <View style={styles.alertsContainer}>
@@ -110,6 +114,12 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                   onPress={handleOpenDetails}
                 />
               ))}
+
+              {!error && data && !data.alerts.length ? <View style={styles.emptyMissionCard}>
+                <Text style={styles.emptyMissionTitle}>{data.emptyState?.title || 'No matching requests right now'}</Text>
+                <Text style={styles.emptyMissionDesc}>{data.emptyState?.message || 'Open, approved requests matching your profile will appear here.'}</Text>
+                {data.emptyState?.action ? <TouchableOpacity accessibilityRole="button" style={styles.browseButton} onPress={() => data.emptyState?.action === 'active' ? setActiveTab('active') : onNavigateToProfile?.()}><Text style={styles.browseButtonText}>{data.emptyState.action === 'active' ? 'View active request' : 'Open profile'}</Text></TouchableOpacity> : null}
+              </View> : null}
 
               {/* Bottom Reminder Note */}
               <DonationRecommendationCard />
@@ -176,6 +186,8 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
         request={selectedRequest}
         onClose={handleCloseDetails}
         onRespond={handleRespondToRequest}
+        error={responseError}
+        responding={responding}
       />
 
       {/* Notify Coordinator Modal */}

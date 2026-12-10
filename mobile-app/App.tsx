@@ -23,6 +23,7 @@ import { DevScreenPicker } from './src/components/DevScreenPicker';
 import { ScreenName, RegistrationData } from './src/types/navigation';
 import ProfileFlow from './src/profile/ProfileFlow';
 import { AuthProvider } from './src/context/AuthContext';
+import { DonorActivityProvider } from './src/context/DonorActivityContext';
 import HistoryFlow from './src/history/HistoryFlow';
 import RequestsFlow from './src/requests/RequestsFlow';
 import NotificationsFlow from './src/notifications/NotificationsFlow';
@@ -316,6 +317,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
+        <DonorActivityProvider>
         <View style={styles.container}>
           <StatusBar style={isLightBackground ? 'dark' : 'light'} />
           {renderScreen()}
@@ -326,6 +328,7 @@ export default function App() {
             onSelectScreen={(screen) => setCurrentScreen(screen)}
           />}
         </View>
+        </DonorActivityProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

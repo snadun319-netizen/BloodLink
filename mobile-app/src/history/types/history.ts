@@ -7,7 +7,7 @@ export interface DonationRecord {
     donatedAt: string; // ISO date
     donationType: string; // e.g. "Whole Blood"
     volumeMl: number; // e.g. 450
-    note: string; // e.g. "Emergency Ward call"
+    note?: string;
     status: DonationStatus; // verified by the blood bank / hospital
     certificateUrl?: string; // link to the donation certificate (when available)
 }

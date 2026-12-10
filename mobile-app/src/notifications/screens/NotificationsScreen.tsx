@@ -5,6 +5,7 @@ import {
     ActivityIndicator,
     Alert,
     Linking,
+    Modal,
     Pressable,
     RefreshControl,
     ScrollView,
@@ -18,7 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ColorPalette, radius, useTheme } from '../../profile/theme';
 import { FilterChips, GuidelinesModal, LabReportModal, NotificationCard } from '../components';
 import { NotificationsState } from '../hooks/useNotifications';
-import { USE_MOCK } from '../services/notificationsService';
+import { USE_MOCK, fetchPrivateHealthMessage, PrivateHealthMessage } from '../services/notificationsService';
 import { AppNotification } from '../types/notifications';
 import { FILTERS } from '../utils/kindConfig';
 
@@ -56,6 +57,15 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
     const [filter, setFilter] = useState<string>('all');
     const [guidelinesVisible, setGuidelinesVisible] = useState(false);
     const [labReportItem, setLabReportItem] = useState<AppNotification | null>(null);
+    const [privateMessage, setPrivateMessage] = useState<PrivateHealthMessage | null>(null);
+    const [privateOpen, setPrivateOpen] = useState(false);
+    const [privateError, setPrivateError] = useState('');
+    const openNotification = async (item: AppNotification) => {
+        if (!item.hasPrivateMessage) { void state.markRead(item.id); return; }
+        setPrivateOpen(true); setPrivateMessage(null); setPrivateError('');
+        try { setPrivateMessage(await fetchPrivateHealthMessage(item.id)); await state.markRead(item.id); }
+        catch (error) { setPrivateError(error instanceof Error ? error.message : 'Please try opening the message again.'); }
+    };
 
     const chips = useMemo(
         () =>
@@ -170,7 +180,7 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
                                 <NotificationCard
                                     key={n.id}
                                     notification={n}
-                                    onPress={(item) => state.markRead(item.id)}
+                                    onPress={openNotification}
                                     onViewRequest={handleViewRequest}
                                     onOpenLabPdf={(item) => {
                                         state.markRead(item.id);
@@ -200,6 +210,15 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
                 </>
             )}
 
+            <Modal visible={privateOpen} transparent animationType="slide" onRequestClose={() => setPrivateOpen(false)}>
+                <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#10182880' }}>
+                    <View style={{ backgroundColor: colors.card, padding: 24, borderRadius: 16, maxHeight: '85%' }}>
+                        <ScrollView><Text style={{ fontSize: 18, fontWeight: '600', color: colors.text }}>{privateMessage?.subject || 'Private health message'}</Text>
+                        {privateError ? <Text accessibilityRole="alert" style={{ color: colors.primary, marginVertical: 16 }}>{privateError}</Text> : privateMessage ? <><Text style={{ color: colors.textMuted, marginVertical: 12 }}>{privateMessage.institution}</Text><Text style={{ color: colors.text, lineHeight: 23 }}>{privateMessage.message}</Text></> : <ActivityIndicator style={{ margin: 20 }} color={colors.primary} />}</ScrollView>
+                        <Pressable accessibilityRole="button" onPress={() => { setPrivateOpen(false); setPrivateMessage(null); }} style={{ paddingTop: 20 }}><Text style={{ color: colors.primary }}>Close message</Text></Pressable>
+                    </View>
+                </View>
+            </Modal>
             <GuidelinesModal
                 visible={guidelinesVisible}
                 onClose={() => setGuidelinesVisible(false)}

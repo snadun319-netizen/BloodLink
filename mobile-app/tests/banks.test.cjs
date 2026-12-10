@@ -37,8 +37,31 @@ const {
   formatDistanceKm,
   getDistinctDistricts,
   getNearestBank,
+  getSelectedBank,
   filterBanks,
 } = loadTsModule('../src/banks/utils/banksFormat.ts');
+
+test('individual bank selection isolates Ratnapura and Balangoda within the same district', () => {
+  const banks = [
+    { id: '7', name: 'Ratnapura Regional Blood Bank', district: 'Ratnapura', stocks: [{ bloodGroup: 'O+', units: 5, status: 'Low' }] },
+    { id: '8', name: 'Balangoda Regional Blood Bank', district: 'Ratnapura', stocks: [{ bloodGroup: 'O+', units: 52, status: 'Normal' }] },
+  ];
+  assert.equal(filterBanks(banks, { district: 'Ratnapura' }).length, 2);
+  const ratnapura = filterBanks(banks, { bankId: '7' });
+  assert.equal(ratnapura.length, 1); assert.equal(getSelectedBank(ratnapura, '7').stocks[0].units, 5);
+  const balangoda = filterBanks(banks, { bankId: '8' });
+  assert.equal(balangoda.length, 1); assert.equal(getSelectedBank(balangoda, '8').stocks[0].units, 52);
+  assert.equal(getSelectedBank(banks, null), null, 'All-bank browsing does not select an arbitrary stock record');
+  assert.equal(getSelectedBank(banks, '999'), null, 'Unavailable selection does not fall back to another bank');
+});
+
+test('blood group and stock level must match the same stock record', () => {
+  const banks = [{ id: '7', name: 'Ratnapura', stocks: [
+    { bloodGroup: 'O+', units: 25, status: 'Normal' }, { bloodGroup: 'A+', units: 1, status: 'Critical' },
+  ] }];
+  assert.equal(filterBanks(banks, { bloodGroup: 'O+', stockStatus: 'CRITICAL' }).length, 0);
+  assert.equal(filterBanks(banks, { bloodGroup: 'A+', stockStatus: 'CRITICAL' }).length, 1);
+});
 
 // ─── 1. Bank Type Formatting ───────────────────────────────────────────────
 test('getBankTypeLabel: formats known database types correctly', () => {

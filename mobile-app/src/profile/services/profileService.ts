@@ -1,8 +1,8 @@
 // src/services/profileService.ts
 // API layer for donor profile management.
 
-import { api, ApiClientError } from '../../services/api';
-import { BloodGroup, DonorProfile, EditableProfileFields, PickedFile, VerificationStatus } from '../types/profile';
+import { api } from '../../services/api';
+import { BloodGroup, DonorProfile, EditableProfileFields, PickedFile } from '../types/profile';
 
 // Keep a flag so the screen can still be demoed without a backend if needed.
 // Default is false so logged-in donors load their real profile from the backend.
@@ -50,60 +50,18 @@ export async function fetchMyProfile(): Promise<DonorProfile> {
         return { ...mockProfile };
     }
 
-    const response = await api.authGet<{ user: any }>('/auth/me');
-    const user = response.data?.user;
-
-    if (!user) {
-        throw new Error('Could not load your profile.');
-    }
-
-    const rawBloodGroup = user.bloodGroup;
-    if (!rawBloodGroup || !VALID_BLOOD_GROUPS.includes(rawBloodGroup as BloodGroup)) {
-        throw new Error('Your profile is incomplete');
-    }
-
-    // Map verification status using BOTH donor_profiles.blood_group_verified and donor_verifications.status
-    let bloodGroupVerification: VerificationStatus = 'none';
-    const status = user.verificationStatus;
-    const isBloodGroupVerified = Boolean(user.bloodGroupVerified || user.blood_group_verified);
-
-    if (isBloodGroupVerified || status === 'approved') {
-        bloodGroupVerification = 'approved';
-    } else if (status === 'pending') {
-        bloodGroupVerification = 'pending';
-    } else if (status === 'rejected') {
-        bloodGroupVerification = 'rejected';
-    } else {
-        bloodGroupVerification = 'none';
-    }
-
-    return {
-        id: String(user.id),
-        fullName: user.fullName || 'Valued Donor',
-        phone: user.phone || '',
-        district: '', // District is empty for real users
-        donorSince: user.createdAt ? user.createdAt.split('T')[0] : new Date().toISOString().split('T')[0],
-        bloodGroup: rawBloodGroup as BloodGroup,
-        isAvailable: user.isAvailable ?? true,
-        totalDonations: 0, // Neutral default
-        lastDonationDate: user.lastDonationDate ? user.lastDonationDate.split('T')[0] : null,
-        lastDonationPlace: null, // Neutral default
-        bloodGroupVerification,
-        verifiedBy: undefined,
-        verifiedAt: undefined,
-        nicNumber: user.nic || '',
-        nicVerified: false, // Database has no NIC verification
-        document: null, // Keep null unless the backend provides one
-    };
+    const response = await api.authGet<DonorProfile>('/donors/me');
+    return readProfile(response.data);
 }
 
-export async function updateMyProfile(fields: EditableProfileFields): Promise<DonorProfile> {
+export async function updateMyProfile(fields: Partial<EditableProfileFields>): Promise<DonorProfile> {
     if (USE_MOCK) {
         await wait(500);
         mockProfile = { ...mockProfile, ...fields };
         return { ...mockProfile };
     }
-    throw new Error('This feature is not connected to the backend yet.');
+    const response = await api.authPatch<DonorProfile>('/donors/me', fields);
+    return readProfile(response.data);
 }
 
 export async function setMyAvailability(isAvailable: boolean): Promise<DonorProfile> {
@@ -112,7 +70,8 @@ export async function setMyAvailability(isAvailable: boolean): Promise<DonorProf
         mockProfile = { ...mockProfile, isAvailable };
         return { ...mockProfile };
     }
-    throw new Error('This feature is not connected to the backend yet.');
+    const response = await api.authPatch<DonorProfile>('/donors/me/availability', { isAvailable });
+    return readProfile(response.data);
 }
 
 export async function uploadVerificationDocument(file: PickedFile): Promise<DonorProfile> {
@@ -133,4 +92,11 @@ export async function uploadVerificationDocument(file: PickedFile): Promise<Dono
         return { ...mockProfile };
     }
     throw new Error('This feature is not connected to the backend yet.');
+}
+
+function readProfile(profile: DonorProfile | undefined): DonorProfile {
+    if (!profile || typeof profile.fullName !== 'string' || !VALID_BLOOD_GROUPS.includes(profile.bloodGroup)) {
+        throw new Error('We could not load your saved profile. Please refresh and try again.');
+    }
+    return profile;
 }

@@ -7,8 +7,10 @@ import {
     USE_MOCK,
 } from '../services/profileService';
 import { DonorProfile, EditableProfileFields, PickedFile } from '../types/profile';
+import { useDonorActivity } from '../../context/DonorActivityContext';
 
 export function useProfile(isAuthenticated: boolean = true) {
+    const { refresh: refreshActivity } = useDonorActivity();
     const [profile, setProfile] = useState<DonorProfile | null>(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -48,17 +50,25 @@ export function useProfile(isAuthenticated: boolean = true) {
             setProfile({ ...profile, isAvailable: value });
             try {
                 setProfile(await setMyAvailability(value));
+                void refreshActivity();
             } catch (e) {
                 setProfile(previous);
                 throw e;
             }
         },
-        [profile],
+        [profile, refreshActivity],
     );
 
     const saveProfile = useCallback(async (fields: EditableProfileFields) => {
-        setProfile(await updateMyProfile(fields));
-    }, []);
+        if (!profile) throw new Error('Your profile has not loaded yet. Please try again.');
+        const changes: Partial<EditableProfileFields> = {};
+        for (const key of ['fullName', 'phone', 'district'] as const) {
+            const value = fields[key].trim();
+            if (value !== profile[key]) changes[key] = value;
+        }
+        if (!Object.keys(changes).length) return;
+        setProfile(await updateMyProfile(changes));
+    }, [profile]);
 
     const uploadDocument = useCallback(async (file: PickedFile) => {
         setUploading(true);

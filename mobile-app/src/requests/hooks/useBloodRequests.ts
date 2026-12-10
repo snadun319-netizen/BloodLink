@@ -1,45 +1,37 @@
 // src/requests/hooks/useBloodRequests.ts
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
+import { useDonorActivity } from '../../context/DonorActivityContext';
 import { Alert, Linking } from 'react-native';
 import { bankDirectionsUrl } from '../utils/directions';
-import { RequestTabType, RequestsData, AlertRequestItem } from '../types/requests';
+import { RequestTabType, AlertRequestItem } from '../types/requests';
 import {
-  fetchRequestsData,
   respondToAlertRequest,
   notifyMissionCoordinator,
 } from '../services/requestsService';
 
 export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
   const [activeTab, setActiveTab] = useState<RequestTabType>(initialTab);
-  const [data, setData] = useState<RequestsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error, refresh: reloadFeed } = useDonorActivity();
   const [refreshing, setRefreshing] = useState(false);
+  const [responseError, setResponseError] = useState<string | null>(null);
+  const [responding, setResponding] = useState(false);
 
   // Modals state
   const [selectedRequest, setSelectedRequest] = useState<AlertRequestItem | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isCoordinatorModalOpen, setIsCoordinatorModalOpen] = useState(false);
 
-  const loadData = useCallback(async (isRefresh = false) => {
+  const loadData = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-
     try {
-      const result = await fetchRequestsData();
-      setData(result);
-    } catch {
-      Alert.alert('Error', 'Unable to load blood requests at this moment.');
+      await reloadFeed();
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  };
 
   const handleOpenDetails = (request: AlertRequestItem) => {
+    setResponseError(null);
     setSelectedRequest(request);
     setIsDetailModalOpen(true);
   };
@@ -49,10 +41,13 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
   };
 
   const handleRespondToRequest = async (request: AlertRequestItem) => {
+    if (responding) return;
+    setResponding(true); setResponseError(null);
     try {
       await respondToAlertRequest(request.id, 'accepted');
       setIsDetailModalOpen(false);
       await loadData(false);
+      setActiveTab('active');
       Alert.alert(
         'Mission Initiated',
         `Thank you for responding! You have been marked en route to ${request.hospitalName}.`,
@@ -63,8 +58,10 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
           },
         ]
       );
-    } catch {
-      Alert.alert('Error', 'Unable to register mission response. Please try again.');
+    } catch (err) {
+      setResponseError(err instanceof Error ? err.message : 'Your response could not be saved. Please try again.');
+    } finally {
+      setResponding(false);
     }
   };
 
@@ -93,7 +90,8 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
   };
 
   const handleCallCoordinator = () => {
-    const phone = data?.activeMission?.coordinatorPhone || '+94 77 123 4567';
+    const phone = data?.activeMission?.coordinatorPhone;
+    if (!phone) { Alert.alert('Contact unavailable', 'This institution has not provided a coordinator phone number.'); return; }
     Alert.alert(
       'Contact Coordinator',
       `Call Hospital Dispatch Coordinator at ${phone}?`,
@@ -124,10 +122,13 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
     setActiveTab,
     data,
     loading,
+    error,
     refreshing,
     reload: () => loadData(false),
     refresh: () => loadData(true),
     selectedRequest,
+    responseError,
+    responding,
     isDetailModalOpen,
     isCoordinatorModalOpen,
     setIsCoordinatorModalOpen,

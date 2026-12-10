@@ -128,8 +128,8 @@ async function main() {
   server = http.createServer(createApp());
   await new Promise<void>(resolve=>server!.listen(0,'127.0.0.1',resolve));
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
-  async function api(endpoint: string,body?: object,token?: string) {
-    const response = await fetch(base+endpoint,{ method: body?'POST':'GET',
+  async function api(endpoint: string,body?: object,token?: string,method?: string) {
+    const response = await fetch(base+endpoint,{ method: method || (body?'POST':'GET'),
       headers: { 'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{}) },
       ...(body?{body:JSON.stringify(body)}:{}) });
     return { status: response.status,data: await response.json() as any };
@@ -140,6 +140,42 @@ async function main() {
     return response.data.accessToken as string;
   }
   const localToken = await login(local.email),remoteToken = await login(remote.email);
+  // Exercise the exact staff submission -> super admin review -> donor surfaces flow.
+  const passwordHash = (await db.query('SELECT password_hash FROM users WHERE id=$1',[local.user_id])).rows[0].password_hash;
+  await db.query(`INSERT INTO users(email,password_hash,role,organization_id,is_bank_account)
+    VALUES('flow.bank@example.com',$1,'bloodbank_staff',$2,true),('flow.admin@example.com',$1,'admin',NULL,false)`,[passwordHash,ratnapura.id]);
+  const bankToken = await login('flow.bank@example.com'),adminToken = await login('flow.admin@example.com');
+  const recipient = donorFor(ratnapura,'eligible.bpos'),recipientToken = await login(recipient.email);
+  const submitted = await api('/api/requests',{bloodGroup:'B+',requiredUnits:3,priority:'Emergency',radiusKm:7},bankToken);
+  assert.equal(submitted.status,201);
+  const submittedId = String(submitted.data.request.id);
+  assert.equal(submitted.data.request.approval_status,'Pending');
+  assert.ok(!(await api('/api/requests/me',undefined,recipientToken)).data.alerts.some((r:any)=>r.id===submittedId));
+  assert.ok(!(await api('/api/notifications',undefined,recipientToken)).data.some((n:any)=>n.requestId===submittedId));
+  const approved = await api(`/api/admin/blood-requests/${submittedId}/review`,{decision:'Approved'},adminToken,'PATCH');
+  assert.equal(approved.status,200); assert.ok(approved.data.matchedDonors>0);
+  const delivered = (await api('/api/requests/me',undefined,recipientToken)).data;
+  assert.equal(delivered.alerts.find((r:any)=>r.id===submittedId).priority,'Emergency');
+  assert.equal(delivered.availableAlertsCount,delivered.alerts.length);
+  assert.equal((await api('/api/donors/home',undefined,recipientToken)).data.emergencyMatch.requestId,submittedId);
+  const inbox = (await api('/api/notifications',undefined,recipientToken)).data;
+  const notice = inbox.find((n:any)=>n.requestId===submittedId);
+  assert.ok(notice && !notice.isRead && notice.kind==='critical_need');
+  assert.equal((await api(`/api/notifications/${notice.id}/read`,{},recipientToken,'PATCH')).status,200);
+  assert.ok((await api('/api/notifications',undefined,recipientToken)).data.find((n:any)=>n.id===notice.id).isRead);
+  assert.ok(!(await api('/api/requests/me',undefined,localToken)).data.alerts.some((r:any)=>r.id===submittedId),'Different blood group is excluded, even near the same bank');
+  const noDonations = (await api('/api/donors/me/donations',undefined,recipientToken)).data;
+  assert.equal(noDonations.summary.totalDonations,0); assert.deepEqual(noDonations.records,[]);
+  assert.equal((await api('/api/donors/home',undefined,recipientToken)).data.donor.totalDonations,0);
+  assert.equal((await api(`/api/requests/${submittedId}/respond`,{status:'accepted'},recipientToken)).status,200);
+  assert.equal((await api('/api/requests/me',undefined,recipientToken)).data.activeMission.id,submittedId);
+  assert.equal((await api('/api/donors/me/donations',undefined,recipientToken)).data.summary.totalDonations,0,'Accepting is not a recorded donation');
+  assert.equal((await api(`/api/requests/${submittedId}/donations`,{donorId:recipient.user_id,unitsDonated:1},bankToken)).status,200);
+  const recorded = (await api('/api/donors/me/donations',undefined,recipientToken)).data;
+  assert.equal(recorded.summary.totalDonations,1); assert.equal(recorded.records.length,1);
+  assert.equal(recorded.records[0].hospitalName,ratnapura.name);
+  assert.equal((await api('/api/donors/home',undefined,recipientToken)).data.donor.totalDonations,1);
+  console.log('PASS: pending requests hidden; admin approval reaches request feed, emergency home and inbox; read state persists; blood groups isolated; only confirmed donations count');
   const profile = await api('/api/donors/me',undefined,localToken);
   assert.ok(profile.data.address && profile.data.city && profile.data.province && profile.data.isSimulated);
   assert.ok((await api('/api/donors/requests',undefined,localToken)).data.requests.some((r:any)=>r.id===String(requestId)));
@@ -151,6 +187,14 @@ async function main() {
   assert.deepEqual(mission.location,{latitude:Number(ratnapura.latitude),longitude:Number(ratnapura.longitude)},'Directions use the accepted request bank coordinates');
   const unavailable = donorFor(ratnapura,'unavailable');
   const unavailableToken = await login(unavailable.email);
+  assert.equal((await api('/api/donors/me/availability',{isAvailable:true},unavailableToken,'PATCH')).status,200);
+  const { createEligibilityReminders } = await import('./services/notifications.service');
+  await createEligibilityReminders();
+  assert.ok((await api('/api/notifications',undefined,unavailableToken)).data.some((n:any)=>n.requestId===String(requestId)),'Newly available donors receive already-approved requests');
+  const countBefore = (await db.query('SELECT count(*)::integer AS n FROM notifications WHERE donor_id=$1 AND request_id=$2',[unavailable.user_id,requestId])).rows[0].n;
+  await createEligibilityReminders();
+  assert.equal((await db.query('SELECT count(*)::integer AS n FROM notifications WHERE donor_id=$1 AND request_id=$2',[unavailable.user_id,requestId])).rows[0].n,countBefore,'Reconciliation does not duplicate notifications');
+  assert.equal((await api('/api/donors/me/availability',{isAvailable:false},unavailableToken,'PATCH')).status,200);
   assert.equal((await api('/api/donors/requests',undefined,unavailableToken)).data.requests.length,0);
   assert.equal((await api(`/api/requests/${requestId}/respond`,{status:'accepted'},unavailableToken)).status,409);
   assert.equal((await api('/api/auth/login',{email:donorFor(ratnapura,'suspended').email,password:process.env.TEST_DONOR_PASSWORD})).status,403);

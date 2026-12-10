@@ -16,6 +16,8 @@ interface RequestDetailModalProps {
   request: AlertRequestItem | null;
   onClose: () => void;
   onRespond: (request: AlertRequestItem) => void;
+  error?: string | null;
+  responding?: boolean;
 }
 
 export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
@@ -23,6 +25,8 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
   request,
   onClose,
   onRespond,
+  error,
+  responding,
 }) => {
   if (!request) return null;
 
@@ -42,7 +46,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
                 style={styles.badgeIcon}
               />
               <Text style={[styles.badgeText, isUrgent ? styles.urgentBadgeText : styles.standardBadgeText]}>
-                {isUrgent ? `Urgent · ${request.distance}` : request.distance}
+                {isUrgent ? `${request.priority === 'Emergency' ? 'Emergency' : 'Urgent'} · ${request.distance}` : request.distance}
               </Text>
             </View>
 
@@ -85,39 +89,42 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
             <View style={styles.infoSection}>
               <Text style={styles.infoSectionTitle}>Clinical Case Information</Text>
               <Text style={styles.infoSectionBody}>
-                {request.patientCase || 'Immediate voluntary blood donation requested by hospital triage.'}
+                {request.patientCase || 'Blood donation requested by this institution.'}
               </Text>
             </View>
 
             {/* Location & Contact Info */}
             <View style={styles.infoRow}>
               <Ionicons name="location-outline" size={18} color="#64748B" style={styles.infoIcon} />
-              <Text style={styles.infoText}>{request.address || 'Central District Hospital, Sri Lanka'}</Text>
+              <Text style={styles.infoText}>{request.address || 'Address not provided'}</Text>
             </View>
 
             <View style={styles.infoRow}>
               <Ionicons name="call-outline" size={18} color="#64748B" style={styles.infoIcon} />
-              <Text style={styles.infoText}>{request.contactNumber || '+94 45 222 2261'}</Text>
+              <Text style={styles.infoText}>{request.contactNumber || 'Phone not provided'}</Text>
             </View>
 
             {/* Eligibility Note */}
             <View style={styles.eligibilityCard}>
               <Feather name="check-circle" size={16} color="#059669" />
               <Text style={styles.eligibilityText}>
-                Your profile matches this request. You are eligible to donate.
+                Your profile matches this request. Blood bank staff confirm donation eligibility.
               </Text>
             </View>
           </ScrollView>
 
           {/* Action Buttons */}
           <View style={styles.actionsContainer}>
+            {error ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginBottom: 12 }}>{error}</Text> : null}
             <TouchableOpacity
+              disabled={responding}
+              accessibilityLabel="Accept request & go en route"
               style={styles.respondButton}
               onPress={() => onRespond(request)}
               activeOpacity={0.85}
               accessibilityRole="button"
             >
-              <Text style={styles.respondButtonText}>Confirm &amp; Go En Route</Text>
+              <Text style={styles.respondButtonText}>{responding ? 'Saving response...' : 'Accept request & go en route'}</Text>
               <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={styles.arrowIcon} />
             </TouchableOpacity>
 
