@@ -16,7 +16,7 @@ interface Props {
 }
 
 function Inner({ onBack, onNavigateTab, onSignOut, onSignIn }: Props) {
-    const { signOut, isAuthenticated } = useAuth();
+    const { signOut, isAuthenticated, refreshUser } = useAuth();
     const { isDark, colors } = useTheme();
     const profileState = useProfile(isAuthenticated); // shared by Profile and Edit screens
     const [screen, setScreen] = useState<'profile' | 'edit'>('profile');
@@ -27,7 +27,7 @@ function Inner({ onBack, onNavigateTab, onSignOut, onSignIn }: Props) {
             {screen === 'edit' && profileState.profile ? (
                 <EditProfileScreen
                     profile={profileState.profile}
-                    onSave={profileState.saveProfile}
+                    onSave={async fields => { await profileState.saveProfile(fields); await refreshUser(); }}
                     onClose={() => setScreen('profile')}
                 />
             ) : (

@@ -6,16 +6,19 @@ import {
     markNotificationRead,
 } from '../services/notificationsService';
 import { AppNotification } from '../types/notifications';
+import { useForegroundRefresh } from '../../hooks/useForegroundRefresh';
+import { useDonorActivity } from '../../context/DonorActivityContext';
 
 export function useNotifications() {
+    const { refresh: refreshActivity } = useDonorActivity();
     const [items, setItems] = useState<AppNotification[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const load = useCallback(async (isRefresh: boolean) => {
+    const load = useCallback(async (isRefresh: boolean, background = false) => {
         if (isRefresh) setRefreshing(true);
-        else setLoading(true);
+        else if (!background) setLoading(true);
         setError(null);
         try {
             setItems(await fetchNotifications());
@@ -26,6 +29,7 @@ export function useNotifications() {
             setRefreshing(false);
         }
     }, []);
+    useForegroundRefresh(() => load(false, true));
 
     useEffect(() => {
         load(false);
@@ -41,11 +45,12 @@ export function useNotifications() {
             setItems((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
             try {
                 await markNotificationRead(id);
+                void refreshActivity();
             } catch {
                 setItems((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: false } : n)));
             }
         },
-        [items],
+        [items, refreshActivity],
     );
 
     const markAllRead = useCallback(async () => {
@@ -54,11 +59,12 @@ export function useNotifications() {
         setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
         try {
             await markAllNotificationsRead();
+            void refreshActivity();
         } catch (e) {
             setItems(previous);
             throw e;
         }
-    }, [items, unreadCount]);
+    }, [items, unreadCount, refreshActivity]);
 
     return {
         items,

@@ -12,6 +12,7 @@ import { RequestsData } from '../types/requests';
  */
 export async function fetchRequestsData(): Promise<RequestsData> {
   const response = await api.authGet<RequestsData>('/requests/me');
+  if (!Array.isArray(response.data?.alerts)) throw new Error('We could not load blood requests. Please try again.');
   return response.data;
 }
 

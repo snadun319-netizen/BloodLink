@@ -17,6 +17,7 @@ The platform administrator manages institutions across BloodLink using the exist
 - Maintain search/filter/pagination/CSV export, bank editing, branch details, map links and read-only stock/team/request oversight.
 - Retain donor/legacy institution approvals and institution/account suspension. Suspending an institution revokes its staff sessions.
 - Preserve backend auditing despite removing activity-log UI.
+- Donor suspensions: review requests submitted by primary blood bank admins for donors registered in their own district. Submission leaves donors active. Approval suspends the donor account across BloodLink and revokes sessions; rejection leaves access unchanged and records a reason. Banks cannot suspend or reactivate directly. Review checks current district and institution eligibility and prevents duplicate decisions.
 
 ## Validation
 

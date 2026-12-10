@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchDonationHistory } from '../services/historyService';
 import { DonationHistoryData } from '../types/history';
+import { useForegroundRefresh } from '../../hooks/useForegroundRefresh';
 
 export function useDonationHistory() {
   const [data, setData] = useState<DonationHistoryData | null>(null);
@@ -9,9 +10,9 @@ export function useDonationHistory() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (isRefresh: boolean) => {
+  const load = useCallback(async (isRefresh: boolean, background = false) => {
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    else if (!background) setLoading(true);
     setError(null);
     try {
       setData(await fetchDonationHistory());
@@ -22,6 +23,7 @@ export function useDonationHistory() {
       setRefreshing(false);
     }
   }, []);
+  useForegroundRefresh(() => load(false, true), 60000);
 
   useEffect(() => {
     load(false);

@@ -16,7 +16,6 @@ import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import { ProfileHeaderCard, StatCard, VerificationSection } from '../components';
 import { ProfileState } from '../hooks/useProfile';
 import { ColorPalette, radius, useTheme } from '../theme';
-import { estimateLivesSaved, getEligibility } from '../utils/eligibility';
 import { formatDate } from '../utils/format';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -48,8 +47,8 @@ export default function ProfileScreen({
     const handleToggleAvailability = async (value: boolean) => {
         try {
             await state.toggleAvailability(value);
-        } catch {
-            Alert.alert('Could not update availability', 'This feature is not connected to the backend yet.');
+        } catch (error) {
+            Alert.alert('Could not update availability', error instanceof Error ? error.message : 'Please check your connection and try again.');
         }
     };
 
@@ -146,18 +145,11 @@ export default function ProfileScreen({
                             icon={<Ionicons name="water" size={18} color={colors.primary} />}
                             iconBackground={colors.primarySoft}
                         />
-                        <StatCard
-                            label="Lives saved"
-                            value={`${estimateLivesSaved(profile.totalDonations)}+`}
-                            caption="Patients touched"
-                            icon={<Ionicons name="heart" size={18} color={colors.primary} />}
-                            iconBackground={colors.primarySoft}
-                        />
                     </View>
 
                     <View style={styles.grid}>
                         <LastDonationCard profile={profile} />
-                        <EligibilityCard lastDonationDate={profile.lastDonationDate} />
+                        <EligibilityCard nextEligibleDate={profile.nextEligibleDate} />
                     </View>
 
                     <Text style={styles.disclaimer}>
@@ -203,9 +195,12 @@ function LastDonationCard({ profile }: { profile: NonNullable<ProfileState['prof
     );
 }
 
-function EligibilityCard({ lastDonationDate }: { lastDonationDate: string | null }) {
+function EligibilityCard({ nextEligibleDate }: { nextEligibleDate?: string }) {
     const { colors } = useTheme();
-    const result = getEligibility(lastDonationDate);
+    const next = nextEligibleDate ? new Date(nextEligibleDate) : null;
+    const known = next !== null && Number.isFinite(next.getTime());
+    const days = known ? Math.max(0, Math.ceil((next.getTime() - new Date(new Date().toISOString().slice(0, 10)).getTime()) / 86400000)) : 0;
+    const result = { eligible: known && days === 0, nextEligibleDate: next, daysRemaining: days };
 
     const dot = (
         <View
@@ -221,12 +216,12 @@ function EligibilityCard({ lastDonationDate }: { lastDonationDate: string | null
     return (
         <StatCard
             compact
-            label="Eligibility"
-            value={result.eligible ? 'Eligible now' : `In ${result.daysRemaining} day${result.daysRemaining === 1 ? '' : 's'}`}
+            label="Recorded interval"
+            value={!known ? 'Not recorded' : result.eligible ? 'Interval passed' : `In ${result.daysRemaining} day${result.daysRemaining === 1 ? '' : 's'}`}
             valueColor={result.eligible ? colors.success : colors.warning}
             caption={
                 result.eligible
-                    ? 'Ready to save lives'
+                    ? 'Staff confirm donation eligibility'
                     : result.nextEligibleDate
                         ? `Next: ${formatDate(result.nextEligibleDate)}`
                         : undefined

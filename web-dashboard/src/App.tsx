@@ -8,6 +8,7 @@ import { Brand, Modal } from './components';
 import { OverviewPage, BanksPage, BankAccountsPage } from './pages';
 import { InstitutionPortal } from './institution/InstitutionPortal';
 import { RequestReviewsPage } from './RequestReviewsPage';
+import { DonorSuspensionsPage } from './DonorSuspensionsPage';
 import type { Snapshot, Organization, BankAccount, AccountCredentials, Overview, BloodRequest } from './types';
 import './App.css';
 
@@ -36,6 +37,7 @@ const navigation = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true }, { to: '/admin/bank-accounts', label: 'Bank accounts', icon: Users },
   { to: '/admin/blood-banks', label: 'Blood banks', icon: Building2 },
   { to: '/admin/blood-requests', label: 'Request approvals', icon: ClipboardCheck },
+  { to: '/admin/donor-suspensions', label: 'Donor suspensions', icon: ShieldCheck },
 ];
 function Portal({ api, onLogout }: { api: Api; onLogout: () => void }) {
   const [credentials, setCredentials] = useState<Record<number, AccountCredentials>>({});
@@ -69,7 +71,7 @@ function Portal({ api, onLogout }: { api: Api; onLogout: () => void }) {
         <div className="data-toolbar"><span><span className={`pulse-dot ${error ? 'dot-warning' : ''}`} />{loading ? 'Loading network data…' : error ? 'Data needs attention' : 'Connected to BloodLink API'}{loadedAt && !loading && <small> · Updated {new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit' }).format(new Date(loadedAt))}</small>}</span><button className="text-button" disabled={loading || busy} onClick={() => void refresh().catch(() => {})}><RefreshCw size={14} className={loading ? 'spin' : ''} />Refresh</button></div>
         {error && <div className="error-message" role="alert"><AlertCircle size={18} /><span>{error}</span><button className="text-button" onClick={() => void refresh().catch(() => {})}>Retry</button></div>}
         {pendingRequests > 0 && <Link className="info-banner request-queue-banner" to="/admin/blood-requests"><ClipboardCheck size={19} /><p><strong>{pendingRequests} blood {pendingRequests === 1 ? 'request needs' : 'requests need'} approval.</strong> Review before publishing to donor mobile apps.</p><ChevronRight size={18} /></Link>}
-        {data ? <Dashboard.Provider value={{ data, api, busy, mutate, credentials, rememberCredentials, forgetCredentials }}><Routes><Route path="/admin" element={<OverviewPage />} /><Route path="/admin/blood-banks" element={<BanksPage />} /><Route path="/admin/blood-requests" element={<RequestReviewsPage />} /><Route path="/admin/bank-accounts" element={<BankAccountsPage />} /><Route path="*" element={<Navigate to="/admin" replace />} /></Routes></Dashboard.Provider> : <div className="initial-loading">{loading ? <><LoaderCircle className="spin" size={30} /><h2>Loading your workspace</h2><p>Getting the latest network information.</p></> : <><AlertCircle size={30} /><h2>Workspace unavailable</h2><p>Check your connection and use Retry above.</p></>}</div>}
+        {data ? <Dashboard.Provider value={{ data, api, busy, mutate, credentials, rememberCredentials, forgetCredentials }}><Routes><Route path="/admin" element={<OverviewPage />} /><Route path="/admin/blood-banks" element={<BanksPage />} /><Route path="/admin/blood-requests" element={<RequestReviewsPage />} /><Route path="/admin/donor-suspensions" element={<DonorSuspensionsPage />} /><Route path="/admin/bank-accounts" element={<BankAccountsPage />} /><Route path="*" element={<Navigate to="/admin" replace />} /></Routes></Dashboard.Provider> : <div className="initial-loading">{loading ? <><LoaderCircle className="spin" size={30} /><h2>Loading your workspace</h2><p>Getting the latest network information.</p></> : <><AlertCircle size={30} /><h2>Workspace unavailable</h2><p>Check your connection and use Retry above.</p></>}</div>}
         <footer className="page-footer"><span>BloodLink <span> / </span> Network administration</span><span><Clock3 size={12} />All times in Sri Lanka (UTC+05:30)</span></footer>
       </main>
     </div>{toast && <div className="toast" role="status"><span><Check size={18} /></span>{toast}<button className="icon-button" aria-label="Dismiss notification" onClick={() => setToast('')}><X size={16} /></button></div>}

@@ -208,6 +208,10 @@ export function getNearestBank(banks: BloodBank[] = []): BloodBank | null {
 /**
  * Filters banks by search query, district, blood group, and stock status.
  */
+export function getSelectedBank(banks: BloodBank[], bankId: string | null): BloodBank | null {
+  return bankId === null ? null : banks.find(bank => String(bank.id) === bankId) || null;
+}
+
 export function filterBanks(banks: BloodBank[] = [], options: BankFilterOptions = {}): BloodBank[] {
   const query = options.query?.trim().toLowerCase();
   const district = options.district?.trim().toLowerCase();
@@ -215,6 +219,7 @@ export function filterBanks(banks: BloodBank[] = [], options: BankFilterOptions 
   const stockStatus = options.stockStatus?.trim().toUpperCase();
 
   return banks.filter((bank) => {
+    if (options.bankId && String(bank.id) !== options.bankId) return false;
     // 1. Text search: bank name, district, address
     if (query) {
       const matchName = bank.name.toLowerCase().includes(query);
@@ -246,7 +251,8 @@ export function filterBanks(banks: BloodBank[] = [], options: BankFilterOptions 
     if (stockStatus && stockStatus !== 'ALL') {
       const targetLabel = stockStatus === 'NORMAL' ? 'GOOD' : stockStatus;
       const hasStatus = (bank.stocks || []).some(
-        (s) => getStockStatusLabel(s.status, s.units) === targetLabel
+        (s) => (!bloodGroup || bloodGroup === 'ALL' || s.bloodGroup.toUpperCase() === bloodGroup)
+          && getStockStatusLabel(s.status, s.units) === targetLabel
       );
       if (!hasStatus) return false;
     }

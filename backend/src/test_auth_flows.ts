@@ -142,6 +142,17 @@ async function main() {
   const profile = await me(registration.data.accessToken);
   check(profile.status === 200 && profile.data.user.email === input.email && !("latitude" in profile.data.user) && !("password_hash" in profile.data.user), "Profile returns owner data without credential or location disclosure");
   check(profile.headers.get("cache-control") === "no-store", "Authentication responses cannot be cached");
+  const updatedName = 'Updated Donor Name';
+  const donorProfileBefore = await api('/api/donors/me', undefined, registration.data.accessToken);
+  check((await api('/api/donors/me', { fullName: updatedName }, registration.data.accessToken, 'PATCH')).data.fullName === updatedName, 'Donor can save a new profile name');
+  check((await db.query('SELECT full_name FROM donor_profiles WHERE user_id=$1', [id])).rows[0].full_name === updatedName, 'Profile name update persists in PostgreSQL');
+  const donorProfileAfter = await api('/api/donors/me', undefined, registration.data.accessToken);
+  check(donorProfileAfter.data.fullName === updatedName && donorProfileAfter.data.phone === donorProfileBefore.data.phone && donorProfileAfter.data.district === donorProfileBefore.data.district, 'Reloading keeps the new name without changing phone or district');
+  check((await me(registration.data.accessToken)).data.user.fullName === updatedName, 'Session account details reflect the saved profile name');
+  check((await api('/api/donors/home', undefined, registration.data.accessToken)).data.donor.name === updatedName, 'Home dashboard uses the saved donor name');
+  check((await api('/api/donors/me', { fullName: '' }, registration.data.accessToken, 'PATCH')).status === 400, 'Empty profile name is rejected');
+  check((await api('/api/donors/me', undefined, registration.data.accessToken)).data.fullName === updatedName, 'Rejected profile edits preserve the saved name');
+  await api('/api/donors/me', { fullName: input.fullName }, registration.data.accessToken, 'PATCH');
   check((await post("/register", { ...input, registrationToken })).status === 409, "Duplicate email returns 409");
   resetLimits();
   const login = await post("/login", { identifier: " DONOR@EXAMPLE.COM ", password: input.password });

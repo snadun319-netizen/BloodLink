@@ -70,7 +70,13 @@
 .workspace-note>span { color:#8994aa; margin-top:2px; }
 .workspace-note strong { font-size:11px; font-weight:600; color:#56627a; }
 .workspace-note p { margin-top:5px; font-size:11px; line-height:1.8; color:#788399; }
-.workspace-content-grid { display:grid; grid-template-columns:minmax(0,1fr) 246px; gap:20px; align-items:start; }
+.workspace-content-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
+.donor-view-tabs { margin-bottom:20px; }
+.donor-controls { flex-wrap:wrap; gap:12px; }
+.donor-controls .search-box { flex:1; min-width:200px; }
+.donor-controls select { max-width:100%; padding:10px; border:1px solid #e1e5ef; border-radius:8px; background:white; color:inherit; }
+.donor-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.donors-workspace td { overflow-wrap:anywhere; }
 .bank-workspace .bank-subpage .workspace-records { min-width:0; border:1px solid var(--workspace-border); border-radius:11px; overflow:hidden; }
 .workspace-side-rail { display:grid; gap:16px; min-width:0; }
 .workspace-guide { background:#f0f2fa; border:1px solid #e7eaf5; border-radius:11px; padding:24px 20px; }
@@ -171,7 +177,7 @@
 .bank-subpage .radius-note p { font-size:11px; }
 .bank-subpage .approval-steps { font-size:10px; }
 
-@media(min-width:1700px) { .workspace-content-grid { grid-template-columns:minmax(0,1fr) 275px; gap:24px; } }
+@media(min-width:1700px) { .workspace-content-grid { grid-template-columns:minmax(0,1fr); gap:24px; } }
 @media(max-width:1250px) {
   .workspace-content-grid { grid-template-columns:minmax(0,1fr); }
   .workspace-side-rail { grid-template-columns:repeat(2,minmax(0,1fr)); }

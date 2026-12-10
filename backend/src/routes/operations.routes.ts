@@ -3,10 +3,14 @@ import { authenticate, requireRole } from '../middleware/auth.middleware';
 import { institutionOverview, listTeammates, createTeammate, setTeammateStatus, listStocks, updateStock } from '../controllers/operations.controller';
 import { validateRouteIds } from '../middleware/validation.middleware';
 import { listHealthAlerts, healthAlertRecipients, sendHealthAlert } from '../controllers/healthAlerts.controller';
+import { listInstitutionDonors } from '../controllers/institutionDonors.controller';
+import { requestDonorSuspension } from '../controllers/donorSuspension.controller';
 
 export const institutionRoutes = Router();
 institutionRoutes.use(authenticate, requireRole('hospital_staff', 'bloodbank_staff'));
 institutionRoutes.get('/overview', institutionOverview);
+institutionRoutes.get('/donors', listInstitutionDonors);
+institutionRoutes.post('/donors/:id/suspension-requests', requireRole('bloodbank_staff'), validateRouteIds, requestDonorSuspension);
 institutionRoutes.get('/health-alerts', listHealthAlerts);
 institutionRoutes.get('/health-alerts/recipients', healthAlertRecipients);
 institutionRoutes.post('/health-alerts', sendHealthAlert);

@@ -17,6 +17,8 @@ const testEmail = 'qa.admin@example.com';
 const testPassword = 'BrowserCheck123!';
 let authenticated = false;
 let logouts = 0;
+let interruptedDashboardRead = false;
+let suspensionAttempts = 0;
 const intercepted = [];
 
 const chromium = process.env.CHROMIUM_PATH;
@@ -61,6 +63,19 @@ try {
           assert.equal(body.refreshToken, 'qa-refresh'); authenticated = false; logouts++;
         } else if (!authenticated || request.headers.Authorization !== 'Bearer qa-access') {
           status = 401; response = { error: 'Sign in required' };
+        } else if (route === '/admin/organizations' && request.method === 'GET' && !interruptedDashboardRead) {
+          interruptedDashboardRead = true;
+          await send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' });
+          return;
+        } else if (route === '/admin/donor-suspensions') {
+          suspensionAttempts++;
+          if (suspensionAttempts <= 3) {
+            await send('Fetch.fulfillRequest', { requestId, responseCode: 502,
+              responseHeaders: [{ name: 'Content-Type', value: 'text/html' }],
+              body: Buffer.from('<h1>502 Bad Gateway</h1>').toString('base64') });
+            return;
+          }
+          response = { requests: [], total: 0, page: 1 };
         } else {
           try { response = await testData(route + new URL(request.url).search, request.method, body); }
           catch (error) { status = 400; response = { error: error.message }; }
@@ -72,7 +87,7 @@ try {
       })().catch(error => errors.push(String(error)));
     }
     if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails);
-    if (message.method === 'Network.requestWillBeSent' && message.params.request.url.includes(':4000/')) backendCalls.push(message.params.request.url);
+    if (message.method === 'Network.requestWillBeSent' && new URL(message.params.request.url).pathname.startsWith('/api/')) backendCalls.push(message.params.request.url);
     if (message.id && pending.has(message.id)) {
       const work = pending.get(message.id); pending.delete(message.id); clearTimeout(work.timeout);
       if (message.error) work.reject(new Error(JSON.stringify(message.error))); else work.resolve(message.result);
@@ -102,7 +117,7 @@ try {
   const shot = async name => { await evaluate('document.fonts.ready.then(() => true)'); const result = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); await fs.writeFile(path.join(output, name + '.png'), Buffer.from(result.data, 'base64')); };
   const width = async value => { await send('Emulation.setDeviceMetricsOverride', { width: value, height: 1000, deviceScaleFactor: 1, mobile: false }); await delay(300); };
   await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
-  await send('Fetch.enable', { patterns: [{ urlPattern: 'http://localhost:4000/api/*' }] });
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/*' }] });
   // Stand in for Google's SDK so map callbacks are tested without billing or external requests.
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     const originalFetch = window.fetch.bind(window);
@@ -140,10 +155,13 @@ try {
   }
   await width(390); await shot('login-mobile'); await width(1440);
   await fill('[name="email"]', testEmail); await fill('[name="password"]', 'WrongPassword123!');
-  await click('Sign in securely'); await wait(`document.querySelector('[role="alert"]')?.textContent.includes('Invalid credentials')`);
+  await click('Sign in securely'); await wait(`document.querySelector('[role="alert"]')?.textContent.includes('email or password is incorrect')`);
   assert.equal(await evaluate(`!!document.querySelector('.sidebar')`), false, 'Failed login stays on sign-in screen');
   await fill('[name="password"]', testPassword); await click('Sign in securely');
   await wait(`document.querySelector('h1')?.textContent === 'Network overview'`);
+  assert.equal(interruptedDashboardRead, true, 'Initial dashboard read was interrupted');
+  assert.equal(intercepted.filter(url => new URL(url).pathname === '/api/admin/organizations').length, 2, 'Dashboard retries the failed read without a page refresh');
+  assert.equal(await evaluate(`!!document.querySelector('[role="alert"]')`), false, 'Recovered connection does not leave an error banner');
   assert.equal(await evaluate(`document.querySelectorAll('.metric-card').length`), 4);
   await shot('overview-desktop'); console.log('PASS: Logo, responsive login, rejected credentials and authenticated network overview');
 
@@ -267,7 +285,16 @@ try {
   await evaluate(`document.querySelector('dialog [aria-label="Close dialog"]').click()`);
   console.log('PASS: Standalone bank registration, automatic bank code and saved Google Maps location');
 
-  for (const page of ['', '/blood-banks', '/blood-requests', '/bank-accounts']) {
+  await go('/donor-suspensions');
+  await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("BloodLink is temporarily unavailable")');
+  assert.equal(suspensionAttempts, 3, 'Read retries stop after three failed attempts');
+  assert.equal(await evaluate('/502|Bad Gateway|Request failed/.test(document.querySelector(\'[role="alert"]\').textContent)'), false, 'Admins do not see technical gateway errors');
+  assert.equal(await evaluate('document.querySelector(".table-toolbar").textContent.includes("Unable to load requests")'), true, 'Failed queue is not labelled as still loading');
+  await click('Retry'); await wait('document.body.innerText.includes("No suspension requests")');
+  assert.equal(await evaluate('!!document.querySelector(\'[role="alert"]\')'), false, 'Successful retry clears the error banner');
+  console.log('PASS: Suspension queue shows a friendly outage message and recovers through Retry');
+
+  for (const page of ['', '/blood-banks', '/blood-requests', '/bank-accounts', '/donor-suspensions']) {
     await go(page);
     for (const size of [320, 390, 768, 1024, 1440]) {
       await width(size);
@@ -284,7 +311,7 @@ try {
   assert.ok(backendCalls.length > 0, 'Dashboard uses HTTP authentication and API requests');
   assert.ok(backendCalls.every(url => intercepted.includes(url)), 'Every API request uses the isolated test server');
   assert.equal(errors.length, 0, 'No runtime exceptions');
-  console.log('PASS: All 4 routes fit 320, 390, 768, 1024 and 1440px; mobile navigation works');
+  console.log('PASS: All 5 routes fit 320, 390, 768, 1024 and 1440px; mobile navigation works');
   await evaluate(`document.querySelector('[aria-label="Sign out"]').click()`);
   await wait(`document.querySelector('input[name="email"]')`);
   assert.equal(logouts, 1, 'Sign-out revokes the refresh token');

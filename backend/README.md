@@ -162,6 +162,34 @@ Staff provisioning accepts `email`, `password`, `role`, `organizationId` and enf
 the existing password rules and institution/role match. It does not send invitations.
 The existing approval, donor-review, user-status and audit endpoints remain available.
 
+`GET /api/institution/donors` returns `donors`, `total`, `page`, and `can_manage`,
+with 20 records per page. It accepts `page`, `search`, `bloodGroup` and `status`.
+Blood banks list their district's donors; an exact numeric ID (optionally prefixed
+with `#`) permits lookup across districts. Other text searches stay within the
+district. Donation counts and dates are scoped to the requesting institution.
+Hospitals see only donors with donation records at their institution.
+
+Apply migration 013 before starting the updated API.
+`POST /api/institution/donors/:id/suspension-requests` accepts a required `reason`
+(up to 500 characters). Only a primary blood bank admin may submit a request for
+an active donor currently registered in the same district. Exact-ID lookup in
+another district does not grant this permission. Pending requests leave accounts
+and sessions unchanged. Each donor can have only one pending request.
+`GET /api/admin/donor-suspensions` lists the review queue with `approvalStatus`,
+`search` and `page` filters (20 per page).
+`PATCH /api/admin/donor-suspensions/:id/review` accepts `decision` (`Approved` or
+`Rejected`) and a rejection `reason` (up to 2000 characters). Only super admins
+may review. Approval rechecks district and bank eligibility, suspends the account,
+revokes sessions, closes request participation and cancels queued push messages
+in one audited transaction. Rejection leaves the donor active. Duplicate reviews
+return 409. Bank admins have no direct status or reactivation endpoint.
+
+Blood banks may send private
+health alerts to an active donor selected by ID, including another district;
+hospital health alerts remain limited to their own donation records. Sent message
+history is visible only to the sending institution; the message itself is also
+visible to its authenticated donor recipient.
+
 Donor blood-group reviews are routed using the donor profile district. The primary
 account for an approved blood bank can review pending donor documents from its own
 district in the institution portal. Donor document review is not available in the

@@ -12,6 +12,7 @@ import { listNetworkOrganizations, networkOverview, networkOrganizationDetails, 
 import { onboardBloodBank, createBankAccount, assignBankAccount, listBankAccounts } from "../controllers/networkAdmin.controller";
 import { validateBankAccount, validateBankOnboarding, validateBankAccountSelection } from "../middleware/validation.middleware";
 import { listRequestReviews, reviewBloodRequest } from '../controllers/requestReview.controller';
+import { listDonorSuspensionRequests, reviewDonorSuspension } from '../controllers/donorSuspension.controller';
 
 const router = Router();
 
@@ -25,6 +26,8 @@ router.get("/stats", getDashboardStats);
 router.get("/audit-logs", listAuditLogs);
 router.get('/delivery-status', deliveryStatus);
 router.get('/blood-requests', listRequestReviews);
+router.get('/donor-suspensions', listDonorSuspensionRequests);
+router.patch('/donor-suspensions/:id/review', validateRouteIds, reviewDonorSuspension);
 router.patch('/blood-requests/:id/review', validateRouteIds, reviewBloodRequest);
 router.get("/network-overview", networkOverview);
 router.post("/blood-banks", validateNetworkOrganization, validateBankOnboarding, validateBankAccountSelection, onboardBloodBank);

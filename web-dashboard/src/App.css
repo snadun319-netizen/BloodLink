@@ -518,6 +518,7 @@
   color:var(--red);
 }
 
+.suspension-reason { display:block; max-width:260px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .overview-columns {
   display:grid;
   grid-template-columns:minmax(0,1fr) 304px;

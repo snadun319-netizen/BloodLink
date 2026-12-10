@@ -15,6 +15,7 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
+    "react-native-maps": "1.27.2",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-web": "~0.21.4"
   },
@@ -35,6 +36,12 @@
     "test:registration": "node --test tests/registration.test.cjs",
     "test:requests": "node --test tests/requests.test.cjs",
     "test:directions": "node --test tests/directions.test.cjs",
+    "test:maps": "node --test tests/maps.test.cjs tests/banks.test.cjs tests/directions.test.cjs",
+    "test:maps-browser": "node tests/banks-browser.mjs",
+    "test:profile": "node --test tests/profile.test.cjs",
+    "test:profile-browser": "node tests/banks-browser.mjs --profile",
+    "test:activity": "node --test tests/activity.test.cjs",
+    "test:activity-browser": "node tests/banks-browser.mjs --activity",
     "test:features": "node --test tests/features.test.cjs",
     "test:pdf": "node --test tests/pdfTemplates.test.cjs"
   },

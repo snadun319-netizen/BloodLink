@@ -27,6 +27,7 @@ export interface DonorProfile {
     totalDonations: number;
     lastDonationDate: string | null; // ISO date
     lastDonationPlace: string | null;
+    nextEligibleDate?: string;
 
     bloodGroupVerification: VerificationStatus;
     verifiedBy?: string;

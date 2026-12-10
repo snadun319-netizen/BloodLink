@@ -32,6 +32,7 @@ export interface BloodBanksResponse {
 }
 
 export interface BankFilterOptions {
+  bankId?: string | null;
   query?: string;
   district?: string | null;
   bloodGroup?: string | null;

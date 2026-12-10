@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDonorActivity } from '../context/DonorActivityContext';
 
 export type DonorTab = 'Home' | 'Requests' | 'Banks' | 'History' | 'Profile';
 
@@ -23,6 +24,8 @@ const defaultColors = { card: '#FFFFFF', border: '#EEF0F6', textMuted: '#64748B'
 
 export default function DonorBottomNav({ activeTab, onSelect, colors = defaultColors }: Props) {
   const insets = useSafeAreaInsets();
+  const { data } = useDonorActivity();
+  const count = data?.alerts?.length ?? 0;
   return (
     <View style={[styles.bar, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 12) }]}>
       {tabs.map(tab => {
@@ -32,13 +35,14 @@ export default function DonorBottomNav({ activeTab, onSelect, colors = defaultCo
             key={tab.label}
             onPress={() => onSelect(tab.label)}
             accessibilityRole="tab"
-            accessibilityLabel={tab.label === 'Requests' ? 'Requests, 5 unread' : tab.label}
+            accessibilityLabel={tab.label}
+            accessibilityHint={tab.label === 'Requests' && count ? `${count} available requests` : undefined}
             accessibilityState={{ selected }}
             style={({ pressed }) => [styles.tab, pressed && { opacity: 0.7 }]}
           >
             <View style={[styles.icon, selected && { backgroundColor: colors.primarySoft }]}>
               <Ionicons name={selected ? tab.selectedIcon : tab.icon} size={20} color={selected ? colors.primary : colors.textMuted} />
-              {tab.label === 'Requests' && <View style={styles.badge}><Text style={styles.badgeText}>5</Text></View>}
+              {tab.label === 'Requests' && count > 0 && <View style={styles.badge}><Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text></View>}
             </View>
             <Text style={[styles.label, { color: selected ? colors.primary : colors.textMuted }, selected && styles.selectedLabel]}>{tab.label}</Text>
           </Pressable>

@@ -24,7 +24,7 @@ export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPres
             <Feather name="navigation" size={12} color="#64748B" style={styles.tagIcon} />
           )}
           <Text style={[styles.tagText, isUrgent ? styles.urgentTagText : styles.standardTagText]}>
-            {isUrgent ? `Urgent · ${item.distance}` : item.distance}
+            {isUrgent ? `${item.priority === 'Emergency' ? 'Emergency' : 'Urgent'} · ${item.distance}` : item.distance}
           </Text>
         </View>
 

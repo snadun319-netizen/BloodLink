@@ -2,7 +2,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ColorPalette, useTheme } from '../../profile/theme';
-import { estimateLivesSaved } from '../../profile/utils/eligibility';
 import { HistorySummary } from '../types/history';
 import { formatVolume } from '../utils/historyFormat';
 
@@ -27,7 +26,6 @@ export default function ImpactCard({ summary }: Props) {
 
             <View style={styles.statsRow}>
                 <Stat styles={styles} value={String(summary.totalDonations)} label="DONATIONS" />
-                <Stat styles={styles} value={`${estimateLivesSaved(summary.totalDonations)}+`} label="LIVES HELPED" />
                 <Stat styles={styles} value={formatVolume(summary.totalVolumeMl)} label="VOLUME DONATED" />
             </View>
         </View>

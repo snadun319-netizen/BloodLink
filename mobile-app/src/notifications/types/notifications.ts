@@ -28,6 +28,7 @@ export interface AppNotification {
     body?: string;
     createdAt: string; // ISO date-time
     isRead: boolean;
+    hasPrivateMessage?: boolean;
 
     // critical_need
     requestId?: string;
