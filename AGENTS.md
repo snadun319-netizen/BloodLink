@@ -142,10 +142,19 @@ Run commands from the relevant application directory, not repository root.
 - Request delivery: super admin approval dispatches eligible donors through
   `dispatchMatches`; the notification worker reconciles open requests each minute
   so newly verified/available donors can receive them too, without duplicate inbox
-  rows. Bank membership is not a matching rule. Exact blood group, saved coordinates
+  rows. Bank membership is not a matching rule. Membership of the donor's verified
+  blood group in the request's selected groups, saved coordinates
   within the request radius, active account, verification, fresh availability,
   consent and recorded donation interval all apply. Do not bypass these to make a
   particular test account receive an incompatible request.
+- Multi-group requests are one request and one approval with one total unit target,
+  not a separate request or quantity per group. `blood_requests.blood_groups` stores
+  selected groups (migration 014); NULL falls back to the legacy `blood_group`.
+  Keep `blood_group` as the first selected group for older single-group clients.
+  New submissions use `bloodGroups: string[]`; reject empty/invalid/duplicate groups.
+  Matching, coverage, push delivery and donation confirmation must all use group
+  membership. Collection credits each donor's actual group and fulfills the shared
+  target. Dashboard shortcuts include all eight groups and O+ / O- together.
 - Mobile `DonorActivityContext` owns the live request feed and navigation count.
   Requests, home and notifications refresh in the foreground every 30 seconds and
   when returning from the background. History refreshes every minute and on entry.
@@ -171,6 +180,10 @@ Run commands from the relevant application directory, not repository root.
   retry only safe reads; uncertain writes must not be replayed automatically.
 - The user prefers clean dashboards without tutorial cards or instruction boxes.
   Keep operational alerts, confirmation dialogs and validation feedback useful.
+- The active request Directions action opens the saved coordinate URL directly
+  from the user's tap. Do not hide navigation inside `Alert.alert`: that native
+  dialog is not implemented by the browser preview. Show missing-location and
+  launch failures inline so they are visible on web too.
 - Make focused changes, preserve uncommitted user work, run relevant checks, and
   do not commit/push/deploy unless requested. See `docs/CONTRIBUTING.md` for branch
   and review conventions. No sub-agents are required by this guide.

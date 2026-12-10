@@ -49,6 +49,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
     selectedRequest,
     responseError,
     responding,
+    directionsError,
     isDetailModalOpen,
     isCoordinatorModalOpen,
     setIsCoordinatorModalOpen,
@@ -135,6 +136,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                     onDirectionsPress={handleOpenDirections}
                     onCoordinatorPress={() => setIsCoordinatorModalOpen(true)}
                   />
+                  {directionsError ? <Text accessibilityRole="alert" style={{ color: '#B42332', lineHeight: 21, marginBottom: 16 }}>{directionsError}</Text> : null}
 
                   {/* Mission Progress Vertical Stepper */}
                   <MissionProgressCard steps={data.activeMission.steps} />

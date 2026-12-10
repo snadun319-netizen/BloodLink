@@ -4,7 +4,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { BLOOD_GROUPS, positiveId, emailValue, optionalText, validatePasswordStrength } from '../middleware/validation.middleware';
 import { pool } from '../db';
 import { transaction, HttpError } from '../transaction';
-import { audit, dispatchMatches, donationIntervalDays, lockRequest, lockDonor, queueNotificationPush, requestCoverage } from '../services/coordination.service';
+import { audit, dispatchMatches, donationIntervalDays, lockRequest, lockDonor, queueNotificationPush, requestCoverage, requestBloodGroups } from '../services/coordination.service';
 import { hashPassword } from '../services/password.service';
 import { revokeAllUserTokens } from '../services/token.service';
 
@@ -44,17 +44,22 @@ export async function updateStock(req: AuthRequest, res: Response) {
 
 export async function createBloodRequest(req: AuthRequest, res: Response) {
   const { bloodGroup, requiredUnits } = req.body, priority = req.body.priority ?? 'Normal', radius = req.body.radiusKm ?? 20;
+  const groups: unknown = req.body.bloodGroups === undefined ? [bloodGroup] : req.body.bloodGroups;
+  if ((req.body.bloodGroups !== undefined && bloodGroup !== undefined) || !Array.isArray(groups)
+    || groups.length < 1 || groups.length > 8 || groups.some(group => typeof group !== 'string' || !BLOOD_GROUPS.includes(group))
+    || new Set(groups).size !== groups.length) throw new HttpError(400, 'Select one or more distinct valid blood groups');
+  const selectedGroups = groups as string[];
   const reason = optionalText(req.body.reason, 'reason', 1000);
   const department = optionalText(req.body.department, 'department', 150);
   const outreachTarget = req.body.outreachTarget ?? 10, responseHours = req.body.responseHours ?? 24;
   if (!Number.isInteger(outreachTarget) || outreachTarget<1 || outreachTarget>10000 || !Number.isInteger(responseHours) || responseHours<1 || responseHours>168) throw new HttpError(400,'Invalid outreachTarget or responseHours');
-  if (!BLOOD_GROUPS.includes(bloodGroup) || !Number.isInteger(requiredUnits) || requiredUnits < 1 || requiredUnits > 1000 ||
+  if (!Number.isInteger(requiredUnits) || requiredUnits < 1 || requiredUnits > 1000 ||
     !['Normal', 'Urgent', 'Emergency'].includes(priority) || typeof radius !== 'number' || !Number.isFinite(radius) || radius <= 0 || radius > 500) throw new HttpError(400, 'Invalid blood group, requiredUnits, priority or radiusKm');
   const result = await transaction(async client => {
     const org = await activeInstitution(client, req);
     if (org.latitude == null || org.longitude == null) throw new HttpError(409, 'Set the institution location before creating requests');
-    const request = (await client.query(`INSERT INTO blood_requests(organization_id, blood_group, required_units, priority, radius_km, created_by, reason, department,outreach_target,expires_at,is_simulated)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW()+$10::integer*INTERVAL '1 hour',$11) RETURNING *`, [org.id,bloodGroup,requiredUnits,priority,radius,req.user!.id,reason,department,outreachTarget,responseHours,org.is_simulated])).rows[0];
+    const request = (await client.query(`INSERT INTO blood_requests(organization_id, blood_group, required_units, priority, radius_km, created_by, reason, department,outreach_target,expires_at,is_simulated,blood_groups)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW()+$10::integer*INTERVAL '1 hour',$11,$12) RETURNING *`, [org.id,selectedGroups[0],requiredUnits,priority,radius,req.user!.id,reason,department,outreachTarget,responseHours,org.is_simulated,selectedGroups])).rows[0];
     await audit(client, req, 'BLOOD_REQUEST_SUBMITTED', 'blood_request', request.id);
     return { request, matchedDonors: 0 };
   });
@@ -133,7 +138,7 @@ export async function confirmDonation(req: AuthRequest, res: Response) {
     // and verified identity/group; staff remains responsible for clinical screening.
     const response = (await client.query(`SELECT id FROM notifications WHERE request_id = $1 AND donor_id = $2
       AND response_status = 'accepted' AND closed_at IS NULL`, [id, donorId])).rows[0];
-    if (!response || !donor.blood_group_verified || donor.blood_group !== request.blood_group) throw new HttpError(409, 'An accepted mission and verified matching blood group are required');
+    if (!response || !donor.blood_group_verified || !requestBloodGroups(request).includes(donor.blood_group)) throw new HttpError(409, 'An accepted mission and verified matching blood group are required');
     const recent = await client.query(`SELECT id FROM donations WHERE donor_id = $1 AND donation_date + $2::integer > CURRENT_DATE
       UNION ALL SELECT id FROM donor_profiles WHERE user_id = $1 AND (last_donation_date + $2::integer > CURRENT_DATE OR next_eligible_date > CURRENT_DATE)`, [donorId, donationIntervalDays()]);
     if (recent.rowCount) throw new HttpError(409, 'Donation interval has not passed');

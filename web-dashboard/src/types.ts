@@ -25,9 +25,10 @@ export interface Details {
   organization: Organization;
   stock: { blood_group: string; available_units: number; status: string; updated_at: string }[];
   staff: Staff[];
-  requests: { id: number; blood_group: string; required_units: number; priority: string; created_at: string }[];
+  requests: { id: number; blood_group: string; blood_groups?: string[] | null; required_units: number; priority: string; created_at: string }[];
 }
 export interface BloodRequest {
+  blood_groups?: string[] | null;
   id: number; organization_id: number; blood_group: string; required_units: number; priority: 'Normal' | 'Urgent' | 'Emergency';
   radius_km: number; status: 'Active' | 'Fulfilled' | 'Cancelled'; approval_status: 'Pending' | 'Approved' | 'Rejected';
   reason: string; department: string; created_at: string; reviewed_at: string | null; review_reason: string | null;
@@ -45,5 +46,6 @@ export interface HealthAlert { id: number; donor_id: number; full_name: string; 
 export interface Snapshot { organizations: Organization[]; accounts: BankAccount[]; overview: Overview; requests: BloodRequest[] }
 export function bankCode(bank: Pick<Organization, 'id'>) { return `BL-${String(bank.id).padStart(4, '0')}`; }
 export const GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+export function requestGroupsLabel(request: { blood_group: string; blood_groups?: string[] | null }) { return (request.blood_groups || [request.blood_group]).join(', '); }
 export const DISTRICTS = ['Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo', 'Galle', 'Gampaha', 'Hambantota', 'Jaffna', 'Kalutara', 'Kandy', 'Kegalle', 'Kilinochchi', 'Kurunegala', 'Mannar', 'Matale', 'Matara', 'Monaragala', 'Mullaitivu', 'Nuwara Eliya', 'Polonnaruwa', 'Puttalam', 'Ratnapura', 'Trincomalee', 'Vavuniya'];
 export function bankStatus(bank: Organization) { return bank.verification_status === 'approved' ? (bank.is_active ? 'active' : 'suspended') : bank.verification_status; }

@@ -3,7 +3,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { positiveId, text } from '../middleware/validation.middleware';
 import { pool } from '../db';
 import { transaction, HttpError } from '../transaction';
-import { matchedRequests, lockDonor, lockRequest, assertRequestMatch, audit, donationIntervalDays } from '../services/coordination.service';
+import { matchedRequests, lockDonor, lockRequest, assertRequestMatch, audit, donationIntervalDays, requestBloodGroups } from '../services/coordination.service';
 
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -25,16 +25,16 @@ export async function getRequestsPageData(req: AuthRequest, res: Response) {
     FROM donor_profiles dp WHERE dp.user_id=$1`, [donorId,donationIntervalDays()])).rows[0];
   if (!donor) throw new HttpError(404, 'Donor profile not found');
   const candidates = await matchedRequests(donorId);
-  const mission = (await pool.query(`SELECT n.request_id, n.responded_at, r.blood_group, r.required_units,
+  const mission = (await pool.query(`SELECT n.request_id, n.responded_at, r.blood_group, r.blood_groups, r.required_units,
     o.name, o.department, o.contact_phone, o.address, o.latitude, o.longitude FROM notifications n
     JOIN blood_requests r ON r.id = n.request_id JOIN organizations o ON o.id = r.organization_id
     WHERE n.donor_id = $1 AND n.response_status = 'accepted' AND n.closed_at IS NULL
       AND r.status = 'Active' AND (r.expires_at IS NULL OR r.expires_at>NOW()) AND r.approval_status = 'Approved' AND o.is_active AND o.verification_status = 'approved' LIMIT 1`, [donorId])).rows[0];
   const alerts = candidates.filter(row => !['accepted', 'declined'].includes(row.response_status)).map(row => ({
     id: String(row.id), hospitalName: row.hospital_name, distance: distanceLabel(row.distance_km),
-    timeAgo: timeAgo(row.created_at), bloodGroup: groupLabel(row.blood_group), unitsNeeded: row.required_units,
+    timeAgo: timeAgo(row.created_at), bloodGroup: groupLabel(donor.blood_group), bloodGroups: requestBloodGroups(row), unitsNeeded: row.required_units,
     isUrgent: row.priority !== 'Normal', type: row.priority === 'Normal' ? 'standard' : 'urgent',
-    requirementLabel: `${groupLabel(row.blood_group)} · ${row.required_units} units needed`,
+    requirementLabel: `${requestBloodGroups(row).join(', ')} · ${row.required_units} total units needed`,
     address: row.address || 'Address unavailable', contactNumber: row.contact_phone || '',
     patientCase: 'Institution blood donation request', department: row.department,
     verifiedInstitution: true, acceptedDonors: row.accepted_donors, priority: row.priority,
@@ -51,7 +51,10 @@ export async function getRequestsPageData(req: AuthRequest, res: Response) {
     else if (!donor.availability_updated_at || new Date(donor.availability_updated_at).getTime()<Date.now()-30*86400000 || new Date(donor.availability_updated_at).getTime()>Date.now()) emptyState={title:'Renew your availability',message:'Update your availability in Profile. Matching uses availability confirmed within the last 30 days.',action:'profile'};
     else if (donor.latitude==null || donor.longitude==null) emptyState={title:'Set your matching location',message:'Add a matching location in Profile so nearby requests can be shown.',action:'profile'};
     else if (!donor.interval_passed) emptyState={title:'Recorded donation interval has not passed',message:'See your recorded interval in Profile. Blood-bank staff assess whether you can donate.',action:'profile'};
-    else emptyState={title:'No matching requests right now',message:'Only open, approved requests matching your current profile appear here. Pull down to refresh.'};
+    else emptyState={
+      title:`No ${donor.blood_group} requests available`,
+      message:`Your registered blood group is ${donor.blood_group}. Requests must match this blood group and be within the blood bank's selected distance. Being registered in the same district alone does not make a request match. Pull down to refresh.`,
+    };
   }
   res.json({ donorInitials: initials(donor.full_name || ''), donorName: donor.full_name || 'Donor',
     // Legacy field remains compatible, but request badges always count actionable cards.
@@ -61,7 +64,7 @@ export async function getRequestsPageData(req: AuthRequest, res: Response) {
       id: String(mission.request_id), hospitalName: mission.name, unitDepartment: mission.department || '',
       address: mission.address || '',
       location: mission.latitude != null && mission.longitude != null ? { latitude: Number(mission.latitude), longitude: Number(mission.longitude) } : null,
-      bloodGroup: groupLabel(mission.blood_group), unitsNeeded: mission.required_units,
+      bloodGroup: groupLabel(donor.blood_group), bloodGroups: requestBloodGroups(mission), unitsNeeded: mission.required_units,
       estimatedArrival: 'Contact the institution', status: 'En Route', coordinatorName: 'Donation coordinator',
       coordinatorPhone: mission.contact_phone || '',
       // Display reference only; it never authorizes donation confirmation.

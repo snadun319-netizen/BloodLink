@@ -15,6 +15,7 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
   const [refreshing, setRefreshing] = useState(false);
   const [responseError, setResponseError] = useState<string | null>(null);
   const [responding, setResponding] = useState(false);
+  const [directionsError, setDirectionsError] = useState<string | null>(null);
 
   // Modals state
   const [selectedRequest, setSelectedRequest] = useState<AlertRequestItem | null>(null);
@@ -66,27 +67,18 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
   };
 
   const handleOpenDirections = () => {
+    setDirectionsError(null);
     const mission = data?.activeMission;
     const url = bankDirectionsUrl(mission?.location);
     if (!mission || !url) {
-      Alert.alert('Bank location unavailable', 'Contact the donation coordinator for the bank location.');
+      setDirectionsError('This blood bank has not provided a map location. Please contact the coordinator for directions.');
       return;
     }
-    Alert.alert(
-      'Directions to blood bank',
-      `Open directions to ${mission.hospitalName}${mission.address ? ` at ${mission.address}` : ''}?`,
-      [
-        {
-          text: 'Open Maps',
-          onPress: () => {
-            Linking.openURL(url).catch(() => {
-              Alert.alert('Map Unavailable', 'Unable to launch map application.');
-            });
-          },
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
+    // Open directly from the tap: Alert.alert does not display on web, and
+    // delaying window.open behind a dialog can lose the browser's user gesture.
+    Linking.openURL(url).catch(() => {
+      setDirectionsError('We could not open Google Maps. Please try Directions again or contact the coordinator.');
+    });
   };
 
   const handleCallCoordinator = () => {
@@ -129,6 +121,7 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
     selectedRequest,
     responseError,
     responding,
+    directionsError,
     isDetailModalOpen,
     isCoordinatorModalOpen,
     setIsCoordinatorModalOpen,

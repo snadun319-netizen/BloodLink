@@ -1,7 +1,7 @@
 import { GoogleAuth } from 'google-auth-library';
 import { pool } from '../db';
 import { transaction } from '../transaction';
-import { queueNotificationPush, donationIntervalDays, donorEligibilitySQL, requestOpenSQL, distanceSQL, dispatchMatches } from './coordination.service';
+import { queueNotificationPush, donationIntervalDays, donorEligibilitySQL, requestOpenSQL, distanceSQL, dispatchMatches, requestGroupMatchSQL } from './coordination.service';
 
 let auth: GoogleAuth | undefined;
 export function assertPushConfigured() {
@@ -48,7 +48,7 @@ export async function processPushJobs(send: (token: string, notificationId: numb
     WHERE d.id = $1 AND n.donor_id = d.user_id AND u.status = 'active' AND n.closed_at IS NULL
       AND NOT COALESCE(dp.is_simulated,false) AND NOT COALESCE(r.is_simulated,false)
       AND (n.request_id IS NULL OR (${requestOpenSQL} AND u.role='donor' AND o.is_active AND o.verification_status='approved'
-        AND ${donorEligibilitySQL.replaceAll('$2::integer','$3::integer')} AND dp.blood_group=r.blood_group
+        AND ${donorEligibilitySQL.replaceAll('$2::integer','$3::integer')} AND ${requestGroupMatchSQL}
         AND ${distanceSQL('dp','o')}<=r.radius_km AND n.response_status='pending'))
       AND EXISTS(SELECT 1 FROM refresh_tokens t WHERE t.user_id = d.user_id AND t.family_id = d.family_id AND NOT t.is_revoked AND t.expires_at > NOW())`, [job.device_id, job.notification_id,donationIntervalDays()])).rows[0];
   if (!target) {

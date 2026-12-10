@@ -200,3 +200,12 @@
   .request-detail-top .badge { font-size:10px; }
   .password-change-card { padding:25px; }
 }
+.request-groups { min-width:0; margin:0; padding:0; border:0; }
+.request-groups legend { margin-bottom:10px; font-size:14px; font-weight:500; }
+.request-group-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.request-group-shortcuts button { border:1px solid #d8deea; background:#fff; border-radius:7px; padding:7px 10px; color:#475569; font-size:12px; }
+.request-group-shortcuts button[aria-pressed=true] { color:#c5162e; border-color:#c5162e; }
+.request-group-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.request-form .request-group-options label { display:flex; align-items:center; justify-content:center; gap:6px; min-height:42px; padding:8px 4px; border:1px solid #d8deea; border-radius:8px; background:#fff; cursor:pointer; font-size:13px; }
+.request-form .request-group-options label.is-selected { border-color:#c5162e; background:#fff3f5; color:#b91c31; }
+.request-form .request-group-options input { width:15px; height:15px; min-height:0; margin:0; padding:0; accent-color:#c5162e; }

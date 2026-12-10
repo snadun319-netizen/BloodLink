@@ -3,6 +3,7 @@
 export type RequestTabType = 'alerts' | 'active';
 
 export interface AlertRequestItem {
+  bloodGroups?: string[];
   id: string;
   hospitalName: string;
   distance: string;
@@ -29,6 +30,7 @@ export interface MissionStep {
 }
 
 export interface ActiveMission {
+  bloodGroups?: string[];
   id: string;
   hospitalName: string;
   address?: string;

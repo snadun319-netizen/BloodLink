@@ -276,3 +276,5 @@
   .workspace-empty { border-top:1px solid #f0f2f7; }
 }
 @media(prefers-reduced-motion:reduce) { .bank-subpage * { transition:none!important; } }
+.workspace-blood-group { max-width:220px; height:auto; min-height:40px; padding:7px 9px; white-space:normal; line-height:1.4; }
+.request-detail-group { display:block; max-width:100%; overflow-wrap:anywhere; }

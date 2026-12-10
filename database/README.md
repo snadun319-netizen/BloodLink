@@ -60,4 +60,12 @@ Run the API with a limited database role, not a PostgreSQL superuser. Use a sepa
 migration owner and a separate CREATEDB-capable test account. Production backups, database
 TLS, document access control, retention policies, and monitoring require deployment setup.
 
+`migration_014_multi_group_requests.sql` adds selected blood groups to a single
+request. Existing records retain their original single group; NULL `blood_groups`
+means the legacy `blood_group`. New records store one to eight selected groups,
+with `blood_group` retaining the first group for compatibility. `required_units`
+is one total across those groups. Approval, donor notifications and fulfillment
+remain attached to one request ID; inventory uses the actual donating donor's
+group. Back up the database and run `npm run migrate` before starting this API.
+
 `migration_005_account_first_onboarding.sql` allows primary bank accounts to exist before a bank record is created. Unassigned accounts remain unable to authenticate. Registering a bank assigns one pre-created account atomically; the unique primary-account index continues to prevent duplicate bank links. Existing assignments and credentials are preserved.

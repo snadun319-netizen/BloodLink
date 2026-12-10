@@ -211,6 +211,11 @@ try {
     assert.equal(accepted, false, 'Failed response never creates a mission');
     await click('Accept request & go en route');
     await wait('document.body.innerText.includes("#BL-8")');
+    await evaluate('window.qaDirections = null');
+    await click('Get directions to hospital');
+    const activeDirections = new URL(await evaluate('window.qaDirections'));
+    assert.equal(activeDirections.hostname, 'www.google.com');
+    assert.equal(activeDirections.searchParams.get('destination'), '6.6879008,80.3922472', 'Active request Directions opens the saved bank pin directly');
     await click('History'); await wait('document.body.innerText.includes("No donations recorded yet")');
     donationRecorded = true;
     await click('Home'); await wait('document.body.innerText.includes("Welcome back")');

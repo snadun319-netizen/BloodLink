@@ -38,7 +38,7 @@ async function main() {
   const { transaction } = await import('./transaction');
   const { seedDonors } = await import('./seedDonors');
   const { BLOOD_GROUPS } = await import('./middleware/validation.middleware');
-  const { dispatchMatches,matchedRequests,assertRequestMatch,requestCoverage } = await import('./services/coordination.service');
+  const { dispatchMatches,matchedRequests,assertRequestMatch,requestCoverage,lockRequest } = await import('./services/coordination.service');
   await runMigrations(true);
   await runMigrations();
   for (const [city,district,latitude,longitude] of bankFixtures) {
@@ -164,6 +164,17 @@ async function main() {
   assert.equal((await api(`/api/notifications/${notice.id}/read`,{},recipientToken,'PATCH')).status,200);
   assert.ok((await api('/api/notifications',undefined,recipientToken)).data.find((n:any)=>n.id===notice.id).isRead);
   assert.ok(!(await api('/api/requests/me',undefined,localToken)).data.alerts.some((r:any)=>r.id===submittedId),'Different blood group is excluded, even near the same bank');
+  // Reproduce the reported O+ donor / nearby O- emergency case without changing
+  // any real donor or live request data.
+  const explanationToken = localToken;
+  const explanationRequest = requestId;
+  await db.query("UPDATE blood_requests SET status='Cancelled' WHERE id=$1",[explanationRequest]);
+  const explained = (await api('/api/requests/me',undefined,explanationToken)).data;
+  assert.equal(explained.alerts.length,0);
+  assert.equal(explained.emptyState.title,'No O+ requests available');
+  assert.ok(explained.emptyState.message.includes('registered blood group is O+'));
+  assert.ok(explained.emptyState.message.includes('same district alone'));
+  await db.query("UPDATE blood_requests SET status='Active' WHERE id=$1",[explanationRequest]);
   const noDonations = (await api('/api/donors/me/donations',undefined,recipientToken)).data;
   assert.equal(noDonations.summary.totalDonations,0); assert.deepEqual(noDonations.records,[]);
   assert.equal((await api('/api/donors/home',undefined,recipientToken)).data.donor.totalDonations,0);
@@ -199,6 +210,46 @@ async function main() {
   assert.equal((await api(`/api/requests/${requestId}/respond`,{status:'accepted'},unavailableToken)).status,409);
   assert.equal((await api('/api/auth/login',{email:donorFor(ratnapura,'suspended').email,password:process.env.TEST_DONOR_PASSWORD})).status,403);
   console.log('PASS: HTTP login, profile details, local request visibility, distant inbox exclusion, local acceptance, distant/unavailable rejection and suspended login');
+  assert.equal((await api(`/api/requests/mission/${requestId}/cancel`,{},localToken)).status,200);
+  const negativeDonor = donorFor(ratnapura,'eligible.oneg'),negativeToken = await login(negativeDonor.email);
+  const otherGroupToken = await login(donorFor(ratnapura,'eligible.abpos').email);
+  for (const invalid of [[],['O+','O+'],['Unknown'],null,'O+',Array(9).fill('O+')]) {
+    assert.equal((await api('/api/requests',{bloodGroups:invalid,requiredUnits:2},bankToken)).status,400);
+  }
+  const multi = await api('/api/requests',{bloodGroups:['O+','O-'],requiredUnits:2,priority:'Emergency',radiusKm:7},bankToken);
+  assert.equal(multi.status,201); assert.deepEqual(multi.data.request.blood_groups,['O+','O-']);
+  const multiId = String(multi.data.request.id);
+  for (const token of [localToken,negativeToken]) assert.ok(!(await api('/api/requests/me',undefined,token)).data.alerts.some((r:any)=>r.id===multiId));
+  assert.equal((await api(`/api/admin/blood-requests/${multiId}/review`,{decision:'Approved'},adminToken,'PATCH')).status,200);
+  for (const token of [localToken,negativeToken]) {
+    const feed = (await api('/api/requests/me',undefined,token)).data;
+    assert.deepEqual(feed.alerts.find((r:any)=>r.id===multiId).bloodGroups,['O+','O-']);
+    assert.equal((await api('/api/donors/home',undefined,token)).data.emergencyMatch.requestId,multiId);
+    assert.equal((await api('/api/notifications',undefined,token)).data.filter((n:any)=>n.requestId===multiId).length,1);
+  }
+  assert.ok(!(await api('/api/requests/me',undefined,otherGroupToken)).data.alerts.some((r:any)=>r.id===multiId));
+  assert.ok(!(await api('/api/requests/me',undefined,remoteToken)).data.alerts.some((r:any)=>r.id===multiId));
+  const stockBefore = (await db.query("SELECT blood_group,available_units FROM blood_stocks WHERE organization_id=$1 AND blood_group IN ('O+','O-')",[ratnapura.id])).rows;
+  for (const token of [localToken,negativeToken]) assert.equal((await api(`/api/requests/${multiId}/respond`,{status:'accepted'},token)).status,200);
+  assert.equal((await api(`/api/requests/${multiId}/donations`,{donorId:local.user_id},bankToken)).status,200);
+  assert.equal((await db.query('SELECT status FROM blood_requests WHERE id=$1',[multiId])).rows[0].status,'Active');
+  assert.equal((await api(`/api/requests/${multiId}/donations`,{donorId:negativeDonor.user_id},bankToken)).status,200);
+  assert.equal((await db.query('SELECT status FROM blood_requests WHERE id=$1',[multiId])).rows[0].status,'Fulfilled');
+  assert.equal((await db.query('SELECT count(*)::integer AS n FROM donations WHERE request_id=$1',[multiId])).rows[0].n,2);
+  for (const stock of stockBefore) assert.equal((await db.query('SELECT available_units FROM blood_stocks WHERE organization_id=$1 AND blood_group=$2',[ratnapura.id,stock.blood_group])).rows[0].available_units,stock.available_units+1);
+  const allGroups = await api('/api/requests',{bloodGroups:[...BLOOD_GROUPS],requiredUnits:5,priority:'Emergency',radiusKm:7},bankToken);
+  assert.equal(allGroups.status,201);assert.equal(allGroups.data.request.blood_groups.length,8);
+  const allReview = await api(`/api/admin/blood-requests/${allGroups.data.request.id}/review`,{decision:'Approved'},adminToken,'PATCH');
+  assert.equal(allReview.status,200,JSON.stringify(allReview.data));
+  assert.ok((await api('/api/requests/me',undefined,otherGroupToken)).data.alerts.some((r:any)=>r.id===String(allGroups.data.request.id)));
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() - 60000;
+    await transaction(client=>lockRequest(client,allGroups.data.request.id));
+  } finally { Date.now = realNow; }
+  await db.query("UPDATE blood_requests SET created_at=NOW()+INTERVAL '1 hour' WHERE id=$1",[allGroups.data.request.id]);
+  await assert.rejects(()=>transaction(client=>lockRequest(client,allGroups.data.request.id)),/not opened yet/);
+  console.log('PASS: one multi-group approval reaches O+ and O- exactly once, excludes other groups/distant donors, shares one unit target and credits each donor blood group; all-group selection supported');
   console.log('All donor matching integration checks passed.');
 }
 

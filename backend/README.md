@@ -212,3 +212,20 @@ Apply migrations through 005 before running the updated portal. Existing bank li
 - Public `/api/organizations/register` rejects blood-bank registration and `/api/staff/register` rejects blood-bank staff. Hospital behavior remains.
 
 The admin UI supports copying credentials for manual handover to the bank contact. It keeps newly created credentials in memory between the two steps and clears them after final handover or session exit. No credentials are returned from database reads. The bank dashboard and teammate management will be developed separately. Audit persistence remains enabled despite removing activity-log UI.
+
+## Requests for multiple blood groups
+
+`POST /api/requests` accepts `bloodGroups`, an array of one to eight distinct blood
+groups, plus `requiredUnits` as one shared total. For example, selecting
+`["O+", "O-"]` and `requiredUnits: 5` creates one request for five total units,
+awaiting one super admin approval. Selecting all eight groups is supported.
+Legacy clients may still send a single `bloodGroup`; send one of these fields.
+Empty, repeated or unrecognized groups are rejected. Existing single-group records
+continue working. Run migration 014 before starting the updated API.
+
+After approval, eligible donors whose verified group is selected can see the
+request, subject to the existing radius, consent, availability and interval rules.
+Donors receive one notification each per request. Confirmed donations from any
+selected group contribute to the shared total and credit the actual donor group's
+stock. Request API payloads include selected groups for bank, super admin and
+mobile displays.

@@ -68,7 +68,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
             {/* Requirement Summary Card */}
             <View style={styles.summaryCard}>
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>BLOOD GROUP</Text>
+                <Text style={styles.summaryLabel}>YOUR MATCHING GROUP</Text>
                 <View style={styles.bloodRow}>
                   <Ionicons name="water" size={16} color="#BA1328" />
                   <Text style={styles.bloodValue}>{request.bloodGroup}</Text>
@@ -78,7 +78,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
               <View style={styles.summaryDivider} />
 
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>UNITS NEEDED</Text>
+                <Text style={styles.summaryLabel}>TOTAL UNITS NEEDED</Text>
                 <Text style={styles.unitsValue}>
                   {request.unitsNeeded} {request.unitsNeeded === 1 ? 'Unit' : 'Units'}
                 </Text>
@@ -86,6 +86,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
             </View>
 
             {/* Case Details */}
+            {request.bloodGroups && request.bloodGroups.length > 1 ? <View style={styles.infoSection}><Text style={styles.infoSectionTitle}>Requested blood groups</Text><Text style={styles.infoSectionBody}>{request.bloodGroups.join(', ')}</Text></View> : null}
             <View style={styles.infoSection}>
               <Text style={styles.infoSectionTitle}>Clinical Case Information</Text>
               <Text style={styles.infoSectionBody}>
