@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { positiveId } from '../middleware/validation.middleware';
 import { pool } from '../db';
 import { transaction, HttpError } from '../transaction';
+import { audit } from '../services/coordination.service';
 
 export async function listNotifications(req: AuthRequest, res: Response) {
   const limit = req.query.limit === undefined ? 100 : positiveId(req.query.limit);
@@ -13,7 +14,7 @@ export async function listNotifications(req: AuthRequest, res: Response) {
     o.district, EXISTS(SELECT 1 FROM health_alerts a WHERE a.notification_id = n.id AND a.donor_id = n.donor_id) AS private_health_message
     FROM notifications n LEFT JOIN blood_requests r ON r.id = n.request_id
     LEFT JOIN organizations o ON o.id = r.organization_id
-    WHERE n.donor_id = $1 AND (n.request_id IS NULL OR r.approval_status = 'Approved')
+    WHERE n.donor_id = $1 AND n.dismissed_at IS NULL AND (n.request_id IS NULL OR r.approval_status = 'Approved')
       AND ($2::integer IS NULL OR n.id < $2) ORDER BY n.id DESC LIMIT $3`, [req.user!.id, before, limit])).rows;
   res.json(rows.map(row => ({ id: String(row.id), kind: row.kind, category: row.category, title: row.title,
     body: row.message, requestId: row.request_id == null ? undefined : String(row.request_id),
@@ -25,8 +26,27 @@ export async function readNotification(req: AuthRequest, res: Response) {
   res.json({ success: true });
 }
 export async function readAllNotifications(req: AuthRequest, res: Response) {
-  await pool.query('UPDATE notifications SET read_at = NOW() WHERE donor_id = $1 AND read_at IS NULL', [req.user!.id]);
+  await pool.query('UPDATE notifications SET read_at = NOW() WHERE donor_id = $1 AND read_at IS NULL AND dismissed_at IS NULL', [req.user!.id]);
   res.json({ success: true });
+}
+
+export async function clearNotifications(req: AuthRequest, res: Response) {
+  const id=req.params.id===undefined?null:positiveId(req.params.id);
+  // A clear-all operation covers only notices present when the donor opened the
+  // confirmation. Later arrivals remain in the inbox, including during a retry.
+  const throughId=id===null?positiveId(req.body.throughId):id;
+  const count=await transaction(async client=>{
+    if(id!==null && !(await client.query('SELECT id FROM notifications WHERE id=$1 AND donor_id=$2',[id,req.user!.id])).rowCount) throw new HttpError(404,'Notification not found');
+    const rows=await client.query(`UPDATE notifications SET dismissed_at=NOW(),read_at=COALESCE(read_at,NOW())
+      WHERE donor_id=$1 AND dismissed_at IS NULL AND id<=$2 AND ($3::integer IS NULL OR id=$3) RETURNING id`,[req.user!.id,throughId,id]);
+    if(rows.rowCount) {
+      await client.query(`UPDATE push_delivery_jobs SET status='cancelled',lease_until=NULL
+        WHERE notification_id=ANY($1::integer[]) AND status IN ('pending','processing')`,[rows.rows.map(row=>row.id)]);
+      await audit(client,req,'DONOR_NOTIFICATIONS_CLEARED','user',req.user!.id,{count:rows.rowCount,scope:id===null?'all':'single'});
+    }
+    return rows.rowCount||0;
+  });
+  res.json({success:true,clearedCount:count});
 }
 export async function registerPushDevice(req: AuthRequest, res: Response) {
   const token = req.body.token;

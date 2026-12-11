@@ -108,7 +108,7 @@ export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
     COUNT(*) FILTER (WHERE donation_date >= date_trunc('month', CURRENT_DATE))::integer AS monthly
     FROM donations WHERE donor_id = $1`, [req.user!.id])).rows[0];
   const unread = (await pool.query(`SELECT COUNT(*)::integer AS count FROM notifications n
-    LEFT JOIN blood_requests r ON r.id = n.request_id WHERE n.donor_id = $1 AND n.read_at IS NULL
+    LEFT JOIN blood_requests r ON r.id = n.request_id WHERE n.donor_id = $1 AND n.read_at IS NULL AND n.dismissed_at IS NULL
     AND (n.request_id IS NULL OR r.approval_status = 'Approved')`, [req.user!.id])).rows[0].count;
   const intervalPassed = String(profile.nextEligibleDate).slice(0, 10) <= new Date().toISOString().slice(0, 10);
   res.json({ donor: {

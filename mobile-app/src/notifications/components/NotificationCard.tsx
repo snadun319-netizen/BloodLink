@@ -15,6 +15,8 @@ interface Props {
     onOpenDoctorNote: (n: AppNotification) => void;
     onViewGuidelines: (n: AppNotification) => void;
     onShareHonor: (n: AppNotification) => void;
+    onClear: (n: AppNotification) => void;
+    clearing?: boolean;
 }
 
 export default function NotificationCard({
@@ -25,6 +27,8 @@ export default function NotificationCard({
     onOpenDoctorNote,
     onViewGuidelines,
     onShareHonor,
+    onClear,
+    clearing,
 }: Props) {
     const { colors } = useTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -75,6 +79,10 @@ export default function NotificationCard({
                         </Text>
                     ) : null}
                 </View>
+                <Pressable onPress={event=>{event.stopPropagation();onClear(n);}} disabled={clearing} hitSlop={6}
+                    style={styles.clearButton} accessibilityRole="button" accessibilityLabel={`Clear notification: ${n.title}`}>
+                    <MaterialCommunityIcons name="close" size={19} color={colors.textMuted}/>
+                </Pressable>
             </View>
 
             {/* Body */}
@@ -162,7 +170,6 @@ export default function NotificationCard({
             )}
 
             {/* Health advisory footer */}
-            {n.hasPrivateMessage ? <Pressable accessibilityRole="button" accessibilityLabel="Open private health message" onPress={() => onPress(n)} style={styles.linkButton}><Text style={styles.linkText}>Open private message</Text></Pressable> : null}
             {n.kind === 'health_advisory' && n.eligibleInDays !== undefined && (
                 <View style={styles.footerRow}>
                     <View style={styles.distance}>
@@ -218,9 +225,10 @@ const createStyles = (c: ColorPalette) =>
         },
         unreadCard: { borderColor: c.primarySoft, borderLeftColor: c.primary, borderLeftWidth: 3 },
         headerRow: { flexDirection: 'row', marginBottom: 12 },
+        clearButton: { width:36,height:36,alignItems:'center',justifyContent:'center',marginLeft:6,borderRadius:18 },
         iconCircle: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
         headerText: { flex: 1, marginLeft: 14 },
-        labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, gap: 8 },
+        labelRow: { flexDirection: 'row', flexWrap:'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, gap: 8 },
         dotLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
         dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.primary },
         labelText: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: c.primary },

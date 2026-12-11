@@ -77,4 +77,11 @@ available inventory is updated separately through Inventory. Accepted-request
 visits remain recordable after request closure/expiry. Run `npm run migrate`
 before starting the updated backend; startup checks require the new tables.
 
+`migration_016_notification_dismissal.sql` adds persistent inbox dismissal.
+Clearing a notice hides it and marks it read, without deleting the notification
+row used for request responses, active missions or private health-message links.
+Queued pushes for cleared notices are cancelled, and matching reconciliation
+does not restore them. Back up the database and run `npm run migrate` before
+starting this version of the API.
+
 `migration_005_account_first_onboarding.sql` allows primary bank accounts to exist before a bank record is created. Unassigned accounts remain unable to authenticate. Registering a bank assigns one pre-created account atomically; the unique primary-account index continues to prevent duplicate bank links. Existing assignments and credentials are preserved.

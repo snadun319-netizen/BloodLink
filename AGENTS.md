@@ -71,6 +71,8 @@ It is not a public directory of donor locations or medical records.
 6. A selected pin updates bank details/stock context. Empty filters must not show
    an unrelated nearest bank. Keep Google attribution unobstructed and preserve
    useful loading, retry, missing-location and map-unavailable states.
+   The browser uses a custom blood-drop marker for BloodLink banks. The selected
+   bank is crimson and the other banks are navy. Google renders the base map.
 
 The map does not request device location automatically. Backend distance/matching
 uses the donor's saved matching location. Only public institution positions belong
@@ -187,6 +189,13 @@ Run commands from the relevant application directory, not repository root.
   records count. The profile interval uses the server's `nextEligibleDate`.
 - The notification inbox shows generic health previews; retrieve the recipient's
   private message only after they open it. Read actions persist on the backend.
+  Donors can clear one notice or clear all current notices through authenticated
+  PATCH `/api/notifications/:id/clear` and `/api/notifications/clear-all` (with
+  `throughId`, captured when confirmation opens). Migration 016 uses `dismissed_at`
+  to hide inbox items and exclude them from unread counts. Never delete notification
+  rows or change response/mission state when clearing. Keep private-message source
+  records, cancel queued pushes, and do not resurrect dismissed notices during
+  matching reconciliation. Newer notifications survive a clear-all confirmation.
   Browser regression `npm run test:activity-browser` uses synthetic intercepted API
   data, including failed response/retry; `backend`'s `npm run test:matching` exercises
   actual approval/delivery/acceptance/confirmation against a disposable database.

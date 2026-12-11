@@ -10,6 +10,8 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
+  Pressable,
+  useWindowDimensions,
 } from 'react-native';
 import {
   Ionicons,
@@ -21,6 +23,7 @@ import { api } from '../services/api';
 import { useForegroundRefresh } from '../hooks/useForegroundRefresh';
 import { useDonorActivity } from '../context/DonorActivityContext';
 import type { RequestAcceptance } from '../requests/types/requests';
+import { colors } from '../theme/colors';
 
 export interface EmergencyMatchData extends RequestAcceptance {
   requestId?: string;
@@ -53,7 +56,6 @@ export interface DonorProfileData {
   nextEligibleStatus: string;
   qualificationInterval: string;
   totalDonations: number;
-  monthlyGain: number;
   urgentRequestsCount: number;
   matchedRequestsCount: number;
   unreadNotificationsCount?: number;
@@ -72,6 +74,58 @@ interface HomeScreenProps {
 
 type TabKey = DonorTab;
 
+function HomeMetricCard({ title, value, detail, share, tone, icon, stacked, onPress }: {
+  title: string;
+  value: number;
+  detail: string;
+  share?: number;
+  tone: 'donations' | 'requests';
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  stacked: boolean;
+  onPress?: () => void;
+}) {
+  const isDonation = tone === 'donations';
+  const surface = isDonation ? colors.primaryDark : colors.textPrimary;
+  const accent = isDonation ? colors.primaryMuted : colors.warningBorder;
+
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={isDonation ? detail : `${value.toLocaleString()} ${title.toLowerCase()}, ${detail}`}
+      accessibilityHint={onPress ? (isDonation ? 'Opens donation history' : 'Opens blood requests') : undefined}
+      onPress={onPress}
+      style={({ pressed }) => [styles.homeMetric, stacked && styles.homeMetricStacked, pressed && styles.metricPressed]}
+    >
+      <View style={[styles.metricHeading, { backgroundColor: surface }]}>
+        <Text style={styles.metricTitle}>{title}</Text>
+      </View>
+      {onPress && (
+        <View style={[styles.metricShortcut, { backgroundColor: surface }]}>
+          <Feather name="arrow-up-right" size={16} color={colors.textWhite} />
+        </View>
+      )}
+      <View style={[styles.metricBody, { backgroundColor: surface }]}>
+        <View style={styles.metricReadout}>
+          <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {value.toLocaleString()}
+          </Text>
+          <View style={styles.metricEmblem} aria-hidden>
+            <Ionicons name={icon} size={27} color={accent} />
+          </View>
+        </View>
+        <View style={styles.metricStrip}>
+          <Text style={styles.metricDetail}>{detail}</Text>
+          {share !== undefined && (
+            <View style={styles.metricTrack} aria-hidden>
+              <View style={[styles.metricFill, { backgroundColor: accent, width: `${share * 100}%` }]} />
+            </View>
+          )}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   initialTab = 'Home',
   onNavigateToRequests,
@@ -80,6 +134,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onNavigateToProfile,
   onOpenNotifications,
 }) => {
+  const { width, fontScale } = useWindowDimensions();
+  const stackMetrics = width / fontScale < 300;
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [showEmergencyCard, setShowEmergencyCard] = useState(true);
   const [selectedRequest, setSelectedRequest] = useState<BloodRequestItem | null>(null);
@@ -147,7 +203,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     nextEligibleStatus: 'Not loaded',
     qualificationInterval: 'Not loaded',
     totalDonations: 0,
-    monthlyGain: 0,
     urgentRequestsCount: 0,
     matchedRequestsCount: 0,
     unreadNotificationsCount: 0,
@@ -422,73 +477,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
         </View>
 
-        {/* 3. METRIC STATS CARDS (SIDE-BY-SIDE GRID) */}
-        <View style={styles.statsGridRow}>
-          {/* Left Card: Total Donations */}
-          <View style={styles.statCardPink}>
-            <View style={styles.statCardTopRow}>
-              <View style={styles.waterDropIconCircle}>
-                <Ionicons name="water" size={17} color="#E11D48" />
-              </View>
-              <View style={styles.lifesaverBadge}>
-                <Text style={styles.lifesaverBadgeText}>LIFESAVER</Text>
-              </View>
-            </View>
-
-            <View style={styles.metricRow}>
-              <Text style={styles.metricNumberLarge}>{currentDonor.totalDonations}</Text>
-              <Text style={styles.metricUnitsMuted}>units given</Text>
-            </View>
-
-            <Text style={styles.statCardTitle}>Total Donations</Text>
-
-            <View style={styles.statCardBottomRow}>
-              <View style={styles.trendRow}>
-                <Feather name="trending-up" size={13} color="#10B981" />
-                <Text style={styles.trendText}>+{currentDonor.monthlyGain} this mo</Text>
-              </View>
-
-              <View style={styles.carouselDotsRow}>
-                <View style={[styles.carouselDot, styles.carouselDotActive]} />
-                <View style={[styles.carouselDot, styles.carouselDotActive]} />
-                <View style={[styles.carouselDot, styles.carouselDotActive]} />
-                <View style={[styles.carouselDot, styles.carouselDotInactive]} />
-              </View>
-            </View>
-          </View>
-
-          {/* Right Card: Urgent Requests */}
-          <View style={styles.statCardAmber}>
-            <View style={styles.statCardTopRow}>
-              <View style={styles.warningIconCircle}>
-                <Ionicons name="warning-outline" size={17} color="#D97706" />
-              </View>
-              <View style={styles.activeLiveBadge}>
-                <View style={styles.amberLiveDot} />
-                <Text style={styles.activeLiveBadgeText}>Active Live</Text>
-              </View>
-            </View>
-
-            <View style={styles.metricRow}>
-              <Text style={styles.metricNumberLarge}>
-                {currentDonor.urgentRequestsCount}
-              </Text>
-              <Text style={styles.metricMatchedAmber}>
-                {currentDonor.matchedRequestsCount} matched
-              </Text>
-            </View>
-
-            <Text style={styles.statCardTitle}>Urgent Requests</Text>
-
-            <View style={styles.statCardBottomRow}>
-              <View style={styles.nearYouRow}>
-                <Ionicons name="location-outline" size={13} color="#D97706" />
-                <Text style={styles.nearYouText}>Near you (&lt;10km)</Text>
-              </View>
-
-              <View style={styles.amberSolidIndicator} />
-            </View>
-          </View>
+        <View style={[styles.statsGridRow, stackMetrics && styles.statsGridStack]}>
+          <HomeMetricCard
+            title="Total Donations"
+            value={currentDonor.totalDonations}
+            detail={`${currentDonor.totalDonations.toLocaleString()} ${currentDonor.totalDonations === 1 ? 'donation' : 'donations'} total`}
+            tone="donations"
+            stacked={stackMetrics}
+            icon="water-outline"
+            onPress={onNavigateToHistory}
+          />
+          <HomeMetricCard
+            title="Urgent Requests"
+            value={currentDonor.urgentRequestsCount}
+            detail={`${currentDonor.matchedRequestsCount.toLocaleString()} ${currentDonor.matchedRequestsCount === 1 ? 'match' : 'matches'} total`}
+            share={currentDonor.matchedRequestsCount > 0 ? Math.min(1, currentDonor.urgentRequestsCount / currentDonor.matchedRequestsCount) : 0}
+            tone="requests"
+            stacked={stackMetrics}
+            icon="pulse-outline"
+            onPress={onNavigateToRequests}
+          />
         </View>
 
         {/* 4. ACTIVE BLOOD REQUESTS NEARBY SECTION */}
@@ -1178,166 +1186,115 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
 
-  /* 3. METRIC STATS CARDS */
   statsGridRow: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     gap: 12,
     marginHorizontal: 18,
     marginTop: 14,
   },
-  statCardPink: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.2,
-    borderColor: '#FFE4E6',
-    borderRadius: 20,
-    padding: 12,
+  statsGridStack: {
+    flexDirection: 'column',
+  },
+  homeMetric: {
+    flexGrow: 1,
+    flexBasis: 0,
     minWidth: 0,
   },
-  statCardAmber: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.2,
-    borderColor: '#FEF08A',
-    borderRadius: 20,
-    padding: 12,
-    minWidth: 0,
+  homeMetricStacked: {
+    flexBasis: 'auto',
   },
-  statCardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
+  metricPressed: {
+    opacity: 0.85,
   },
-  waterDropIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFE4E6',
+  metricHeading: {
+    marginRight: 36,
+    paddingTop: 12,
+    paddingBottom: 6,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    borderTopLeftRadius: 19,
+    borderTopRightRadius: 20,
+    justifyContent: 'center',
+  },
+  metricShortcut: {
+    position: 'absolute',
+    top: 0,
+    right: 1,
+    width: 29,
+    height: 29,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lifesaverBadge: {
-    backgroundColor: '#FFE4E6',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  lifesaverBadgeText: {
-    color: '#BE123C',
-    fontSize: 9.5,
+  metricTitle: {
+    color: colors.textWhite,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: '700',
-    letterSpacing: 0.4,
   },
-  warningIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FEF3C7',
+  metricBody: {
+    flex: 1,
+    marginTop: -1,
+    paddingHorizontal: 11,
+    paddingTop: 2,
+    paddingBottom: 11,
+    borderTopRightRadius: 19,
+    borderBottomLeftRadius: 19,
+    borderBottomRightRadius: 19,
+    gap: 10,
+  },
+  metricReadout: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 5,
+    minHeight: 62,
+  },
+  metricValue: {
+    flex: 1,
+    color: colors.textWhite,
+    fontSize: 51,
+    fontWeight: '700',
+    letterSpacing: -2,
+    fontVariant: ['tabular-nums'],
+  },
+  metricEmblem: {
+    width: 41,
+    height: 41,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#FFFFFF35',
+    backgroundColor: '#FFFFFF12',
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ rotate: '-8deg' }],
   },
-  activeLiveBadge: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
+  metricStrip: {
+    marginTop: 'auto',
+    paddingHorizontal: 9,
+    paddingVertical: 8,
+    gap: 4,
+    minHeight: 46,
+    justifyContent: 'center',
+    borderRadius: 9,
+    borderTopRightRadius: 15,
+    backgroundColor: '#FFFFFF14',
   },
-  amberLiveDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#D97706',
-    marginRight: 4,
-  },
-  activeLiveBadgeText: {
-    color: '#B45309',
-    fontSize: 9.5,
-    fontWeight: '700',
-  },
-  metricRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    marginTop: 12,
-  },
-  metricNumberLarge: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#0F172A',
-    lineHeight: 32,
-  },
-  metricUnitsMuted: {
-    fontSize: 12,
-    color: '#64748B',
-    marginLeft: 4,
-    marginBottom: 3,
-    fontWeight: '500',
-  },
-  metricMatchedAmber: {
-    fontSize: 12,
-    color: '#92400E',
-    marginLeft: 4,
-    marginBottom: 3,
-    fontWeight: '700',
-  },
-  statCardTitle: {
-    color: '#0F172A',
-    fontSize: 13.5,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  statCardBottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 12,
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  trendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  trendText: {
-    color: '#087B52',
+  metricDetail: {
+    color: colors.textWhite,
     fontSize: 11,
     fontWeight: '700',
-    marginLeft: 3,
   },
-  carouselDotsRow: {
-    flexDirection: 'row',
-    gap: 3.5,
-    alignItems: 'center',
+  metricTrack: {
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF38',
   },
-  carouselDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  carouselDotActive: {
-    backgroundColor: '#E11D48',
-  },
-  carouselDotInactive: {
-    backgroundColor: '#CBD5E1',
-  },
-  nearYouRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  nearYouText: {
-    color: '#92400E',
-    fontSize: 10.5,
-    fontWeight: '700',
-    marginLeft: 2,
-  },
-  amberSolidIndicator: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#F59E0B',
+  metricFill: {
+    height: '100%',
+    borderRadius: 2,
   },
 
   /* 4. ACTIVE BLOOD REQUESTS SECTION */

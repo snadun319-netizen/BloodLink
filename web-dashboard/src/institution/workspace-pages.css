@@ -73,7 +73,15 @@
 .workspace-content-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
 .donor-view-tabs { margin-bottom:20px; }
 .donor-controls { flex-wrap:wrap; gap:12px; }
-.donor-controls .search-box { flex:1; min-width:200px; }
+.donors-workspace .donor-controls .search-box {
+  display:grid;
+  grid-template-columns:16px minmax(0,1fr) 28px;
+  flex:1 1 260px;
+  min-width:0;
+}
+.donors-workspace .donor-controls .search-box input { font-size:14px; }
+.donors-workspace .donor-controls .search-box input:focus { outline:none; box-shadow:none; }
+.donors-workspace .donor-controls .search-box button { width:28px; height:32px; border-radius:5px; }
 .donor-controls select { max-width:100%; padding:10px; border:1px solid #e1e5ef; border-radius:8px; background:white; color:inherit; }
 .donor-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .donors-workspace td { overflow-wrap:anywhere; }
@@ -248,6 +256,8 @@
   .bank-subpage .bank-request-tabs { margin:0 16px; max-width:calc(100% - 32px); gap:16px; }
   .bank-subpage .table-toolbar { padding:15px 16px; }
   .bank-subpage .table-toolbar .search-box { width:100%; }
+  .donors-workspace .donor-controls .search-box { flex-basis:100%; }
+  .donor-controls select { flex:1 1 120px; min-width:0; }
   .bank-subpage th:first-child,.bank-subpage td:first-child { padding-left:16px; }
   .bank-subpage .table-footer { padding:15px 16px; }
   .workspace-empty { padding:40px 18px; }

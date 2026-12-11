@@ -3,6 +3,32 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BankMapProps, mappableBanks } from './mapModel';
 import { GoogleMaps, loadGoogleMaps, WebMap, WebMarker } from './googleMaps.web';
 import MapStatus from './MapStatus';
+import { colors } from '../../theme/colors';
+
+function createBankPin(selected: boolean) {
+  const svgNamespace = 'http://www.w3.org/2000/svg';
+  const pin = document.createElement('div');
+  const icon = document.createElementNS(svgNamespace, 'svg');
+  icon.setAttribute('viewBox', '0 0 36 44');
+  icon.setAttribute('width', '36');
+  icon.setAttribute('height', '44');
+  icon.setAttribute('aria-hidden', 'true');
+
+  const outline = document.createElementNS(svgNamespace, 'path');
+  outline.setAttribute('d', 'M18 2a16 16 0 0 1 16 16c0 10-10 19-16 24C12 37 2 28 2 18A16 16 0 0 1 18 2Z');
+  outline.setAttribute('fill', selected ? colors.primaryDark : colors.textPrimary);
+  outline.setAttribute('stroke', colors.textWhite);
+  outline.setAttribute('stroke-width', '2.5');
+  outline.setAttribute('stroke-linejoin', 'round');
+
+  const drop = document.createElementNS(svgNamespace, 'path');
+  drop.setAttribute('d', 'M18 8c-2.6 4-7 8.1-7 12.1a7 7 0 1 0 14 0C25 16.1 20.6 12 18 8Z');
+  drop.setAttribute('fill', colors.textWhite);
+  icon.append(outline, drop);
+  pin.style.cssText = 'width:36px;height:44px;display:flex;filter:drop-shadow(0 2px 3px #0005)';
+  pin.append(icon);
+  return pin;
+}
 
 export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapProps) {
   const points = useMemo(() => mappableBanks(banks), [banks]);
@@ -36,10 +62,7 @@ export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapPr
     if (!google || !map.current) return;
     const listeners: { remove(): void }[] = [];
     const markers: WebMarker[] = points.map(bank => {
-      const pin = document.createElement('div');
-      pin.textContent = '+';
-      Object.assign(pin.style, { width: '30px', height: '30px', borderRadius: '50%', border: '3px solid white',
-        background: bank.id === selectedId ? '#D7193F' : '#2563EB', color: 'white', fontSize: '22px', lineHeight: '24px', textAlign: 'center', boxShadow: '0 2px 6px #0004' });
+      const pin = createBankPin(bank.id === selectedId);
       const marker = new google.marker.AdvancedMarkerElement({ map: map.current, position: { lat: bank.latitude, lng: bank.longitude }, title: bank.name, content: pin, gmpClickable: true });
       const selectBank = () => select.current(bank.id);
       marker.addEventListener('gmp-click', selectBank);

@@ -60,6 +60,17 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
     const [privateMessage, setPrivateMessage] = useState<PrivateHealthMessage | null>(null);
     const [privateOpen, setPrivateOpen] = useState(false);
     const [privateError, setPrivateError] = useState('');
+    const [clearTarget,setClearTarget]=useState<{id:string;title:string}|{throughId:number}|null>(null);
+    const [clearError,setClearError]=useState('');
+    const confirmClear=async()=>{
+        if(!clearTarget || state.clearing)return;
+        setClearError('');
+        try {
+            if('id' in clearTarget)await state.clearOne(clearTarget.id);
+            else await state.clearAll(clearTarget.throughId);
+            setClearTarget(null);
+        } catch(failure) {setClearError(failure instanceof Error?failure.message:'Could not clear notifications. Please try again.');}
+    };
     const openNotification = async (item: AppNotification) => {
         if (!item.hasPrivateMessage) { void state.markRead(item.id); return; }
         setPrivateOpen(true); setPrivateMessage(null); setPrivateError('');
@@ -135,15 +146,22 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
                         Notifications
                     </Text>
                 </View>
+            </View>
+            <View style={styles.inboxActions}>
                 <Pressable
                     onPress={handleMarkAll}
-                    disabled={unreadCount === 0}
-                    style={[styles.markAll, unreadCount === 0 && { opacity: 0.4 }]}
+                    disabled={unreadCount === 0 || state.clearing}
+                    style={[styles.markAll, (unreadCount === 0 || state.clearing) && { opacity: 0.4 }]}
                     accessibilityRole="button"
                     accessibilityLabel="Mark all notifications as read"
                 >
                     <MaterialCommunityIcons name="check-all" size={17} color={colors.primary} />
                     <Text style={styles.markAllText} maxFontSizeMultiplier={1.2}>Mark all read</Text>
+                </Pressable>
+                <Pressable onPress={()=>{setClearError('');setClearTarget({throughId:Math.max(...items.map(item=>Number(item.id)))});}}
+                    disabled={!items.length || state.clearing} style={[styles.markAll,(!items.length || state.clearing)&&{opacity:0.4}]}
+                    accessibilityRole="button" accessibilityLabel="Clear all notifications">
+                    <Ionicons name="trash-outline" size={16} color={colors.primary}/><Text style={styles.markAllText}>Clear all</Text>
                 </Pressable>
             </View>
 
@@ -180,6 +198,8 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
                                 <NotificationCard
                                     key={n.id}
                                     notification={n}
+                                    clearing={state.clearing}
+                                    onClear={item=>{setClearError('');setClearTarget({id:item.id,title:item.title});}}
                                     onPress={openNotification}
                                     onViewRequest={handleViewRequest}
                                     onOpenLabPdf={(item) => {
@@ -210,6 +230,22 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
                 </>
             )}
 
+            <Modal visible={clearTarget!==null} transparent animationType="fade" onRequestClose={()=>{if(!state.clearing)setClearTarget(null);}}>
+                <View style={styles.confirmOverlay}>
+                    <View style={styles.confirmCard} accessibilityViewIsModal>
+                        <Text style={styles.confirmTitle} accessibilityRole="header">{clearTarget&&'id' in clearTarget?'Clear this notification?':'Clear all notifications?'}</Text>
+                        {clearTarget&&'id' in clearTarget?<Text style={styles.confirmSubject}>{clearTarget.title}</Text>:null}
+                        <Text style={styles.confirmBody}>Remove {clearTarget&&'id' in clearTarget?'this notice':'all current notices'} from your inbox. Your active requests and donation history remain available.</Text>
+                        {clearError?<Text accessibilityRole="alert" style={styles.clearError}>{clearError}</Text>:null}
+                        <View style={styles.confirmActions}>
+                            <Pressable accessibilityRole="button" disabled={state.clearing} style={styles.confirmCancel} onPress={()=>setClearTarget(null)}><Text style={{color:colors.text,fontWeight:'600'}}>Cancel</Text></Pressable>
+                            <Pressable accessibilityRole="button" accessibilityLabel="Confirm clear notifications" disabled={state.clearing} style={styles.confirmClear} onPress={confirmClear}>
+                                {state.clearing?<ActivityIndicator size="small" color={colors.onPrimary}/>:null}<Text style={{color:colors.onPrimary,fontWeight:'600'}}>{state.clearing?'Clearing…':'Clear notifications'}</Text>
+                            </Pressable>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
             <Modal visible={privateOpen} transparent animationType="slide" onRequestClose={() => setPrivateOpen(false)}>
                 <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#10182880' }}>
                     <View style={{ backgroundColor: colors.card, padding: 24, borderRadius: 16, maxHeight: '85%' }}>
@@ -238,6 +274,16 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
 const createStyles = (c: ColorPalette) =>
     StyleSheet.create({
         safe: { flex: 1, backgroundColor: c.background },
+        inboxActions:{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap',gap:10,paddingHorizontal:20,paddingBottom:14},
+        confirmOverlay:{flex:1,justifyContent:'center',alignItems:'center',padding:20,backgroundColor:'#10182880'},
+        confirmCard:{width:'100%',maxWidth:420,backgroundColor:c.card,borderRadius:16,padding:24,gap:14},
+        confirmTitle:{fontSize:20,fontWeight:'700',color:c.text},
+        confirmSubject:{fontSize:14,fontWeight:'600',color:c.text},
+        confirmBody:{fontSize:14,lineHeight:21,color:c.textMuted},
+        clearError:{fontSize:13,lineHeight:20,color:c.primary},
+        confirmActions:{flexDirection:'row',flexWrap:'wrap',gap:12,justifyContent:'flex-end',marginTop:4},
+        confirmCancel:{minHeight:44,paddingHorizontal:18,justifyContent:'center',alignItems:'center',borderWidth:1,borderColor:c.border,borderRadius:10},
+        confirmClear:{minHeight:44,paddingHorizontal:18,flexDirection:'row',gap:8,justifyContent:'center',alignItems:'center',backgroundColor:c.primary,borderRadius:10},
         topRow: {
             flexDirection: 'row',
             alignItems: 'center',

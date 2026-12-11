@@ -13,9 +13,12 @@ const activityCheck = process.argv.includes('--activity');
 let approved = false, accepted = false, donationRecorded = false, noticeRead = false, responseFailures = 1;
 let intervalRestricted = false;
 const acceptance = () => ({canAccept:!intervalRestricted,nextEligibleDate:'2027-03-10',acceptanceBlockedReason:intervalRestricted?'Your recorded donation interval has not passed. You can accept from 2027-03-10. See your recorded interval in Profile.':null});
+const clearedNotices=new Set(),extraNotices=[],noticeReadCalls=[];
+let clearFailures=1;
+const inbox=()=>approved?[{id:'10',kind:'critical_need',category:'urgent',title:'Blood donation request',body:'Open BloodLink for details.',requestId:'8',createdAt:'2026-12-10T08:00:00Z',isRead:noticeRead,location:'Ratnapura'},...extraNotices].filter(n=>!clearedNotices.has(n.id)):[];
 const alert = { id: '8', hospitalName: 'Ratnapura Blood Bank', distance: '2.3 km away', timeAgo: 'Just now', bloodGroup: 'O+ Positive', unitsNeeded: 3, isUrgent: true, type: 'urgent', priority: 'Emergency', address: 'Hospital Road', contactNumber: '+94771234567' };
 const mission = { id: '8', hospitalName: 'Ratnapura Blood Bank', address: 'Hospital Road', location: { latitude: 6.6879008, longitude: 80.3922472 }, unitDepartment: '', bloodGroup: 'O+ Positive', unitsNeeded: 3, estimatedArrival: 'Contact the institution', status: 'En Route', coordinatorName: 'Donation coordinator', coordinatorPhone: '+94771234567', fastPassToken: '#BL-8', steps: [] };
-const feed = () => ({ donorInitials: 'QA', donorName: 'Map Test Donor', unreadAlertsCount: approved && !accepted && !donationRecorded ? 1 : 0, unreadNotificationsCount: approved && !noticeRead ? 1 : 0, activeCount: accepted && !donationRecorded ? 1 : 0, alerts: approved && !accepted && !donationRecorded ? [{...alert,...acceptance()}] : [], activeMission: accepted && !donationRecorded ? mission : null, emptyState: { title: donationRecorded ? 'Recorded donation interval has not passed' : 'No matching requests right now', message: 'Only open, approved requests matching your profile appear here.' } });
+const feed = () => ({ donorInitials: 'QA', donorName: 'Map Test Donor', unreadAlertsCount: approved && !accepted && !donationRecorded ? 1 : 0, unreadNotificationsCount: inbox().filter(n=>!n.isRead).length, activeCount: accepted && !donationRecorded ? 1 : 0, alerts: approved && !accepted && !donationRecorded ? [{...alert,...acceptance()}] : [], activeMission: accepted && !donationRecorded ? mission : null, emptyState: { title: donationRecorded ? 'Recorded donation interval has not passed' : 'No matching requests right now', message: 'Only open, approved requests matching your profile appear here.' } });
 const root = path.resolve('../.qa-private/mobile-map-export');
 const output = path.resolve('../.qa-private/mobile-map-review');
 const port = Number(process.env.MAP_TEST_PORT || 8081);
@@ -87,8 +90,12 @@ try {
         else { accepted = true; response = { success: true }; }
       }
       else if (route === '/donors/me/donations') response = { donorName: 'Map Test Donor', summary: { bloodGroup: 'O+', totalDonations: donationRecorded ? 1 : 0, totalVolumeMl: donationRecorded ? 450 : 0 }, records: donationRecorded ? [{ id: 'don-1', hospitalName: 'Ratnapura Blood Bank', donatedAt: '2026-12-10', donationType: 'Whole Blood', volumeMl: 450, status: 'verified' }] : [] };
-      else if (route === '/notifications') response = approved ? [{ id: '10', kind: 'critical_need', category: 'urgent', title: 'Blood donation request', body: 'Open BloodLink for details.', requestId: '8', createdAt: '2026-12-10T08:00:00Z', isRead: noticeRead, location: 'Ratnapura' }] : [];
-      else if (route === '/notifications/10/read' || route === '/notifications/read-all') { noticeRead = true; response = { success: true }; }
+      else if (route === '/notifications') response = inbox();
+      else if (/^\/notifications\/\d+\/clear$/.test(route) || route==='/notifications/clear-all') {
+        if(clearFailures){clearFailures--;status=503;response={error:'Unavailable'};}
+        else {const id=route.split('/')[2];if(id==='clear-all'){const {throughId}=JSON.parse(request.postData);inbox().filter(n=>Number(n.id)<=throughId).forEach(n=>clearedNotices.add(n.id));}else clearedNotices.add(id);response={success:true};}
+      }
+      else if (/^\/notifications\/\d+\/read$/.test(route) || route === '/notifications/read-all') { const id=route.split('/')[2];noticeReadCalls.push(id);if(id==='10'||id==='read-all')noticeRead=true;extraNotices.forEach(n=>{if(n.id===id||id==='read-all')n.isRead=true;});response = { success: true }; }
       else if (route === '/donors/me') {
         if (request.method === 'PATCH') {
           if (profileFailures) { profileFailures--; status = 503; response = { error: 'Your changes could not be saved. Please try again.' }; }
@@ -234,6 +241,32 @@ try {
     const activeDirections = new URL(await evaluate('window.qaDirections'));
     assert.equal(activeDirections.hostname, 'www.google.com');
     assert.equal(activeDirections.searchParams.get('destination'), '6.6879008,80.3922472', 'Active request Directions opens the saved bank pin directly');
+    extraNotices.push({id:'11',kind:'community_impact',category:'system',title:'Attendance confirmed',body:'Synthetic attendance notice',createdAt:'2026-12-10T09:00:00Z',isRead:false});
+    await click('Home');await wait('document.body.innerText.includes("Welcome back")');
+    await evaluate('document.querySelector(\'[aria-label^="Notifications,"]\').click()');
+    await wait('document.body.innerText.includes("Attendance confirmed")');
+    await click('Clear notification: Attendance confirmed');await wait('document.body.innerText.includes("Clear this notification?")');
+    await click('Cancel');assert.equal(clearedNotices.size,0);
+    assert.equal(noticeReadCalls.includes('11'),false,'Clear control does not open or mark the notice read');
+    await click('Clear notification: Attendance confirmed');await click('Confirm clear notifications');
+    await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("temporarily unavailable")');
+    assert.equal(clearedNotices.has('11'),false,'Failed clearing keeps the notification');
+    await shot('notification-clear-error');await click('Confirm clear notifications');
+    await wait('!document.body.innerText.includes("Clear this notification?")');assert.ok(clearedNotices.has('11'));
+    await click('Clear all notifications');await wait('document.body.innerText.includes("Clear all notifications?")');
+    extraNotices.push({id:'12',kind:'community_impact',category:'system',title:'New arrival',body:'Arrived after clear confirmation opened',createdAt:'2026-12-10T10:00:00Z',isRead:false});
+    await shot('notification-clear-confirmation');await click('Confirm clear notifications');
+    await wait('document.body.innerText.includes("No notifications here")');assert.equal(clearedNotices.has('12'),false);
+    await click('Go back');await wait('document.body.innerText.includes("Welcome back")');
+    await evaluate('document.querySelector(\'[aria-label^="Notifications,"]\').click()');
+    await wait('document.body.innerText.includes("New arrival")');
+    assert.equal(await evaluate('document.body.innerText.includes("Attendance confirmed")'),false,'Cleared notices stay hidden after reopening');
+    await shot('notification-new-arrival-retained');await click('Clear all notifications');await click('Confirm clear notifications');
+    await wait('document.body.innerText.includes("No notifications here")');
+    assert.equal(accepted,true,'Clearing does not cancel the active mission');
+    await click('Go back');await wait('document.body.innerText.includes("Welcome back")');
+    await wait('document.querySelector(\'[aria-label="Notifications, 0 unread"]\')');
+    console.log('PASS: clear-one cancellation, visible failure/retry, clear-all cutoff, new arrival retention, persisted clearing and unread reset preserve the active mission');
     await click('History'); await wait('document.body.innerText.includes("No donations recorded yet")');
     donationRecorded = true;
     await click('Home'); await wait('document.body.innerText.includes("Welcome back")');

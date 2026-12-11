@@ -41,7 +41,7 @@ export async function getRequestsPageData(req: AuthRequest, res: Response) {
     verifiedInstitution: true, acceptedDonors: row.accepted_donors, priority: row.priority,
   }));
   const unread = (await pool.query(`SELECT COUNT(*)::integer AS count FROM notifications n
-    LEFT JOIN blood_requests r ON r.id = n.request_id WHERE n.donor_id = $1 AND n.read_at IS NULL
+    LEFT JOIN blood_requests r ON r.id = n.request_id WHERE n.donor_id = $1 AND n.read_at IS NULL AND n.dismissed_at IS NULL
     AND (n.request_id IS NULL OR r.approval_status = 'Approved')`, [donorId])).rows[0].count;
   let emptyState: { title:string;message:string;action?:'profile'|'active' } | null = null;
   if (!alerts.length) {
