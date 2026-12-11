@@ -8,6 +8,7 @@ import { sendRegistrationOtpEmail, assertEmailConfigured } from "../services/ema
 import { enqueuePasswordReset } from "../services/passwordResetDelivery.service";
 import { logAudit } from "../services/audit.service";
 import { AuthRequest } from "../middleware/auth.middleware";
+import { rateLimitsEnabled } from '../config/rateLimits';
 
 const MAX_FAILED_ATTEMPTS = 5;
 
@@ -54,14 +55,14 @@ export async function login(req: Request, res: Response) {
     );
     const user = result.rows[0];
     if (!user) { await verifyUnknownPassword(password); return { status: 401, error: "Invalid credentials" }; }
-    if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
+    if (rateLimitsEnabled() && user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
       if (!await verifyPassword(user.password_hash, password)) return { status: 401, error: "Invalid credentials" };
       return { status: 423, error: "Account temporarily locked. Try again later." };
     }
     if (!await verifyPassword(user.password_hash, password)) {
       // Expired lockouts start a new attempt window.
       const attempts = (user.locked_until ? 0 : user.failed_login_attempts) + 1;
-      await client.query(
+      if (rateLimitsEnabled()) await client.query(
         "UPDATE users SET failed_login_attempts = $1::integer, locked_until = CASE WHEN $1::integer >= $2::integer THEN NOW() + INTERVAL '30 minutes' ELSE NULL END, updated_at = NOW() WHERE id = $3",
         [attempts, MAX_FAILED_ATTEMPTS, user.id]
       );

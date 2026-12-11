@@ -35,7 +35,7 @@ export const ResetPasswordStep2Screen: React.FC<ResetPasswordStep2ScreenProps> =
 }) => {
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [expirySeconds, setExpirySeconds] = useState(899); // 14:59
-  const [resendSeconds, setResendSeconds] = useState(45);
+  const [resendSeconds, setResendSeconds] = useState(__DEV__ ? 0 : 45);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export const ResetPasswordStep2Screen: React.FC<ResetPasswordStep2ScreenProps> =
     setErrorMessage(null);
     try {
       await requestPasswordReset(email);
-      setResendSeconds(45);
+      setResendSeconds(__DEV__ ? 0 : 45);
       setExpirySeconds(899);
       setDigits(['', '', '', '', '', '']);
     } catch (err: any) {

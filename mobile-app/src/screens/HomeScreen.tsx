@@ -20,8 +20,9 @@ import DonorBottomNav, { DonorTab } from '../components/DonorBottomNav';
 import { api } from '../services/api';
 import { useForegroundRefresh } from '../hooks/useForegroundRefresh';
 import { useDonorActivity } from '../context/DonorActivityContext';
+import type { RequestAcceptance } from '../requests/types/requests';
 
-export interface EmergencyMatchData {
+export interface EmergencyMatchData extends RequestAcceptance {
   requestId?: string;
   hospitalName: string;
   bloodGroup: string;
@@ -31,7 +32,7 @@ export interface EmergencyMatchData {
   status?: 'available' | 'en_route';
 }
 
-export interface BloodRequestItem {
+export interface BloodRequestItem extends RequestAcceptance {
   id: string;
   hospitalName: string;
   bloodGroup: string;
@@ -160,6 +161,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const handleConfirmEnRoute = async (requestId: string) => {
     if (responding) return;
+    const request=selectedRequest?.id===requestId?selectedRequest:emergencyMatch?.requestId===requestId?emergencyMatch:null;
+    if (request?.canAccept===false) {
+      setResponseError(request.acceptanceBlockedReason || 'Your recorded donation interval has not passed. See your next eligible date in Profile.');
+      return;
+    }
     setResponding(true); setResponseError(null);
     try {
       await api.authPost(`/donors/requests/${requestId}/respond`, { status: 'en_route' });
@@ -278,7 +284,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       >
         {/* 1. EMERGENCY MATCH ALERT CARD */}
         {loadError ? <View style={{ padding: 16 }}><Text accessibilityRole="alert" style={{ color: '#B42332' }}>{loadError}</Text><TouchableOpacity accessibilityRole="button" onPress={() => loadDashboardData(true)}><Text style={{ color: '#C5162E', paddingVertical: 12 }}>Try again</Text></TouchableOpacity></View> : null}
-        {!emergencyMatch && activity?.emptyState ? <View style={{ padding: 16, marginBottom: 16, backgroundColor: '#FFFFFF', borderRadius: 12 }}><Text style={{ fontWeight: '600', fontSize: 16 }}>{activity.emptyState.title}</Text><Text style={{ color: '#667085', lineHeight: 21, marginTop: 6 }}>{activity.emptyState.message}</Text>{activity.emptyState.action ? <TouchableOpacity accessibilityRole="button" onPress={activity.emptyState.action === 'active' ? onNavigateToRequests : onNavigateToProfile}><Text style={{ color: '#C5162E', paddingTop: 12 }}>{activity.emptyState.action === 'active' ? 'View active request' : 'Open profile'}</Text></TouchableOpacity> : null}</View> : null}
+        {!emergencyMatch && activity?.emptyState?.action && activity.emptyState.title !== 'Recorded donation interval has not passed' ? <View style={{ padding: 16, marginBottom: 16, backgroundColor: '#FFFFFF', borderRadius: 12 }}><Text style={{ fontWeight: '600', fontSize: 16 }}>{activity.emptyState.title}</Text><Text style={{ color: '#667085', lineHeight: 21, marginTop: 6 }}>{activity.emptyState.message}</Text>{activity.emptyState.action ? <TouchableOpacity accessibilityRole="button" onPress={activity.emptyState.action === 'active' ? onNavigateToRequests : onNavigateToProfile}><Text style={{ color: '#C5162E', paddingTop: 12 }}>{activity.emptyState.action === 'active' ? 'View active request' : 'Open profile'}</Text></TouchableOpacity> : null}</View> : null}
         {showEmergencyCard && emergencyMatch != null && (
           <View style={styles.emergencyCard}>
             {/* Decorative Background Circles */}
@@ -316,11 +322,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <TouchableOpacity
                 style={styles.respondNowButton}
                 accessibilityRole="button"
+                accessibilityLabel={emergencyMatch.status==='en_route'?'En Route':emergencyMatch.canAccept===false?'View Request':'Respond Now'}
                 activeOpacity={0.9}
                 onPress={() => setEmergencyModalVisible(true)}
               >
                 <Text style={styles.respondNowButtonText}>
-                  {emergencyMatch.status === 'en_route' ? 'En Route' : 'Respond Now'}
+                  {emergencyMatch.status === 'en_route' ? 'En Route' : emergencyMatch.canAccept===false ? 'View Request' : 'Respond Now'}
                 </Text>
                 <Ionicons name="arrow-forward" size={16} color="#BA1328" style={styles.arrowIcon} />
               </TouchableOpacity>
@@ -557,7 +564,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         activeOpacity={0.7}
                         onPress={() => handleRespondToRequest(item)}
                       >
-                        <Text style={styles.respondLinkText}>Respond</Text>
+                        <Text style={styles.respondLinkText}>{item.canAccept===false?'View':'Respond'}</Text>
                         <Ionicons name="chevron-forward" size={14} color="#C5162E" />
                       </TouchableOpacity>
                     )}
@@ -618,15 +625,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </View>
 
             <View style={styles.modalActionButtons}>
+              {emergencyMatch?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{emergencyMatch.acceptanceBlockedReason}</Text> : null}
               {responseError ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginBottom: 12 }}>{responseError}</Text> : null}
               <TouchableOpacity
-                style={styles.modalConfirmBtn}
+                style={[styles.modalConfirmBtn,emergencyMatch?.canAccept===false && {opacity:0.5}]}
                 accessibilityRole="button"
                 activeOpacity={0.85}
-                disabled={responding || !emergencyMatch?.requestId}
+                disabled={responding || !emergencyMatch?.requestId || emergencyMatch.canAccept===false}
                 onPress={() => emergencyMatch?.requestId && handleConfirmEnRoute(emergencyMatch.requestId)}
               >
-                <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : 'Accept request & go en route'}</Text>
+                <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : emergencyMatch?.canAccept===false ? 'Recorded interval has not passed' : 'Accept request & go en route'}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -700,14 +708,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </View>
 
             <View style={styles.modalActionButtons}>
+              {selectedRequest?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{selectedRequest.acceptanceBlockedReason}</Text> : null}
               <TouchableOpacity
-                style={styles.modalConfirmBtn}
+                style={[styles.modalConfirmBtn,selectedRequest?.canAccept===false && {opacity:0.5}]}
                 accessibilityRole="button"
                 activeOpacity={0.85}
                 onPress={() => selectedRequest && handleConfirmEnRoute(selectedRequest.id)}
-                disabled={responding}
+                disabled={responding || selectedRequest?.canAccept===false}
               >
-                <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : 'Accept & mark as en route'}</Text>
+                <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : selectedRequest?.canAccept===false ? 'Recorded interval has not passed' : 'Accept & mark as en route'}</Text>
               </TouchableOpacity>
 
               {responseError ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginTop: 12 }}>{responseError}</Text> : null}

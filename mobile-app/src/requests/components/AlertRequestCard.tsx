@@ -55,9 +55,9 @@ export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPres
           activeOpacity={0.85}
           onPress={() => onPress(item)}
           accessibilityRole="button"
-          accessibilityLabel={`View details and respond to ${item.hospitalName}`}
+          accessibilityLabel={item.canAccept===false?`View details for ${item.hospitalName}`:`View details and respond to ${item.hospitalName}`}
         >
-          <Text style={styles.urgentActionText}>View Details & Respond</Text>
+          <Text style={styles.urgentActionText}>{item.canAccept===false?'View Details':'View Details & Respond'}</Text>
           <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={styles.actionArrow} />
         </TouchableOpacity>
       ) : (

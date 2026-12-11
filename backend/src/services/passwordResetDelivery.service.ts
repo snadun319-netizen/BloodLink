@@ -3,6 +3,7 @@ import { transaction } from "../transaction";
 import { createPasswordResetOtp, cleanupExpiredOtps } from "./otp.service";
 import { cleanupExpiredTokens } from "./token.service";
 import { sendPasswordResetOtpEmail } from "./email.service";
+import { rateLimitsEnabled } from '../config/rateLimits';
 
 // Queue only a user reference, never plaintext OTPs. SMTP work cannot affect the
 // public request's response time, and pending jobs survive server restarts.
@@ -12,9 +13,9 @@ export async function enqueuePasswordReset(email: string): Promise<void> {
      SELECT id FROM users WHERE LOWER(email) = $1 AND status = 'active'
      ON CONFLICT (user_id) DO UPDATE SET status = 'pending', attempts = 0,
        created_at = NOW(), next_attempt_at = NOW(), lease_until = NULL
-     WHERE password_reset_email_jobs.created_at <= NOW() - INTERVAL '45 seconds'
+     WHERE (NOT $2::boolean OR password_reset_email_jobs.created_at <= NOW() - INTERVAL '45 seconds')
        AND password_reset_email_jobs.status <> 'processing'`,
-    [email]
+    [email, rateLimitsEnabled()]
   );
 }
 

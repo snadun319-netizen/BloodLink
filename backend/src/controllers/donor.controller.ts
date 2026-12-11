@@ -3,7 +3,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { pool } from '../db';
 import { HttpError, transaction } from '../transaction';
 import { DISTRICTS, text, phoneValue } from '../middleware/validation.middleware';
-import { matchedRequests, donationIntervalDays, lockDonor, audit } from '../services/coordination.service';
+import { matchedRequests, donationIntervalDays, lockDonor, audit, requestBloodGroupLabel, requestBloodGroups, requestAcceptance } from '../services/coordination.service';
 import { initials } from './requests.controller';
 
 export async function profileData(donorId: string) {
@@ -90,11 +90,11 @@ export async function setAvailability(req: AuthRequest, res: Response) {
 
 export async function getNearbyBloodRequests(req: AuthRequest, res: Response) {
   const rows = await matchedRequests(req.user!.id);
-  res.json({ requests: rows.filter(row => row.response_status !== 'declined').map(requestCard) });
+  res.json({ requests: rows.filter(row => row.response_status !== 'declined' && !row.closed_at).map(requestCard) });
 }
 
 function requestCard(row: any) {
-  return { id: String(row.id), hospitalName: row.hospital_name, bloodGroup: row.blood_group,
+  return { ...requestAcceptance(row), id: String(row.id), hospitalName: row.hospital_name, bloodGroup: row.donor_blood_group, bloodGroups: requestBloodGroups(row),
     priority: row.priority === 'Emergency' ? 'Emergency' : row.priority === 'Urgent' ? 'Critical' : 'Urgent',
     distance: `${Number(row.distance_km).toFixed(1)} km`, status: row.response_status === 'accepted' ? 'en_route' : 'available',
     requiredUnits: row.required_units, createdAt: row.created_at };
@@ -102,7 +102,7 @@ function requestCard(row: any) {
 
 export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
   const profile = await profileData(req.user!.id), rows = await matchedRequests(req.user!.id);
-  const requests = rows.filter(row => row.response_status !== 'declined');
+  const requests = rows.filter(row => row.response_status !== 'declined' && !row.closed_at);
   const emergency = requests.find(row => row.priority === 'Emergency');
   const stats = (await pool.query(`SELECT COUNT(*)::integer AS donations,
     COUNT(*) FILTER (WHERE donation_date >= date_trunc('month', CURRENT_DATE))::integer AS monthly
@@ -122,8 +122,9 @@ export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
     urgentRequestsCount: requests.filter(row => row.priority !== 'Normal').length, matchedRequestsCount: requests.length,
     availableAlertsCount:requests.filter(row=>row.response_status!=='accepted').length,unreadNotificationsCount: unread,
   }, emergencyMatch: emergency ? {
-    requestId: String(emergency.id), hospitalName: emergency.hospital_name, bloodGroup: emergency.blood_group,
-    distance: `${Number(emergency.distance_km).toFixed(1)} km away`, details: `${emergency.required_units} units requested`,
+    ...requestAcceptance(emergency),
+    requestId: String(emergency.id), hospitalName: emergency.hospital_name, bloodGroup: profile.bloodGroup, bloodGroups: requestBloodGroups(emergency),
+    distance: `${Number(emergency.distance_km).toFixed(1)} km away`, details: `${emergency.required_units} total units requested · ${requestBloodGroupLabel(emergency)}`,
     requiredUnits: emergency.required_units, status: emergency.response_status === 'accepted' ? 'en_route' : 'available',
   } : null, requests: requests.slice(0, 10).map(requestCard) });
 }

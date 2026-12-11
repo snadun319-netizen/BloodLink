@@ -47,7 +47,7 @@ export async function networkOrganizationDetails(req: AuthRequest, res: Response
   const [stock, staff, requests] = await Promise.all([
     pool.query("SELECT blood_group, available_units, status, updated_at FROM blood_stocks WHERE organization_id = $1 ORDER BY blood_group", [req.params.id]),
     pool.query("SELECT id, email, role, status, created_at FROM users WHERE organization_id = $1 ORDER BY id", [req.params.id]),
-    pool.query("SELECT id, blood_group, required_units, priority, created_at FROM blood_requests WHERE organization_id = $1 AND status = 'Active' AND approval_status = 'Approved' ORDER BY created_at DESC", [req.params.id]),
+    pool.query("SELECT id, blood_group, blood_groups, required_units, priority, created_at FROM blood_requests WHERE organization_id = $1 AND status = 'Active' AND approval_status = 'Approved' ORDER BY created_at DESC", [req.params.id]),
   ]);
   res.json({ organization, stock: stock.rows, staff: staff.rows, requests: requests.rows });
 }

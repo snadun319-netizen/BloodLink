@@ -1,7 +1,9 @@
 import rateLimit, { Options } from "express-rate-limit";
 import { PostgresRateLimitStore } from "../services/rateLimit.store";
+import { rateLimitsEnabled } from '../config/rateLimits';
 
 const limiter = (scope: string, options: Partial<Options>) => rateLimit({ ...options,
+  skip: () => !rateLimitsEnabled(),
   ...(process.env.NODE_ENV === "production" || process.env.RATE_LIMIT_STORE === "postgres" ? { store: new PostgresRateLimitStore(scope) } : {}),
 });
 

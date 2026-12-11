@@ -106,6 +106,14 @@ remain server-side; use the configured donation interval from the backend.
 
 ## Local development and checks
 
+Local development disables request throttling, login/OTP attempt lockouts and
+OTP/coordinator resend cooldowns by default. `RATE_LIMITS_ENABLED=true` opts back
+in for development. Production and `NODE_ENV=test` always enforce limits. Native
+and web Expo development builds also skip OTP resend countdowns. Code expiry,
+credential validation, session revocation and one-time proof checks still apply.
+`backend`'s `npm run test:rate-limits` verifies unrestricted development traffic
+and enforced limits outside development without connecting to the application DB.
+
 Use `npm.cmd` / `npx.cmd` in PowerShell if script execution blocks npm's ps1 shim.
 Run commands from the relevant application directory, not repository root.
 
@@ -142,10 +150,35 @@ Run commands from the relevant application directory, not repository root.
 - Request delivery: super admin approval dispatches eligible donors through
   `dispatchMatches`; the notification worker reconciles open requests each minute
   so newly verified/available donors can receive them too, without duplicate inbox
-  rows. Bank membership is not a matching rule. Exact blood group, saved coordinates
+  rows. Bank membership is not a matching rule. Membership of the donor's verified
+  blood group in the request's selected groups, saved coordinates
   within the request radius, active account, verification, fresh availability,
   consent and recorded donation interval all apply. Do not bypass these to make a
   particular test account receive an incompatible request.
+- Multi-group requests are one request and one approval with one total unit target,
+  not a separate request or quantity per group. `blood_requests.blood_groups` stores
+  selected groups (migration 014); NULL falls back to the legacy `blood_group`.
+  Keep `blood_group` as the first selected group for older single-group clients.
+  New submissions use `bloodGroups: string[]`; reject empty/invalid/duplicate groups.
+  Matching, coverage, push delivery and donation confirmation must all use group
+  membership. Collection records each donor's actual group and fulfills the shared
+  target. Dashboard shortcuts include all eight groups and O+ / O- together.
+  Collection stores the actual donor blood group; it does not increase available
+  inventory. Staff report available inventory separately through Inventory.
+- Attendance and collection are separate. Blood requests confirms attendance and
+  notifies the donor; Donors provides exact submitted ID/NIC lookup, arrival and
+  visit outcomes. Only an arrived visit can become a recorded collection. Arrival,
+  confirmation, cancellation, no-show and no collection never create donations or
+  change the recorded interval. Actual collection updates history, interval and
+  request progress, with a donor inbox notification and queued push delivery.
+  Migration 015 stores visits, versioned transitions, operation keys and events;
+  existing donations remain untouched. Never restore the old request donation
+  endpoint: it returns a next-step error for older clients. Donors see their real
+  ID in Profile. Exact NIC lookup uses a POST body, masked results and no NIC audit
+  metadata. Staff can record a verified walk-in arrival without a request. Request
+  closure/expiry does not delete visits or prevent recording their actual outcome.
+  Cross-district visit recording does not expand district suspension permissions.
+  The clickable design reference is `docs/design/donor-visits.html`.
 - Mobile `DonorActivityContext` owns the live request feed and navigation count.
   Requests, home and notifications refresh in the foreground every 30 seconds and
   when returning from the background. History refreshes every minute and on entry.
@@ -171,9 +204,31 @@ Run commands from the relevant application directory, not repository root.
   retry only safe reads; uncertain writes must not be replayed automatically.
 - The user prefers clean dashboards without tutorial cards or instruction boxes.
   Keep operational alerts, confirmation dialogs and validation feedback useful.
+- The institution Donors tab uses action-driven loading and manual Refresh, not
+  interval polling. The parent workspace must suspend its timer on `/bank/donors`
+  so directory and open donor records do not refetch every 30 seconds. Search,
+  filters, pagination and completed staff actions can load updated records.
+- The active request Directions action opens the saved coordinate URL directly
+  from the user's tap. Do not hide navigation inside `Alert.alert`: that native
+  dialog is not implemented by the browser preview. Show missing-location and
+  launch failures inline so they are visible on web too.
 - Make focused changes, preserve uncommitted user work, run relevant checks, and
   do not commit/push/deploy unless requested. See `docs/CONTRIBUTING.md` for branch
   and review conventions. No sub-agents are required by this guide.
+
+## Request visibility and interval testing
+
+The recorded donation interval does not hide otherwise matching requests from
+Home or Requests. The API provides `canAccept`, `acceptanceBlockedReason` and
+`nextEligibleDate`; all mobile acceptance entry points honor those fields.
+Production enforces the interval on both acceptance and actual collection, and
+does not send eligibility push alerts to interval-restricted donors. Local
+development temporarily bypasses interval enforcement so the same account can
+complete repeated test donations. The original checks remain in code behind
+`donationIntervalEnforced()`; `ENFORCE_DONATION_INTERVAL=true` restores them for
+local checks. `NODE_ENV=production` and `NODE_ENV=test` always enforce them.
+Donation dates, totals and next eligible dates still use `DONATION_INTERVAL_DAYS`
+(default 90) in every mode. Do not replace dates or reset real accounts for tests.
 
 ## Official references (checked 2026-12-10)
 
