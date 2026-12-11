@@ -26,6 +26,7 @@ async function main() {
   url.pathname = '/' + databaseName;
   process.env.DATABASE_URL = url.toString();
   process.env.NODE_ENV = 'development';
+  process.env.ENFORCE_DONATION_INTERVAL = 'true';
   process.env.SEED_DEMO_DATA = 'false';
   process.env.TEST_DONOR_PASSWORD = 'MatchingTest123!';
   process.env.RATE_LIMIT_STORE = 'memory';
@@ -93,11 +94,14 @@ async function main() {
     for (const scenario of ['unavailable','suspended','unverified','recent','stale','withdrawn']) {
       const donor = donorFor(bank,scenario);
       assert.equal((await db.query('SELECT id FROM notifications WHERE request_id=$1 AND donor_id=$2',[requestId,donor.user_id])).rowCount,0,scenario);
-      assert.equal((await matchedRequests(String(donor.user_id))).length,0,scenario);
+      const visible=await matchedRequests(String(donor.user_id));
+      if (scenario==='recent') {
+        assert.ok(visible.some(row=>row.id===requestId && row.interval_passed===false),'Recent donors can browse matching requests');
+      } else assert.equal(visible.length,0,scenario);
     }
   }
   assert.equal((await db.query('SELECT COUNT(*)::integer AS n FROM push_delivery_jobs')).rows[0].n,0);
-  console.log('PASS: all eight blood groups at all six banks; other cities and six ineligible scenarios excluded from alerts and notifications');
+  console.log('PASS: matching groups and location preserved; recent donors can browse without receiving an eligibility notification');
 
   const ratnapura = banks[0],jaffna = banks[5];
   const local = donorFor(ratnapura,'eligible.opos'),remote = donorFor(jaffna,'eligible.opos');
@@ -128,7 +132,10 @@ async function main() {
   server = http.createServer(createApp());
   await new Promise<void>(resolve=>server!.listen(0,'127.0.0.1',resolve));
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const limiters=await import('./middleware/rateLimiter.middleware');
   async function api(endpoint: string,body?: object,token?: string,method?: string) {
+    // This long disposable workflow tests business behavior, not shared-IP throttling.
+    for (const limiter of Object.values(limiters)) limiter.resetKey('127.0.0.1');
     const response = await fetch(base+endpoint,{ method: method || (body?'POST':'GET'),
       headers: { 'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{}) },
       ...(body?{body:JSON.stringify(body)}:{}) });
@@ -181,7 +188,49 @@ async function main() {
   assert.equal((await api(`/api/requests/${submittedId}/respond`,{status:'accepted'},recipientToken)).status,200);
   assert.equal((await api('/api/requests/me',undefined,recipientToken)).data.activeMission.id,submittedId);
   assert.equal((await api('/api/donors/me/donations',undefined,recipientToken)).data.summary.totalDonations,0,'Accepting is not a recorded donation');
-  assert.equal((await api(`/api/requests/${submittedId}/donations`,{donorId:recipient.user_id,unitsDonated:1},bankToken)).status,200);
+  // Attendance never records a donation; clinical collection is a separate visit outcome.
+  async function collect(request: string, donor: number, token: string) {
+    const confirmed=await api(`/api/requests/${request}/attendance`,{donorId:donor},bankToken);
+    assert.equal(confirmed.status,200,JSON.stringify(confirmed.data));
+    let visit=confirmed.data.visit;
+    assert.equal((await api(`/api/requests/${request}/attendance`,{donorId:donor},bankToken)).data.visit.id,visit.id);
+    const attendanceInbox=(await api('/api/notifications',undefined,token)).data;
+    assert.equal(attendanceInbox.filter((n:any)=>n.title==='Attendance confirmed').length,1);
+    assert.equal((await api('/api/requests/me',undefined,token)).data.activeMission.status,'Confirmed by blood bank');
+    const path=`/api/institution/donors/${donor}/visits/${visit.id}/outcome`;
+    const today=(await api(`/api/institution/donors/${donor}`,undefined,bankToken)).data.today;
+    const bad=await api(path,{outcome:'collected',expectedVersion:visit.version,identityConfirmed:true,operationKey:crypto.randomUUID(),collectionDate:today},bankToken);
+    assert.equal(bad.status,409,'Collection requires arrival first');
+    const arrived=await api(path,{outcome:'arrived',expectedVersion:visit.version,identityConfirmed:true,operationKey:crypto.randomUUID()},bankToken);
+    assert.equal(arrived.status,200,JSON.stringify(arrived.data));visit=arrived.data.visit;
+    assert.equal((await api(`/api/requests/mission/${request}/cancel`,{},token)).status,409,'Checked-in donor asks staff to close visit');
+    const body={outcome:'collected',expectedVersion:visit.version,identityConfirmed:true,operationKey:crypto.randomUUID(),collectionDate:today};
+    assert.equal((await api(path,{...body,collectionDate:'2099-01-01'},bankToken)).status,400);
+    assert.equal((await api(path,{...body,collectionDate:'2026-02-30'},bankToken)).status,400);
+    const done=await api(path,body,bankToken);assert.equal(done.status,200,JSON.stringify(done.data));
+    assert.equal((await api(path,body,bankToken)).status,200,'Duplicate save returns original outcome');
+    assert.equal((await api(path,{...body,operationKey:crypto.randomUUID()},bankToken)).status,409,'Stale staff form cannot repeat collection');
+    assert.equal((await db!.query('SELECT count(*)::integer AS n FROM donations WHERE visit_id=$1',[visit.id])).rows[0].n,1);
+  }
+  assert.equal((await api(`/api/requests/${submittedId}/donations`,{donorId:recipient.user_id},bankToken)).status,409,'Legacy collection action is disabled');
+  await db.query("INSERT INTO blood_stocks(organization_id,blood_group,available_units,status) VALUES ($1,'B+',7,'Low'),($1,'O+',7,'Low'),($1,'O-',7,'Low') ON CONFLICT DO NOTHING",[ratnapura.id]);
+  const baselineStock=(await db.query('SELECT available_units FROM blood_stocks WHERE organization_id=$1 AND blood_group=$2',[ratnapura.id,'B+'])).rows[0].available_units;
+  const baselineProfile=(await api('/api/donors/me',undefined,recipientToken)).data;
+  assert.equal(baselineProfile.id,String(recipient.user_id));
+  const attendance=await api(`/api/requests/${submittedId}/attendance`,{donorId:recipient.user_id},bankToken);
+  assert.equal(attendance.status,200);
+  assert.equal((await api('/api/donors/me/donations',undefined,recipientToken)).data.summary.totalDonations,0);
+  assert.equal((await api('/api/donors/me',undefined,recipientToken)).data.nextEligibleDate,baselineProfile.nextEligibleDate);
+  assert.equal((await db.query('SELECT available_units FROM blood_stocks WHERE organization_id=$1 AND blood_group=$2',[ratnapura.id,'B+'])).rows[0].available_units,baselineStock);
+  const lookup=await api('/api/institution/donors/lookup',{type:'id',value:String(recipient.user_id)},bankToken);
+  assert.equal(lookup.status,200);assert.equal(lookup.data.donor.id,recipient.user_id);
+  const nic=(await db.query('SELECT nic FROM donor_profiles WHERE user_id=$1',[recipient.user_id])).rows[0].nic;
+  const nicLookup=await api('/api/institution/donors/lookup',{type:'nic',value:nic},bankToken);
+  assert.equal(nicLookup.status,200);assert.equal(nicLookup.data.donor.id,recipient.user_id);
+  assert.ok(!JSON.stringify(nicLookup.data).includes(nic),'NIC stays masked in lookup result');
+  assert.equal((await api('/api/institution/donors/lookup',{type:'nic',value:nic.slice(0,4)},bankToken)).status,400);
+  await collect(submittedId,recipient.user_id,recipientToken);
+  assert.equal((await db.query('SELECT available_units FROM blood_stocks WHERE organization_id=$1 AND blood_group=$2',[ratnapura.id,'B+'])).rows[0].available_units,baselineStock,'Completed collection also leaves available inventory unchanged');
   const recorded = (await api('/api/donors/me/donations',undefined,recipientToken)).data;
   assert.equal(recorded.summary.totalDonations,1); assert.equal(recorded.records.length,1);
   assert.equal(recorded.records[0].hospitalName,ratnapura.name);
@@ -231,17 +280,120 @@ async function main() {
   assert.ok(!(await api('/api/requests/me',undefined,remoteToken)).data.alerts.some((r:any)=>r.id===multiId));
   const stockBefore = (await db.query("SELECT blood_group,available_units FROM blood_stocks WHERE organization_id=$1 AND blood_group IN ('O+','O-')",[ratnapura.id])).rows;
   for (const token of [localToken,negativeToken]) assert.equal((await api(`/api/requests/${multiId}/respond`,{status:'accepted'},token)).status,200);
-  assert.equal((await api(`/api/requests/${multiId}/donations`,{donorId:local.user_id},bankToken)).status,200);
+  await collect(multiId,local.user_id,localToken);
   assert.equal((await db.query('SELECT status FROM blood_requests WHERE id=$1',[multiId])).rows[0].status,'Active');
-  assert.equal((await api(`/api/requests/${multiId}/donations`,{donorId:negativeDonor.user_id},bankToken)).status,200);
+  await collect(multiId,negativeDonor.user_id,negativeToken);
   assert.equal((await db.query('SELECT status FROM blood_requests WHERE id=$1',[multiId])).rows[0].status,'Fulfilled');
   assert.equal((await db.query('SELECT count(*)::integer AS n FROM donations WHERE request_id=$1',[multiId])).rows[0].n,2);
-  for (const stock of stockBefore) assert.equal((await db.query('SELECT available_units FROM blood_stocks WHERE organization_id=$1 AND blood_group=$2',[ratnapura.id,stock.blood_group])).rows[0].available_units,stock.available_units+1);
+  for (const stock of stockBefore) assert.equal((await db.query('SELECT available_units FROM blood_stocks WHERE organization_id=$1 AND blood_group=$2',[ratnapura.id,stock.blood_group])).rows[0].available_units,stock.available_units);
   const allGroups = await api('/api/requests',{bloodGroups:[...BLOOD_GROUPS],requiredUnits:5,priority:'Emergency',radiusKm:7},bankToken);
   assert.equal(allGroups.status,201);assert.equal(allGroups.data.request.blood_groups.length,8);
   const allReview = await api(`/api/admin/blood-requests/${allGroups.data.request.id}/review`,{decision:'Approved'},adminToken,'PATCH');
   assert.equal(allReview.status,200,JSON.stringify(allReview.data));
   assert.ok((await api('/api/requests/me',undefined,otherGroupToken)).data.alerts.some((r:any)=>r.id===String(allGroups.data.request.id)));
+  const allId=String(allGroups.data.request.id),otherDonor=donorFor(ratnapura,'eligible.abpos');
+  assert.equal((await api(`/api/requests/${allId}/respond`,{status:'accepted'},otherGroupToken)).status,200);
+  const cancelled=await api(`/api/requests/${allId}/attendance`,{donorId:otherDonor.user_id},bankToken);
+  assert.equal(cancelled.status,200);
+  assert.equal((await api(`/api/requests/mission/${allId}/cancel`,{},otherGroupToken)).status,200);
+  assert.equal((await db.query('SELECT status FROM donor_visits WHERE id=$1',[cancelled.data.visit.id])).rows[0].status,'cancelled');
+  assert.equal((await api('/api/donors/me/donations',undefined,otherGroupToken)).data.summary.totalDonations,0);
+  // Walk-in arrival, no collection, repeat-safe writes and no-show are non-donation records.
+  const walkBody={identityConfirmed:true,operationKey:crypto.randomUUID()};
+  const walk=await api(`/api/institution/donors/${otherDonor.user_id}/visits`,walkBody,bankToken);
+  assert.equal(walk.status,200,JSON.stringify(walk.data));
+  assert.equal((await api(`/api/institution/donors/${otherDonor.user_id}/visits`,walkBody,bankToken)).data.visit.id,walk.data.visit.id);
+  const walkPath=`/api/institution/donors/${otherDonor.user_id}/visits/${walk.data.visit.id}/outcome`;
+  const noCollection={outcome:'not_collected',expectedVersion:walk.data.visit.version,identityConfirmed:true,operationKey:crypto.randomUUID()};
+  assert.equal((await api(walkPath,{...noCollection,identityConfirmed:false},bankToken)).status,400);
+  assert.equal((await api(walkPath,noCollection,bankToken)).status,200);
+  assert.equal((await api('/api/donors/me/donations',undefined,otherGroupToken)).data.summary.totalDonations,0);
+  // An accepted donor can be confirmed and marked absent even after request expiry.
+  const absent=donorFor(ratnapura,'eligible.aneg'),absentToken=await login(absent.email);
+  assert.equal((await api(`/api/requests/${allId}/respond`,{status:'accepted'},absentToken)).status,200);
+  const absentVisit=await api(`/api/requests/${allId}/attendance`,{donorId:absent.user_id},bankToken);
+  assert.equal(absentVisit.status,200);
+  const absentPath=`/api/institution/donors/${absent.user_id}/visits/${absentVisit.data.visit.id}/outcome`;
+  await db.query("UPDATE blood_requests SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1",[allId]);
+  assert.equal((await api(absentPath,{outcome:'no_show',expectedVersion:1,identityConfirmed:true,operationKey:crypto.randomUUID()},bankToken)).status,200);
+  await db.query("UPDATE blood_requests SET expires_at=NOW()+INTERVAL '1 day' WHERE id=$1",[allId]);
+  assert.equal((await api('/api/donors/me/donations',undefined,absentToken)).data.summary.totalDonations,0);
+  assert.equal((await db.query('SELECT count(*)::integer AS n FROM donor_visit_events WHERE visit_id=$1',[absentVisit.data.visit.id])).rows[0].n,2);
+  console.log('PASS: attendance notifications, exact masked ID/NIC lookup, cancellation, walk-in, no collection, no-show after expiry, separate inventory, duplicate saves and stale forms');
+  // Institution scope and immutable collection records, including rollback on audit failure.
+  await db.query("INSERT INTO users(email,password_hash,role,organization_id,is_bank_account) VALUES('visits.other@example.com',$1,'bloodbank_staff',$2,true)",[passwordHash,banks[1].id]);
+  const otherBankToken=await login('visits.other@example.com');
+  assert.equal((await api(`/api/requests/${allId}/attendance`,{donorId:otherDonor.user_id},otherBankToken)).status,403);
+  assert.equal((await api(walkPath,{...noCollection,operationKey:crypto.randomUUID()},otherBankToken)).status,404);
+  assert.equal((await api(`/api/institution/donors/${otherDonor.user_id}`,undefined,otherGroupToken)).status,403);
+  const secondWalk=await api(`/api/institution/donors/${otherDonor.user_id}/visits`,{identityConfirmed:true,operationKey:crypto.randomUUID()},bankToken);
+  assert.equal(secondWalk.status,200);
+  const collectionPath=`/api/institution/donors/${otherDonor.user_id}/visits/${secondWalk.data.visit.id}/outcome`;
+  const walkCollection={outcome:'collected',expectedVersion:1,identityConfirmed:true,operationKey:crypto.randomUUID(),collectionDate:(await api(`/api/institution/donors/${otherDonor.user_id}`,undefined,bankToken)).data.today};
+  await db.query("ALTER TABLE audit_logs ADD CONSTRAINT test_visit_audit CHECK (action <> 'DONATION_CONFIRMED') NOT VALID");
+  assert.equal((await api(collectionPath,walkCollection,bankToken)).status,400);
+  assert.equal((await db.query('SELECT count(*)::integer AS n FROM donations WHERE visit_id=$1',[secondWalk.data.visit.id])).rows[0].n,0);
+  assert.equal((await db.query('SELECT status FROM donor_visits WHERE id=$1',[secondWalk.data.visit.id])).rows[0].status,'arrived');
+  assert.equal((await api('/api/donors/me',undefined,otherGroupToken)).data.totalDonations,0);
+  await db.query('ALTER TABLE audit_logs DROP CONSTRAINT test_visit_audit');
+  const simultaneous=await Promise.all([api(collectionPath,walkCollection,bankToken),api(collectionPath,{...walkCollection,operationKey:crypto.randomUUID()},bankToken)]);
+  assert.deepEqual(simultaneous.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await api('/api/donors/me/donations',undefined,otherGroupToken)).data.summary.totalDonations,1);
+  assert.equal((await db.query('SELECT request_id,blood_group FROM donations WHERE visit_id=$1',[secondWalk.data.visit.id])).rows[0].request_id,null);
+  console.log('PASS: foreign institutions and donors cannot mutate visits; failed audit rolls back collection; concurrent collection creates one walk-in donation');
+  const lateDonor=donorFor(ratnapura,'eligible.abneg'),lateToken=await login(lateDonor.email);
+  assert.equal((await api(`/api/requests/${allId}/respond`,{status:'accepted'},lateToken)).status,200);
+  const lateVisit=(await api(`/api/requests/${allId}/attendance`,{donorId:lateDonor.user_id},bankToken)).data.visit;
+  const latePath=`/api/institution/donors/${lateDonor.user_id}/visits/${lateVisit.id}/outcome`;
+  assert.equal((await api(latePath,{outcome:'arrived',expectedVersion:1,identityConfirmed:true,operationKey:crypto.randomUUID()},bankToken)).status,200);
+  assert.equal((await api(`/api/requests/${allId}/status`,{status:'Cancelled'},bankToken,'PATCH')).status,200);
+  const lateDate=(await api(`/api/institution/donors/${lateDonor.user_id}`,undefined,bankToken)).data.today;
+  assert.equal((await api(latePath,{outcome:'collected',expectedVersion:2,identityConfirmed:true,operationKey:crypto.randomUUID(),collectionDate:lateDate},bankToken)).status,200);
+  assert.equal((await db.query('SELECT status FROM blood_requests WHERE id=$1',[allId])).rows[0].status,'Cancelled','Recording an actual collection never reopens a closed request');
+  assert.equal((await api('/api/donors/me',undefined,lateToken)).data.totalDonations,1);
+  console.log('PASS: actual collection remains recordable after linked request closure without reopening it');
+  const {donationIntervalEnforced}=await import('./config/donationInterval');
+  const localBefore=(await api('/api/donors/me',undefined,localToken)).data;
+  for(let round=0;round<2;round++) {
+    const probe=await api('/api/requests',{bloodGroups:['O+'],requiredUnits:1,priority:'Emergency',radiusKm:7},bankToken);
+    assert.equal(probe.status,201);
+    const probeId=String(probe.data.request.id);
+    assert.equal((await api(`/api/admin/blood-requests/${probeId}/review`,{decision:'Approved'},adminToken,'PATCH')).status,200);
+    if(round===0) {
+      process.env.NODE_ENV='production';process.env.ENFORCE_DONATION_INTERVAL='false';
+      assert.equal(donationIntervalEnforced(),true,'Production ignores a testing override');
+      const productionFeed=(await api('/api/requests/me',undefined,localToken)).data;
+      const visible=productionFeed.alerts.find((r:any)=>r.id===probeId);
+      assert.ok(visible,'A recorded donation does not hide matching requests in production');
+      assert.equal(visible.canAccept,false);assert.ok(visible.acceptanceBlockedReason.includes('recorded donation interval'));
+      assert.equal(visible.nextEligibleDate,localBefore.nextEligibleDate);
+      const home=(await api('/api/donors/home',undefined,localToken)).data;
+      assert.equal(home.emergencyMatch.canAccept,false);
+      assert.ok(home.requests.some((r:any)=>r.id===probeId && r.canAccept===false));
+      assert.equal((await api(`/api/requests/${probeId}/respond`,{status:'accepted'},localToken)).status,409,'Direct API acceptance is blocked in production');
+    }
+    process.env.NODE_ENV='development';process.env.ENFORCE_DONATION_INTERVAL='false';
+    assert.equal(donationIntervalEnforced(),false);
+    const developmentFeed=(await api('/api/requests/me',undefined,localToken)).data;
+    assert.equal(developmentFeed.alerts.find((r:any)=>r.id===probeId).canAccept,true,'Development UI allows repeated testing');
+    assert.equal((await api(`/api/requests/${probeId}/respond`,{status:'accepted'},localToken)).status,200);
+    const visit=(await api(`/api/requests/${probeId}/attendance`,{donorId:local.user_id},bankToken)).data.visit;
+    const path=`/api/institution/donors/${local.user_id}/visits/${visit.id}/outcome`;
+    assert.equal((await api(path,{outcome:'arrived',expectedVersion:1,identityConfirmed:true,operationKey:crypto.randomUUID()},bankToken)).status,200);
+    const body={outcome:'collected',expectedVersion:2,identityConfirmed:true,operationKey:crypto.randomUUID(),collectionDate:(await api(`/api/institution/donors/${local.user_id}`,undefined,bankToken)).data.today};
+    if(round===0) {
+      process.env.NODE_ENV='production';
+      assert.equal((await api(path,body,bankToken)).status,409,'Production also protects the collection endpoint');
+      process.env.NODE_ENV='development';
+    }
+    const done=await api(path,body,bankToken);assert.equal(done.status,200,JSON.stringify(done.data));
+    const saved=(await api('/api/donors/me',undefined,localToken)).data;
+    assert.equal(saved.totalDonations,localBefore.totalDonations+round+1);
+    assert.equal(saved.lastDonationDate,body.collectionDate);
+    assert.equal(saved.nextEligibleDate,localBefore.nextEligibleDate,'Testing bypass keeps the configured eligibility calculation accurate');
+  }
+  process.env.ENFORCE_DONATION_INTERVAL='true';
+  console.log('PASS: production browsing after donation, disabled acceptance and direct API protection; development repeats acceptance and collection with accurate profile dates');
   const realNow = Date.now;
   try {
     Date.now = () => realNow() - 60000;
@@ -249,7 +401,7 @@ async function main() {
   } finally { Date.now = realNow; }
   await db.query("UPDATE blood_requests SET created_at=NOW()+INTERVAL '1 hour' WHERE id=$1",[allGroups.data.request.id]);
   await assert.rejects(()=>transaction(client=>lockRequest(client,allGroups.data.request.id)),/not opened yet/);
-  console.log('PASS: one multi-group approval reaches O+ and O- exactly once, excludes other groups/distant donors, shares one unit target and credits each donor blood group; all-group selection supported');
+  console.log('PASS: one multi-group approval reaches O+ and O- exactly once, excludes other groups/distant donors, shares one unit target, records each donor blood group and keeps inventory separate; all-group selection supported');
   console.log('All donor matching integration checks passed.');
 }
 

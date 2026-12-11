@@ -469,6 +469,27 @@ async function main() {
     check(response.status === 401, "Login attempts tracked per IP across identifiers");
   }
   check((await post("/login", { email: "different@example.com", password: "Password123!" })).status === 429, "Identifier and forwarding-header changes cannot bypass rate limit");
+
+  process.env.NODE_ENV = 'development';
+  process.env.RATE_LIMITS_ENABLED = 'false';
+  const devEmail='development@example.test';
+  const devUser=(await db.query("INSERT INTO users(email,password_hash,role) VALUES($1,$2,'donor') RETURNING id",[devEmail,hash])).rows[0];
+  for(let i=0;i<12;i++) check((await post('/login',{email:devEmail,password:'incorrect'})).status===401,'Development login attempts are unrestricted but wrong passwords still fail');
+  check((await db.query('SELECT failed_login_attempts FROM users WHERE id=$1',[devUser.id])).rows[0].failed_login_attempts===0,'Development failures do not create account lockouts');
+  await db.query("UPDATE users SET locked_until=NOW()+INTERVAL '30 minutes' WHERE id=$1",[devUser.id]);
+  check((await post('/login',{email:devEmail,password:'Password123!'})).status===200,'Development permits valid login despite an old testing lockout');
+  await createRegistrationOtp(devEmail,'email');
+  const devRegistrationOtp=await createRegistrationOtp(devEmail,'email');
+  for(let i=0;i<6;i++) await verifyRegistrationOtp(devEmail,'email','000000');
+  check((await verifyRegistrationOtp(devEmail,'email',devRegistrationOtp)).valid,'Development registration allows immediate resend and verification after repeated mistakes');
+  await createPasswordResetOtp(devUser.id);
+  const devResetOtp=await createPasswordResetOtp(devUser.id);
+  for(let i=0;i<6;i++) await verifyPasswordResetOtp(devUser.id,'000000');
+  const devProof=await verifyPasswordResetOtp(devUser.id,devResetOtp);
+  check(devProof.valid,'Development password reset allows immediate resend and verification after repeated mistakes');
+  check(!(await verifyPasswordResetOtp(devUser.id,devResetOtp)).valid,'Development still prevents OTP proof replay');
+  for(let i=0;i<110;i++) assert.equal((await api('/api/health')).status,200,'Development requests never hit the shared API quota');
+  console.log('PASS: More than 100 development API reads succeed without resetting counters');
   console.log("\n" + passed + " security and integration checks passed.");
 }
 main().catch(error => { console.error("Test failed:", error); process.exitCode = 1; }).finally(async () => {

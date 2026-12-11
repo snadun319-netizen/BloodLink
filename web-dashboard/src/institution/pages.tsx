@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import type { BloodRequest, HealthAlert, Staff, Stock } from '../types';
 import { GROUPS, requestGroupsLabel } from '../types';
 import { requestCode, requestState, useBank } from './context';
 import './workspace-pages.css';
+import { visitLabels } from './visitLabels';
 
 function WorkspaceMetric({ label, value, note, icon: Icon, tone = '' }: { label: string; value: string | number; note: string; icon: LucideIcon; tone?: string }) {
   return <div className={`workspace-metric ${tone}`}><div><span>{label}</span><strong>{value}</strong><small>{note}</small></div><span className="workspace-metric-icon"><Icon size={20} /></span></div>;
@@ -82,13 +83,16 @@ export function StockPage() {
   </div>;
 }
 
-interface ResponseRecord { donor_id: number; response_status: string; responded_at: string | null; closed_at: string | null; full_name: string | null; phone: string | null }
+interface ResponseRecord { visit_status: string | null; visit_id: number | null; donor_id: number; response_status: string; responded_at: string | null; closed_at: string | null; full_name: string | null; phone: string | null }
 interface Coverage { outreachTarget:number|null;isSimulated:boolean;asOf:string;freshnessDays:number;bands:{radiusKm:number;candidates:number;staleProfiles:number;gap:number|null}[];responses:{notified:number;accepted:number;declined:number;unanswered:number};note:string }
 interface RequestDetails { request: BloodRequest; responses: ResponseRecord[]; messages: { id: number; donor_id: number; message: string; created_at: string }[];coverage?:Coverage }
 function RequestDetailsModal({ id, onClose }: { id: number; onClose: () => void }) {
   const { api, revision, busy, mutate } = useBank();
   const [details, setDetails] = useState<RequestDetails | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0);
   const [confirm, setConfirm] = useState<'cancel' | number | null>(null);
+  useEffect(()=>{
+    if(typeof confirm==='number') document.getElementById(`attendance-confirmation-${confirm}`)?.scrollIntoView({block:'nearest',behavior:'smooth'});
+  },[confirm]);
   useEffect(() => { let active = true; api.request<RequestDetails>(`/requests/${id}`).then(result => { if (active) { setDetails(result); setError(''); } }).catch(failure => { if (active) setError(failure.message); }); return () => { active = false; }; }, [api, id, revision, retry]);
   const request = details?.request, live = request && requestState(request) === 'Active';
   async function action(path: string, body: unknown, message: string, method = 'POST') {
@@ -98,9 +102,33 @@ function RequestDetailsModal({ id, onClose }: { id: number; onClose: () => void 
       {request.is_simulated && <div className="info-banner"><Info size={18} /><p>Synthetic demo request. Donors, responses and inventory shown here are test data.</p></div>}
       {requestState(request) === 'Pending' && <div className="info-banner"><Clock3 size={18} /><p>Submitted for super admin approval. Donors cannot see this request yet.</p></div>}{request.review_reason && <div className="error-message"><Info size={18} /><span>Review reason: {request.review_reason}</span></div>}
       {details.coverage && <section className="request-coverage"><h3>Volunteer coverage {details.coverage.isSimulated && <span className="count-chip">Simulated data</span>}</h3><p className="muted">Target: {details.coverage.outreachTarget ?? 'Not specified'} volunteers · Updated {formatDate(details.coverage.asOf,true)}</p><div className="table-scroll"><table><thead><tr><th>Within radius</th><th>Potential volunteers</th><th>Outreach gap</th></tr></thead><tbody>{details.coverage.bands.map(b=><tr key={b.radiusKm}><td>{b.radiusKm} km</td><td>{b.candidates}</td><td>{b.gap ?? 'Target needed'}</td></tr>)}</tbody></table></div>{details.coverage.bands.every(b=>b.candidates===0) && <p role="status">Insufficient verified data for current outreach. Check consent, availability, location and the response window.</p>}{details.coverage.bands.some(b=>b.staleProfiles>0) && <p className="muted">Stale or missing availability updates are excluded. Availability must be renewed within {details.coverage.freshnessDays} days.</p>}<p className="muted">{details.coverage.responses.accepted} accepted · {details.coverage.responses.declined} declined · {details.coverage.responses.unanswered} unanswered</p><p className="muted">{details.coverage.note}</p></section>}
-      <section className="request-responses"><h3>Donor responses <span className="count-chip">{details.responses.length}</span></h3>{details.responses.length ? <div className="table-scroll"><table><thead><tr><th>Donor</th><th>Response</th><th>Contact</th><th>Action</th></tr></thead><tbody>{details.responses.map(response => <tr key={response.donor_id}><td>{response.full_name || `Donor #${response.donor_id}`}</td><td><Badge status={response.closed_at ? 'Closed' : response.response_status} /></td><td>{response.phone ? <a className="text-link" href={`tel:${response.phone}`}>{response.phone}</a> : '—'}</td><td>{live && response.response_status === 'accepted' && !response.closed_at ? <button className="text-button" disabled={busy} onClick={() => setConfirm(response.donor_id)}>Confirm donation</button> : '—'}</td></tr>)}</tbody></table></div> : <p className="muted">{live ? 'Donor responses will appear here as they arrive.' : 'No donor responses recorded.'}</p>}</section>
+      <section className="request-responses">
+        <h3>Donor responses <span className="count-chip">{details.responses.length}</span></h3>
+        {details.responses.length ? <div className="table-scroll"><table><thead><tr><th>Donor</th><th>Response</th><th>Contact</th><th>Action</th></tr></thead><tbody>
+          {details.responses.map(response => <Fragment key={response.donor_id}>
+            <tr className={confirm===response.donor_id?'attendance-selected-row':undefined}>
+              <td><strong>{response.full_name || `Donor #${response.donor_id}`}</strong><small>Donor #{response.donor_id}</small></td>
+              <td><span className={`visit-status visit-${response.visit_status||'pending'}`}>{response.visit_status ? visitLabels[response.visit_status] : response.closed_at ? 'Closed' : response.response_status==='accepted' ? 'Accepted / En route' : response.response_status}</span></td>
+              <td>{response.phone ? <a className="text-link" href={`tel:${response.phone}`}>{response.phone}</a> : 'Not provided'}</td>
+              <td><div className="donor-actions">
+                {live && response.response_status==='accepted' && !response.closed_at && !response.visit_id && <button className="text-button" disabled={busy} aria-expanded={confirm===response.donor_id} aria-controls={`attendance-confirmation-${response.donor_id}`} onClick={()=>setConfirm(response.donor_id)}>Confirm attendance</button>}
+                {response.response_status==='accepted' && <Link className="text-button" to={`/bank/donors?donor=${response.donor_id}`}>Open donor</Link>}
+              </div></td>
+            </tr>
+            {confirm===response.donor_id && live && !response.closed_at && !response.visit_id && <tr className="attendance-confirmation-row"><td colSpan={4}>
+              <div id={`attendance-confirmation-${response.donor_id}`} className="bank-confirm-panel" role="group" aria-label={`Confirm attendance for ${response.full_name || `Donor #${response.donor_id}`}`}>
+                <strong>Confirm attendance for {response.full_name || `Donor #${response.donor_id}`}?</strong>
+                <p>Donor #{response.donor_id} will be notified. Record arrival and collection separately in Donors.</p>
+                <div className="inline-actions"><button className="button secondary" disabled={busy} onClick={()=>setConfirm(null)}>Go back</button><button className="button primary" disabled={busy} onClick={()=>void action(`/requests/${id}/attendance`,{donorId:response.donor_id},'Attendance confirmed. The donor has been notified.')}>
+                  {busy?<LoaderCircle size={16} className="spin"/>:<Check size={16}/>}Confirm attendance
+                </button></div>
+              </div>
+            </td></tr>}
+          </Fragment>)}
+        </tbody></table></div> : <p className="muted">{live ? 'Donor responses will appear here as they arrive.' : 'No donor responses recorded.'}</p>}
+      </section>
       {details.messages.length > 0 && <section className="request-messages"><h3>Coordinator messages</h3>{details.messages.map(message => <article key={message.id}><strong>Donor #{message.donor_id}<small>{formatDate(message.created_at, true)}</small></strong><p>{message.message}</p></article>)}</section>}
-      {confirm !== null && <div className="bank-confirm-panel" role="group" aria-label="Confirm request action"><strong>{confirm === 'cancel' ? 'Cancel this blood request?' : 'Confirm collection of one unit?'}</strong><p>{confirm === 'cancel' ? 'This closes the request and any active donor missions.' : 'Confirm only after your clinical team has completed screening and collected the donation. This updates stock and donor history.'}</p><div className="inline-actions"><button className="button secondary" disabled={busy} onClick={() => setConfirm(null)}>Go back</button><button className="button primary" disabled={busy} onClick={() => void action(confirm === 'cancel' ? `/requests/${id}/status` : `/requests/${id}/donations`, confirm === 'cancel' ? { status: 'Cancelled' } : { donorId: confirm }, confirm === 'cancel' ? 'Blood request cancelled.' : 'Donation recorded and stock updated.', confirm === 'cancel' ? 'PATCH' : 'POST')}>{busy ? <LoaderCircle size={16} className="spin" /> : <Check size={16} />}{confirm === 'cancel' ? 'Cancel request' : 'Confirm donation'}</button></div></div>}
+      {confirm==='cancel' && <div className="bank-confirm-panel" role="group" aria-label="Confirm request action"><strong>Cancel this blood request?</strong><p>This closes the request and any active donor missions.</p><div className="inline-actions"><button className="button secondary" disabled={busy} onClick={()=>setConfirm(null)}>Go back</button><button className="button primary" disabled={busy} onClick={()=>void action(`/requests/${id}/status`,{status:'Cancelled'},'Blood request cancelled.','PATCH')}>{busy?<LoaderCircle size={16} className="spin"/>:<Check size={16}/>}Cancel request</button></div></div>}
     </>}</div><div className="modal-footer"><button className="button secondary" disabled={busy} onClick={onClose}>Close</button>{request?.status === 'Active' && <button className="button secondary critical-text" disabled={busy} onClick={() => setConfirm('cancel')}>Cancel request</button>}{live && <button className="button primary" disabled={busy} onClick={() => void action(`/requests/${id}/dispatch`, {}, 'Request dispatched to newly matched donors.')}><Radio size={16} />Notify new matches</button>}</div></Modal>;
 }
 

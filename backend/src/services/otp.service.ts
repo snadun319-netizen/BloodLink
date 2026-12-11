@@ -4,6 +4,7 @@ import { pool } from "../db";
 import { transaction, HttpError } from "../transaction";
 import { hashPassword, verifyPassword, verifyUnknownPassword } from "./password.service";
 import { hashToken, revokeAllUserTokens } from "./token.service";
+import { rateLimitsEnabled } from '../config/rateLimits';
 
 const generateOtp = () => crypto.randomInt(100000, 1000000).toString();
 const newToken = () => crypto.randomBytes(32).toString("hex");
@@ -15,7 +16,7 @@ export async function createRegistrationOtp(identifier: string, type: "email" | 
     // Lock a stable identifier even when no challenge row exists yet.
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [type + ":" + identifier]);
     const recent = await client.query("SELECT id FROM registration_otps WHERE identifier = $1 AND identifier_type = $2 AND created_at > NOW() - INTERVAL '45 seconds'", [identifier, type]);
-    if (recent.rows.length) throw new HttpError(429, "Wait 45 seconds before requesting another code");
+    if (rateLimitsEnabled() && recent.rows.length) throw new HttpError(429, "Wait 45 seconds before requesting another code");
     await client.query("DELETE FROM registration_otps WHERE identifier = $1 AND identifier_type = $2", [identifier, type]);
     await client.query("INSERT INTO registration_otps (identifier, identifier_type, otp_hash, expires_at) VALUES ($1, $2, $3, NOW() + INTERVAL '15 minutes')", [identifier, type, hash]);
   });
@@ -28,8 +29,8 @@ export async function verifyRegistrationOtp(identifier: string, type: "email" | 
       "SELECT *, expires_at > NOW() AS unexpired FROM registration_otps WHERE identifier = $1 AND identifier_type = $2 ORDER BY id DESC LIMIT 1 FOR UPDATE",
       [identifier, type]
     )).rows[0];
-    if (!record || record.verified_at || !record.unexpired || record.attempts >= record.max_attempts) return { valid: false, error: "Invalid or expired verification code" };
-    await client.query("UPDATE registration_otps SET attempts = attempts + 1 WHERE id = $1", [record.id]);
+    if (!record || record.verified_at || !record.unexpired || (rateLimitsEnabled() && record.attempts >= record.max_attempts)) return { valid: false, error: "Invalid or expired verification code" };
+    if (rateLimitsEnabled()) await client.query("UPDATE registration_otps SET attempts = attempts + 1 WHERE id = $1", [record.id]);
     if (!await verifyPassword(record.otp_hash, otp)) return { valid: false, error: "Invalid or expired verification code" };
     const token = newToken();
     await client.query("UPDATE registration_otps SET verified_at = NOW(), verification_token_hash = $1, expires_at = NOW() + INTERVAL '15 minutes' WHERE id = $2", [hashToken(token), record.id]);
@@ -50,7 +51,7 @@ export async function createPasswordResetOtp(userId: number, client?: PoolClient
   const hash = await hashPassword(otp);
   await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
   const recent = await client.query("SELECT id FROM password_reset_tokens WHERE user_id = $1 AND created_at > NOW() - INTERVAL '45 seconds'", [userId]);
-  if (recent.rows.length) throw new HttpError(429, "Wait before requesting another code");
+  if (rateLimitsEnabled() && recent.rows.length) throw new HttpError(429, "Wait before requesting another code");
   await client.query("UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL", [userId]);
   await client.query("INSERT INTO password_reset_tokens (user_id, otp_hash, expires_at) VALUES ($1, $2, NOW() + INTERVAL '15 minutes')", [userId, hash]);
   return otp;
@@ -66,11 +67,11 @@ export async function verifyPasswordResetOtp(userId: number, otp: string): Promi
       "SELECT *, expires_at > NOW() AS unexpired FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL ORDER BY id DESC LIMIT 1 FOR UPDATE",
       [userId]
     )).rows[0];
-    if (!record || record.verified_at || !record.unexpired || record.attempts >= record.max_attempts) {
+    if (!record || record.verified_at || !record.unexpired || (rateLimitsEnabled() && record.attempts >= record.max_attempts)) {
       await verifyUnknownPassword(otp);
       return { valid: false, error: "Invalid or expired reset code" };
     }
-    await client.query("UPDATE password_reset_tokens SET attempts = attempts + 1 WHERE id = $1", [record.id]);
+    if (rateLimitsEnabled()) await client.query("UPDATE password_reset_tokens SET attempts = attempts + 1 WHERE id = $1", [record.id]);
     if (!await verifyPassword(record.otp_hash, otp)) return { valid: false, error: "Invalid or expired reset code" };
     const token = newToken();
     await client.query("UPDATE password_reset_tokens SET verified_at = NOW(), reset_token_hash = $1, expires_at = NOW() + INTERVAL '15 minutes' WHERE id = $2", [hashToken(token), record.id]);

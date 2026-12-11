@@ -66,6 +66,15 @@ means the legacy `blood_group`. New records store one to eight selected groups,
 with `blood_group` retaining the first group for compatibility. `required_units`
 is one total across those groups. Approval, donor notifications and fulfillment
 remain attached to one request ID; inventory uses the actual donating donor's
-group. Back up the database and run `npm run migrate` before starting this API.
+group (recorded on the donation). Back up the database and run `npm run migrate` before starting this API.
+
+`migration_015_donor_visits.sql` separates confirmed attendance, arrival and actual
+collection. It adds institution-scoped visits, append-only application events,
+optimistic versions and unique operation keys, plus a unique visit link and blood
+group snapshot on new donation records. Existing donation and inventory records
+are preserved. Only actual collection changes donor history and eligibility;
+available inventory is updated separately through Inventory. Accepted-request
+visits remain recordable after request closure/expiry. Run `npm run migrate`
+before starting the updated backend; startup checks require the new tables.
 
 `migration_005_account_first_onboarding.sql` allows primary bank accounts to exist before a bank record is created. Unassigned accounts remain unable to authenticate. Registering a bank assigns one pre-created account atomically; the unique primary-account index continues to prevent duplicate bank links. Existing assignments and credentials are preserved.

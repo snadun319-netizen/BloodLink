@@ -4,7 +4,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { BLOOD_GROUPS, positiveId, emailValue, optionalText, validatePasswordStrength } from '../middleware/validation.middleware';
 import { pool } from '../db';
 import { transaction, HttpError } from '../transaction';
-import { audit, dispatchMatches, donationIntervalDays, lockRequest, lockDonor, queueNotificationPush, requestCoverage, requestBloodGroups } from '../services/coordination.service';
+import { audit, dispatchMatches, lockRequest, requestCoverage } from '../services/coordination.service';
 import { hashPassword } from '../services/password.service';
 import { revokeAllUserTokens } from '../services/token.service';
 
@@ -82,9 +82,12 @@ export async function institutionRequestDetails(req: AuthRequest, res: Response)
   const request = (await pool.query('SELECT * FROM blood_requests WHERE id = $1 AND organization_id = $2', [id, req.user!.orgId])).rows[0];
   if (!request) throw new HttpError(404, 'Blood request not found');
   const responses = (await pool.query(`SELECT n.donor_id, n.response_status, n.responded_at, n.closed_at,
+    v.status AS visit_status,v.id AS visit_id,
     CASE WHEN n.response_status = 'accepted' THEN dp.full_name END AS full_name,
     CASE WHEN n.response_status = 'accepted' THEN dp.phone END AS phone
-    FROM notifications n JOIN donor_profiles dp ON dp.user_id = n.donor_id WHERE n.request_id = $1 ORDER BY n.id DESC LIMIT 1000`, [id])).rows;
+    FROM notifications n JOIN donor_profiles dp ON dp.user_id = n.donor_id
+    LEFT JOIN donor_visits v ON v.request_id=n.request_id AND v.donor_id=n.donor_id
+    WHERE n.request_id = $1 ORDER BY n.id DESC LIMIT 1000`, [id])).rows;
   const messages = (await pool.query('SELECT id, donor_id, message, created_at FROM coordinator_messages WHERE request_id = $1 ORDER BY id DESC LIMIT 100', [id])).rows;
   res.json({ request, responses, messages, coverage: await requestCoverage(id) });
 }
@@ -124,49 +127,9 @@ export async function closeBloodRequest(req: AuthRequest, res: Response) {
   res.json({ request });
 }
 
-export async function confirmDonation(req: AuthRequest, res: Response) {
-  const id = positiveId(req.params.id), donorId = positiveId(req.body.donorId);
-  if (req.body.unitsDonated !== undefined && req.body.unitsDonated !== 1) throw new HttpError(400, 'Whole-blood confirmation records one unit per donor');
-  const donation = await transaction(async client => {
-    const request = await lockRequest(client, id); ownRequest(req, request);
-    const prior = (await client.query('SELECT * FROM donations WHERE request_id = $1 AND donor_id = $2', [id, donorId])).rows[0];
-    if (prior) return prior;
-    if (request.status !== 'Active') throw new HttpError(409, 'Blood request is closed');
-    if (request.approval_status !== 'Approved') throw new HttpError(409, 'Request has not been approved');
-    const donor = await lockDonor(client, donorId);
-    // A clinical staff member confirms collection. The server enforces the interval
-    // and verified identity/group; staff remains responsible for clinical screening.
-    const response = (await client.query(`SELECT id FROM notifications WHERE request_id = $1 AND donor_id = $2
-      AND response_status = 'accepted' AND closed_at IS NULL`, [id, donorId])).rows[0];
-    if (!response || !donor.blood_group_verified || !requestBloodGroups(request).includes(donor.blood_group)) throw new HttpError(409, 'An accepted mission and verified matching blood group are required');
-    const recent = await client.query(`SELECT id FROM donations WHERE donor_id = $1 AND donation_date + $2::integer > CURRENT_DATE
-      UNION ALL SELECT id FROM donor_profiles WHERE user_id = $1 AND (last_donation_date + $2::integer > CURRENT_DATE OR next_eligible_date > CURRENT_DATE)`, [donorId, donationIntervalDays()]);
-    if (recent.rowCount) throw new HttpError(409, 'Donation interval has not passed');
-    const row = (await client.query(`INSERT INTO donations(donor_id, organization_id, request_id, confirmed_by,is_simulated)
-      VALUES ($1,$2,$3,$4,$5) RETURNING *`, [donorId,request.organization_id,id,req.user!.id,request.is_simulated || donor.is_simulated])).rows[0];
-    await client.query(`UPDATE donor_profiles SET last_donation_date = CURRENT_DATE,
-      next_eligible_date = CURRENT_DATE + $1::integer, updated_at = NOW() WHERE user_id = $2`, [donationIntervalDays(), donorId]);
-    await client.query(`UPDATE notifications SET closed_at = NOW() WHERE donor_id = $1 AND response_status = 'accepted' AND closed_at IS NULL`, [donorId]);
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`stock:${request.organization_id}:${donor.blood_group}`]);
-    await client.query(`INSERT INTO blood_stocks(organization_id, blood_group, available_units, status)
-      VALUES ($1, $2, 1, 'Critical') ON CONFLICT (organization_id, blood_group) DO UPDATE SET
-      available_units = blood_stocks.available_units + 1,
-      status = CASE WHEN blood_stocks.available_units + 1 <= 2 THEN 'Critical' WHEN blood_stocks.available_units + 1 < 10 THEN 'Low' ELSE 'Normal' END,
-      updated_at = GREATEST(clock_timestamp(), blood_stocks.updated_at + INTERVAL '1 millisecond')`, [request.organization_id, donor.blood_group]);
-    const notification = (await client.query(`INSERT INTO notifications(donor_id, title, message, kind, category, dedupe_key)
-      VALUES ($1, 'Donation recorded', 'The institution has confirmed your donation. Your history and donation interval have been updated.', 'community_impact', 'system', $2) RETURNING id`, [donorId, `donation:${row.id}`])).rows[0];
-    await queueNotificationPush(client, [notification.id]);
-    const units = (await client.query('SELECT SUM(units_donated)::integer AS units FROM donations WHERE request_id = $1', [id])).rows[0].units;
-    if (units >= request.required_units) {
-      await client.query("UPDATE blood_requests SET status = 'Fulfilled', updated_at = NOW() WHERE id = $1", [id]);
-      await client.query('UPDATE notifications SET closed_at = NOW() WHERE request_id = $1 AND closed_at IS NULL', [id]);
-      await client.query(`UPDATE push_delivery_jobs j SET status = 'cancelled' FROM notifications n
-        WHERE j.notification_id = n.id AND n.request_id = $1 AND j.status IN ('pending', 'processing')`, [id]);
-    }
-    await audit(client, req, 'DONATION_CONFIRMED', 'donation', row.id, { requestId: id, donorId });
-    return row;
-  });
-  res.json({ donation });
+// Older clients must use the explicit visit workflow; never treat attendance as collection.
+export async function confirmDonation(_req: AuthRequest, _res: Response) {
+  throw new HttpError(409, 'Open this donor in Donors, record arrival, then record the completed collection.');
 }
 
 export async function institutionOverview(req: AuthRequest, res: Response) {

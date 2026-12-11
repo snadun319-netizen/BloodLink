@@ -50,6 +50,17 @@ export default function ProfileHeaderCard({ profile, onToggleAvailability, onEdi
 
             <View style={styles.divider} />
 
+            <View style={styles.donorIdRow}>
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.bloodLabel}>DONOR ID</Text>
+                    <Text selectable style={styles.donorId}>#{profile.id}</Text>
+                    <Text style={styles.since}>Show this ID at the blood bank.</Text>
+                </View>
+                <Ionicons name="id-card-outline" size={28} color={colors.primary} />
+            </View>
+
+            <View style={styles.divider} />
+
             <View style={styles.availRow}>
                 <View style={{ flex: 1, paddingRight: 12 }}>
                     <Text style={styles.availTitle}>Available to donate</Text>
@@ -77,6 +88,8 @@ const createStyles = (c: ColorPalette) =>
             padding: 18,
         },
         row: { flexDirection: 'row', alignItems: 'center' },
+        donorIdRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+        donorId: { fontSize: 24, fontWeight: '700', color: c.text, letterSpacing: 1, marginTop: 4 },
         avatar: {
             width: 64,
             height: 64,

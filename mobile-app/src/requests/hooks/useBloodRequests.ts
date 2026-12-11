@@ -43,6 +43,10 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
 
   const handleRespondToRequest = async (request: AlertRequestItem) => {
     if (responding) return;
+    if (request.canAccept === false) {
+      setResponseError(request.acceptanceBlockedReason || 'Your recorded donation interval has not passed. See your next eligible date in Profile.');
+      return;
+    }
     setResponding(true); setResponseError(null);
     try {
       await respondToAlertRequest(request.id, 'accepted');

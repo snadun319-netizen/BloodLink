@@ -2,7 +2,13 @@
 
 export type RequestTabType = 'alerts' | 'active';
 
-export interface AlertRequestItem {
+export interface RequestAcceptance {
+  canAccept?: boolean;
+  acceptanceBlockedReason?: string | null;
+  nextEligibleDate?: string | null;
+}
+
+export interface AlertRequestItem extends RequestAcceptance {
   bloodGroups?: string[];
   id: string;
   hospitalName: string;

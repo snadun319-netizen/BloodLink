@@ -226,6 +226,59 @@ continue working. Run migration 014 before starting the updated API.
 After approval, eligible donors whose verified group is selected can see the
 request, subject to the existing radius, consent, availability and interval rules.
 Donors receive one notification each per request. Confirmed donations from any
-selected group contribute to the shared total and credit the actual donor group's
-stock. Request API payloads include selected groups for bank, super admin and
+selected group contribute to the shared total and record the actual donor group.
+Available inventory is reported separately. Request API payloads include selected groups for bank, super admin and
 mobile displays.
+
+## Local testing limits
+
+Local testing has no API request/upload/auth throttling, login or OTP attempt
+lockouts, OTP resend cooldowns, or coordinator-message cooldowns. This is the
+default for development, including an unset `NODE_ENV`. Set `RATE_LIMITS_ENABLED=true`
+to exercise those limits locally. `NODE_ENV=production` and `NODE_ENV=test` always
+enforce limits. Code expiry, correct credentials, account status and one-time
+proof consumption remain required. Run `npm run test:rate-limits` for the
+environment policy and all seven middleware limiters without database mutations.
+
+## Attendance and donor visits
+
+Request visibility is separate from the recorded donation interval: matching
+requests stay visible after donation. Cards include `canAccept`,
+`acceptanceBlockedReason` and `nextEligibleDate`. Production/test rejects acceptance
+and collection during the interval. Local development temporarily bypasses those
+checks to allow repeat testing with the same account; set
+`ENFORCE_DONATION_INTERVAL=true` to exercise the original checks locally. A false
+override never bypasses production/test enforcement. Actual dates and donation
+totals always update normally using `DONATION_INTERVAL_DAYS` (default 90).
+
+Run migration 015 before starting the API. `POST /api/requests/:id/attendance`
+acknowledges an accepted donor and sends a deduplicated inbox notification through
+the existing push queue. It never creates a donation or changes inventory.
+The former `POST /api/requests/:id/donations` returns a next-step error.
+
+The Donors workspace uses `POST /api/institution/donors/lookup` with an exact
+`{type: "id" | "nic", value}`. NIC values stay out of URLs, results and audit metadata.
+`GET /api/institution/donors/:id` returns masked identity, recorded donation dates,
+history and only this institution's visits. Blood banks support exact cross-district
+lookup; hospitals require a prior donation or accepted request at their institution.
+No endpoint permits arbitrary editing of donor identity, group or totals.
+
+`POST /api/institution/donors/:id/visits` records an identity-checked walk-in arrival
+using a UUID `operationKey`. Accepted requests must use attendance confirmation first.
+`POST /api/institution/donors/:id/visits/:visitId/outcome` accepts `expectedVersion`,
+`operationKey`, `identityConfirmed: true` and `outcome`. Confirmed visits can become
+`arrived` or `no_show`; arrived visits can become `not_collected` or `collected`.
+Collection also requires a valid `collectionDate` between arrival and today in
+Sri Lanka, a verified group and the configured donation interval. Collection is
+one unit, records donor group/staff/institution/date, updates the donor interval,
+closes their mission, counts toward the linked request target and notifies them.
+It never modifies available stock. Staff use Inventory for that separate report.
+Completed outcomes are immutable through these endpoints; events and audit records
+preserve transitions. Duplicate operation keys are safe; stale versions are rejected.
+Visits survive request expiry or closure. Donors may cancel confirmed attendance;
+after check-in staff must record the visit outcome. Existing suspension and private
+health-message permissions remain separate.
+
+The design prototype is `docs/design/donor-visits.html`. `npm run test:matching`
+exercises visit outcomes against a disposable database. Dashboard browser tests
+exercise the actual UI, API and disposable database with synthetic donors.

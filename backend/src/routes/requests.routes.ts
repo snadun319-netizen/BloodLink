@@ -8,6 +8,7 @@ import {
 import { authenticate, requireRole } from "../middleware/auth.middleware";
 import { createBloodRequest, listInstitutionRequests, institutionRequestDetails, closeBloodRequest, dispatchBloodRequest, confirmDonation } from '../controllers/operations.controller';
 import { validateRouteIds } from '../middleware/validation.middleware';
+import { confirmAttendance } from '../controllers/donorVisits.controller';
 
 const router = Router();
 
@@ -29,6 +30,7 @@ router.post('/', createBloodRequest);
 router.get('/:id', validateRouteIds, institutionRequestDetails);
 router.patch('/:id/status', validateRouteIds, closeBloodRequest);
 router.post('/:id/dispatch', validateRouteIds, dispatchBloodRequest);
+router.post('/:id/attendance', validateRouteIds, confirmAttendance);
 router.post('/:id/donations', validateRouteIds, confirmDonation);
 
 export default router;

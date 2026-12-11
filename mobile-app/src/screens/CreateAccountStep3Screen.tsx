@@ -62,7 +62,7 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
   const requestInProgress = useRef(false);
   const verified = registrationProofIsCurrent(initialToken, initialVerifiedAt, now);
   const hasSentCode = registrationCodeIsCurrent(sentAt, now);
-  const resendSeconds = registrationResendSeconds(sentAt, now);
+  const resendSeconds = __DEV__ ? 0 : registrationResendSeconds(sentAt, now);
   const busy = isSending || isVerifying;
 
   useEffect(() => {

@@ -165,7 +165,7 @@
 .bank-subpage .modal-heading h2 { font-size:20px; }
 .bank-subpage .modal-heading p { line-height:1.7; font-size:12px; }
 .bank-subpage .modal-body label { font-size:12px; font-weight:550; }
-.bank-subpage .modal-body input,.bank-subpage .modal-body textarea,.bank-subpage .modal-body select { font-size:13px; min-height:43px; background:#f8f9fc; border-color:#e5e8f1; }
+.bank-subpage .modal-body input:not([type="checkbox"]):not([type="radio"]),.bank-subpage .modal-body textarea,.bank-subpage .modal-body select { font-size:13px; min-height:43px; background:#f8f9fc; border-color:#e5e8f1; }
 .bank-subpage .modal-body small { font-size:11px; line-height:1.8; }
 .bank-subpage .modal-body .info-banner { font-size:12px; line-height:1.8; }
 .bank-subpage .request-form { gap:20px; }

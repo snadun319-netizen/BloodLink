@@ -18,6 +18,8 @@ async function start() {
   await pool.query('SELECT approval_status,blood_groups FROM blood_requests LIMIT 0');
   await pool.query('SELECT id FROM health_alerts LIMIT 0');
   await pool.query('SELECT id FROM donor_suspension_requests LIMIT 0');
+  await pool.query('SELECT id,version FROM donor_visits LIMIT 0');
+  await pool.query('SELECT visit_id,blood_group FROM donations LIMIT 0');
   await pool.query('SELECT consent_status,availability_updated_at FROM donor_profiles LIMIT 0');
   await pool.query('SELECT expires_at,outreach_target FROM blood_requests LIMIT 0');
   const app = createApp();

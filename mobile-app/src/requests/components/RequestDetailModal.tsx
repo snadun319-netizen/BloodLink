@@ -106,10 +106,10 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
             </View>
 
             {/* Eligibility Note */}
-            <View style={styles.eligibilityCard}>
-              <Feather name="check-circle" size={16} color="#059669" />
-              <Text style={styles.eligibilityText}>
-                Your profile matches this request. Blood bank staff confirm donation eligibility.
+            <View style={[styles.eligibilityCard,request.canAccept===false && {backgroundColor:'#FFFAEB'}]}>
+              <Feather name={request.canAccept===false?'clock':'check-circle'} size={16} color={request.canAccept===false?'#92400E':'#059669'} />
+              <Text style={[styles.eligibilityText,request.canAccept===false && {color:'#92400E'}]}>
+                {request.canAccept===false ? request.acceptanceBlockedReason : 'Your profile matches this request. Blood bank staff confirm donation eligibility.'}
               </Text>
             </View>
           </ScrollView>
@@ -118,14 +118,15 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
           <View style={styles.actionsContainer}>
             {error ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginBottom: 12 }}>{error}</Text> : null}
             <TouchableOpacity
-              disabled={responding}
-              accessibilityLabel="Accept request & go en route"
-              style={styles.respondButton}
+              disabled={responding || request.canAccept===false}
+              accessibilityState={{disabled:responding || request.canAccept===false}}
+              accessibilityLabel={request.canAccept===false?'Acceptance unavailable during recorded interval':'Accept request & go en route'}
+              style={[styles.respondButton,(responding || request.canAccept===false) && {opacity:0.5}]}
               onPress={() => onRespond(request)}
               activeOpacity={0.85}
               accessibilityRole="button"
             >
-              <Text style={styles.respondButtonText}>{responding ? 'Saving response...' : 'Accept request & go en route'}</Text>
+              <Text style={styles.respondButtonText}>{responding ? 'Saving response...' : request.canAccept===false ? 'Recorded interval has not passed' : 'Accept request & go en route'}</Text>
               <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={styles.arrowIcon} />
             </TouchableOpacity>
 

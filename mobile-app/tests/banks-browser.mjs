@@ -11,9 +11,11 @@ const live = process.env.MAPS_LIVE === '1';
 const profileCheck = process.argv.includes('--profile');
 const activityCheck = process.argv.includes('--activity');
 let approved = false, accepted = false, donationRecorded = false, noticeRead = false, responseFailures = 1;
+let intervalRestricted = false;
+const acceptance = () => ({canAccept:!intervalRestricted,nextEligibleDate:'2027-03-10',acceptanceBlockedReason:intervalRestricted?'Your recorded donation interval has not passed. You can accept from 2027-03-10. See your recorded interval in Profile.':null});
 const alert = { id: '8', hospitalName: 'Ratnapura Blood Bank', distance: '2.3 km away', timeAgo: 'Just now', bloodGroup: 'O+ Positive', unitsNeeded: 3, isUrgent: true, type: 'urgent', priority: 'Emergency', address: 'Hospital Road', contactNumber: '+94771234567' };
 const mission = { id: '8', hospitalName: 'Ratnapura Blood Bank', address: 'Hospital Road', location: { latitude: 6.6879008, longitude: 80.3922472 }, unitDepartment: '', bloodGroup: 'O+ Positive', unitsNeeded: 3, estimatedArrival: 'Contact the institution', status: 'En Route', coordinatorName: 'Donation coordinator', coordinatorPhone: '+94771234567', fastPassToken: '#BL-8', steps: [] };
-const feed = () => ({ donorInitials: 'QA', donorName: 'Map Test Donor', unreadAlertsCount: approved && !accepted && !donationRecorded ? 1 : 0, unreadNotificationsCount: approved && !noticeRead ? 1 : 0, activeCount: accepted && !donationRecorded ? 1 : 0, alerts: approved && !accepted && !donationRecorded ? [alert] : [], activeMission: accepted && !donationRecorded ? mission : null, emptyState: { title: donationRecorded ? 'Recorded donation interval has not passed' : 'No matching requests right now', message: 'Only open, approved requests matching your profile appear here.' } });
+const feed = () => ({ donorInitials: 'QA', donorName: 'Map Test Donor', unreadAlertsCount: approved && !accepted && !donationRecorded ? 1 : 0, unreadNotificationsCount: approved && !noticeRead ? 1 : 0, activeCount: accepted && !donationRecorded ? 1 : 0, alerts: approved && !accepted && !donationRecorded ? [{...alert,...acceptance()}] : [], activeMission: accepted && !donationRecorded ? mission : null, emptyState: { title: donationRecorded ? 'Recorded donation interval has not passed' : 'No matching requests right now', message: 'Only open, approved requests matching your profile appear here.' } });
 const root = path.resolve('../.qa-private/mobile-map-export');
 const output = path.resolve('../.qa-private/mobile-map-review');
 const port = Number(process.env.MAP_TEST_PORT || 8081);
@@ -94,7 +96,7 @@ try {
         } else response = { ...savedProfile };
       }
       else if (route === '/auth/me') { accountRefreshes++; response = { user: { id: 1, email: 'qa@example.test', status: 'active', role: 'donor', fullName: savedProfile.fullName } }; }
-      else if (route === '/donors/home') response = { donor: { name: 'Map Test Donor', initials: 'QA', isVerified: true, bloodGroup: 'O+', rhGroup: '+', authorityVerified: true, lastDonationDate: '', nextEligibleStatus: 'Interval passed', qualificationInterval: '90 days', totalDonations: donationRecorded ? 1 : 0, monthlyGain: donationRecorded ? 1 : 0, urgentRequestsCount: feed().alerts.length, matchedRequestsCount: feed().alerts.length, unreadNotificationsCount: feed().unreadNotificationsCount }, emergencyMatch: approved && !donationRecorded ? { requestId: '8', hospitalName: 'Ratnapura Blood Bank', bloodGroup: 'O+', distance: '2.3 km away', details: '3 units requested', requiredUnits: 3, status: accepted ? 'en_route' : 'available' } : null, requests: [] };
+      else if (route === '/donors/home') response = { donor: { name: 'Map Test Donor', initials: 'QA', isVerified: true, bloodGroup: 'O+', rhGroup: '+', authorityVerified: true, lastDonationDate: '', nextEligibleStatus: 'Interval passed', qualificationInterval: '90 days', totalDonations: donationRecorded ? 1 : 0, monthlyGain: donationRecorded ? 1 : 0, urgentRequestsCount: feed().alerts.length, matchedRequestsCount: feed().alerts.length, unreadNotificationsCount: feed().unreadNotificationsCount }, emergencyMatch: approved && !donationRecorded ? { ...acceptance(), requestId: '8', hospitalName: 'Ratnapura Blood Bank', bloodGroup: 'O+', distance: '2.3 km away', details: '3 units requested', requiredUnits: 3, status: accepted ? 'en_route' : 'available' } : null, requests: [] };
       void send('Fetch.fulfillRequest', { requestId, responseCode: status, responseHeaders: [
         { name: 'Content-Type', value: 'application/json' }, { name: 'Access-Control-Allow-Origin', value: '*' },
         { name: 'Access-Control-Allow-Headers', value: 'Content-Type, Authorization' }, { name: 'Access-Control-Allow-Methods', value: 'GET, POST, PATCH, OPTIONS' },
@@ -198,10 +200,26 @@ try {
     await click('Home'); await wait('document.body.innerText.includes("Welcome back")');
     await click('Notifications, 0 unread'); await wait('document.body.innerText.includes("No notifications here")');
     await click('Go back'); await wait('document.body.innerText.includes("Welcome back")');
-    approved = true;
+    approved = true; intervalRestricted = true;
     await wait('document.body.innerText.includes("EMERGENCY MATCH")');
     await wait('document.querySelector(\'[role="tab"][aria-label="Requests"]\')?.textContent.includes("1")');
     await shot('approved-emergency-home');
+    await click('View Request');
+    await wait('document.body.innerText.includes("You can accept from 2027-03-10")');
+    await click('Recorded interval has not passed');
+    assert.equal(responseFailures,1,'Blocked home acceptance never sends an API request');
+    await shot('interval-blocked-home');await click('Close request details');
+    await click('Requests');await wait('document.querySelector(\'[aria-label="View details for Ratnapura Blood Bank"]\')');
+    await click('View details for Ratnapura Blood Bank');
+    await wait('document.querySelector(\'[aria-label="Acceptance unavailable during recorded interval"]\')?.getAttribute("aria-disabled")==="true"');
+    await click('Acceptance unavailable during recorded interval');
+    assert.equal(responseFailures,1,'Blocked request acceptance never sends an API request');
+    await shot('interval-blocked-request');await click('Dismiss for Now');
+    intervalRestricted=false;
+    await click('Home');await wait('document.body.innerText.includes("Respond Now")');
+    await click('Requests');await wait('document.querySelector(\'[aria-label="View details and respond to Ratnapura Blood Bank"]\')');
+    await click('Home');await wait('document.body.innerText.includes("Welcome back")');
+    console.log('PASS: interval-restricted requests remain visible; home and Requests disable acceptance; testing metadata enables acceptance again');
     await click('Notifications, 1 unread'); await wait('document.body.innerText.includes("Blood donation request")');
     assert.equal(await evaluate('document.body.innerText.includes("Critical O- Blood Alert")'), false, 'No sample notifications');
     await click('View request'); await wait('document.body.innerText.includes("Emergency")');
@@ -226,6 +244,7 @@ try {
   }
   if (profileCheck) {
     await click('Profile'); await wait('document.querySelector(\'[aria-label="Edit profile"]\')');
+    assert.ok(await evaluate('document.body.innerText.includes("DONOR ID") && document.body.innerText.includes("#1")'), 'Profile shows the real server Donor ID');
     await click('Edit profile');
     await wait('document.querySelector(\'[aria-label="Full name"]\')');
     assert.equal(await evaluate('document.querySelector(\'[aria-label="Mobile number"]\').value'), savedProfile.phone);
