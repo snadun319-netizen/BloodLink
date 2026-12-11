@@ -45,6 +45,13 @@ export function DonorsPage() {
   const [group, setGroup] = useState(''), [status, setStatus] = useState(''), [page, setPage] = useState(1);
   const [directory, setDirectory] = useState<Directory | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0);
   const [alert, setAlert] = useState<Donor | null>(null), [selected, setSelected] = useState<Donor | null>(null);
+  function updateSearch(value: string) {
+    setSearch(value);
+    if (!value.trim()) {
+      setQuery('');
+      setPage(1);
+    }
+  }
   useEffect(() => {
     if (search.trim() === query) return;
     const timer = setTimeout(() => { setQuery(search.trim()); setPage(1); }, 300);
@@ -68,7 +75,7 @@ export function DonorsPage() {
     {view === 'donors' && <DonorLookup onFound={id=>setParams({donor:String(id)})}/>}
     {view === 'alerts' ? <HealthAlertsPage embedded /> : <section className="card workspace-records">
       <div className="workspace-section-heading"><h2>Donor directory</h2><span className="workspace-heading-tag"><Users size={14} />{directory ? `${directory.total} donors` : 'Donors'}</span></div>
-      <div className="table-toolbar donor-controls"><SearchBox value={search} onChange={setSearch} placeholder="Search by donor name, email, phone or ID" />
+      <div className="table-toolbar donor-controls"><SearchBox value={search} onChange={updateSearch} placeholder="Name, email, phone or ID" label="Search by donor name, email, phone or ID" maxLength={255} />
         <select aria-label="Filter donors by blood group" value={group} onChange={event => { setGroup(event.target.value); setPage(1); }}><option value="">All blood groups</option>{GROUPS.map(value => <option key={value}>{value}</option>)}</select>
         <select aria-label="Filter donors by status" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
       </div>

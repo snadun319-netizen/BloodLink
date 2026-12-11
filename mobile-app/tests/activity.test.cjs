@@ -47,3 +47,12 @@ test('availability changes persist consent through the existing donor endpoint',
   } });
   assert.equal((await service.setMyAvailability(true)).isAvailable, true);
 });
+
+test('notification clearing uses authenticated writes with a clear-all cutoff and reports failures', async () => {
+  const calls=[];
+  const service=load('notifications/services/notificationsService.ts',{authPatch:async(endpoint,body)=>{calls.push([endpoint,JSON.stringify(body)]);}});
+  await service.clearNotification('8');await service.clearAllNotifications(25);
+  assert.deepEqual(calls,[['/notifications/8/clear','{}'],['/notifications/clear-all','{"throughId":25}']]);
+  const failed=load('notifications/services/notificationsService.ts',{authPatch:async()=>{throw new Error('Please try again');}});
+  await assert.rejects(failed.clearNotification('8'),/Please try again/);
+});

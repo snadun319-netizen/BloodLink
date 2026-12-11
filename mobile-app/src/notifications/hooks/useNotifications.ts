@@ -1,9 +1,11 @@
 // src/notifications/hooks/useNotifications.ts
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     fetchNotifications,
     markAllNotificationsRead,
     markNotificationRead,
+    clearNotification,
+    clearAllNotifications,
 } from '../services/notificationsService';
 import { AppNotification } from '../types/notifications';
 import { useForegroundRefresh } from '../../hooks/useForegroundRefresh';
@@ -15,13 +17,18 @@ export function useNotifications() {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [clearing,setClearing]=useState(false);
+    const clearInProgress=useRef(false);
+    const clearedIds=useRef(new Set<string>());
+    const clearedThrough=useRef(0);
 
     const load = useCallback(async (isRefresh: boolean, background = false) => {
         if (isRefresh) setRefreshing(true);
         else if (!background) setLoading(true);
         setError(null);
         try {
-            setItems(await fetchNotifications());
+            const loaded=await fetchNotifications();
+            setItems(loaded.filter(item=>!clearedIds.current.has(item.id)&&Number(item.id)>clearedThrough.current));
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Could not load your notifications.');
         } finally {
@@ -61,10 +68,21 @@ export function useNotifications() {
             await markAllNotificationsRead();
             void refreshActivity();
         } catch (e) {
-            setItems(previous);
+            setItems(previous.filter(item=>!clearedIds.current.has(item.id)&&Number(item.id)>clearedThrough.current));
             throw e;
         }
     }, [items, unreadCount, refreshActivity]);
+
+    const clear=useCallback(async (id:string|null,throughId=0)=>{
+        if(clearInProgress.current) return;
+        clearInProgress.current=true;setClearing(true);
+        try {
+            if(id!==null) {await clearNotification(id);clearedIds.current.add(id);}
+            else {await clearAllNotifications(throughId);clearedThrough.current=Math.max(clearedThrough.current,throughId);}
+            setItems(previous=>previous.filter(item=>!clearedIds.current.has(item.id)&&Number(item.id)>clearedThrough.current));
+            await refreshActivity();
+        } finally {clearInProgress.current=false;setClearing(false);}
+    },[refreshActivity]);
 
     return {
         items,
@@ -76,6 +94,9 @@ export function useNotifications() {
         refresh: () => load(true),
         markRead,
         markAllRead,
+        clearing,
+        clearOne:(id:string)=>clear(id),
+        clearAll:(throughId:number)=>clear(null,throughId),
     };
 }
 

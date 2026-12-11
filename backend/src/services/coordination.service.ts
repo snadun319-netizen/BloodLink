@@ -114,7 +114,7 @@ export async function queueNotificationPush(client: PoolClient, notificationIds:
   await client.query(`INSERT INTO push_delivery_jobs(notification_id, device_id)
     SELECT n.id, d.id FROM notifications n JOIN push_devices d ON d.user_id = n.donor_id
     LEFT JOIN donor_profiles dp ON dp.user_id=n.donor_id LEFT JOIN blood_requests r ON r.id=n.request_id
-    WHERE n.id = ANY($1::integer[]) AND NOT COALESCE(dp.is_simulated,false) AND NOT COALESCE(r.is_simulated,false)
+    WHERE n.id = ANY($1::integer[]) AND n.dismissed_at IS NULL AND NOT COALESCE(dp.is_simulated,false) AND NOT COALESCE(r.is_simulated,false)
     ON CONFLICT DO NOTHING`, [notificationIds]);
 }
 
@@ -128,7 +128,7 @@ export async function dispatchMatches(client: PoolClient, requestId: number) {
       AND o.latitude IS NOT NULL AND o.longitude IS NOT NULL
       AND ${distanceSQL('dp', 'o')} <= r.radius_km
     ON CONFLICT (request_id, donor_id) DO UPDATE SET closed_at = NULL, sent_at = NOW(), read_at = NULL
-      WHERE notifications.closed_at IS NOT NULL AND notifications.response_status = 'pending' RETURNING id`, [requestId, donationIntervalDays()]);
+      WHERE notifications.closed_at IS NOT NULL AND notifications.response_status = 'pending' AND notifications.dismissed_at IS NULL RETURNING id`, [requestId, donationIntervalDays()]);
   await queueNotificationPush(client, matches.rows.map(row => row.id));
   return matches.rowCount || 0;
 }

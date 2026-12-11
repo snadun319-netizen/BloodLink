@@ -230,6 +230,17 @@ selected group contribute to the shared total and record the actual donor group.
 Available inventory is reported separately. Request API payloads include selected groups for bank, super admin and
 mobile displays.
 
+## Clearing donor notifications
+
+Apply migration 016 before starting this API. Donors can PATCH
+`/api/notifications/:id/clear` or `/api/notifications/clear-all` with
+`{throughId: <highest notification ID shown when confirmation opens>}`.
+Both operations are owner-scoped, audited and repeat-safe. They persist
+`dismissed_at` and mark cleared notices read; inbox queries and unread counts
+exclude them. Requests, responses, active missions, donations and private health
+messages remain intact. Queued pushes are cancelled and dispatch cannot restore
+a dismissed inbox row. New notices above the cutoff remain visible.
+
 ## Local testing limits
 
 Local testing has no API request/upload/auth throttling, login or OTP attempt

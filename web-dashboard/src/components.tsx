@@ -9,7 +9,16 @@ import { useDashboard } from './context';
 export function Brand({ subtitle = 'NETWORK ADMINISTRATION' }: { subtitle?: string }) { return <div className="brand"><img className="brand-icon" src="/logo.png" alt="BloodLink logo" width={36} height={45} /><div><strong>Blood<span>Link</span></strong><small>{subtitle}</small></div></div>; }
 export function Badge({ status, children }: { status: string; children?: ReactNode }) { return <span className={`badge badge-${status.toLowerCase()}`}><i />{children || status.charAt(0).toUpperCase() + status.slice(1)}</span>; }
 export function PageHeading({ eyebrow, title, description, children }: { eyebrow: string; title: string; description: string; children?: ReactNode }) { return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div><div className="heading-actions">{children}</div></div>; }
-export function SearchBox({ value, onChange, placeholder = 'Search…' }: { value: string; onChange: (value: string) => void; placeholder?: string }) { return <label className="search-box"><Search size={16} /><input aria-label={placeholder} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} />{value && <button type="button" aria-label="Clear search" onClick={() => onChange('')}><X size={14} /></button>}</label>; }
+export function SearchBox({ value, onChange, placeholder = 'Search…', label = placeholder, maxLength }: {
+  value: string; onChange: (value: string) => void; placeholder?: string; label?: string; maxLength?: number;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return <div className="search-box">
+    <Search size={16} aria-hidden="true" />
+    <input ref={input} aria-label={label} placeholder={placeholder} value={value} maxLength={maxLength} onChange={event => onChange(event.target.value)} />
+    {value && <button type="button" aria-label="Clear search" onClick={() => { onChange(''); input.current?.focus(); }}><X size={14} aria-hidden="true" /></button>}
+  </div>;
+}
 export function Empty({ title, children }: { title: string; children?: ReactNode }) { return <div className="empty"><Building2 size={30} /><h3>{title}</h3><p>{children || 'Records will appear here when they are available.'}</p></div>; }
 export function Modal({ title, subtitle, children, onClose, wide = false }: { title: string; subtitle?: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);

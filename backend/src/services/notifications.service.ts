@@ -45,7 +45,7 @@ export async function processPushJobs(send: (token: string, notificationId: numb
     JOIN notifications n ON n.id = $2 JOIN users u ON u.id = d.user_id
     LEFT JOIN blood_requests r ON r.id = n.request_id LEFT JOIN organizations o ON o.id = r.organization_id
     LEFT JOIN donor_profiles dp ON dp.user_id=n.donor_id
-    WHERE d.id = $1 AND n.donor_id = d.user_id AND u.status = 'active' AND n.closed_at IS NULL
+    WHERE d.id = $1 AND n.donor_id = d.user_id AND u.status = 'active' AND n.closed_at IS NULL AND n.dismissed_at IS NULL
       AND NOT COALESCE(dp.is_simulated,false) AND NOT COALESCE(r.is_simulated,false)
       AND (n.request_id IS NULL OR (${requestOpenSQL} AND u.role='donor' AND o.is_active AND o.verification_status='approved'
         AND ${donorEligibilitySQL().replaceAll('$2::integer','$3::integer')} AND ${requestGroupMatchSQL}
