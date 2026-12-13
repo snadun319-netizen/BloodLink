@@ -1,108 +1,56 @@
-// src/history/components/DonationCard.tsx
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ColorPalette, useTheme } from '../../profile/theme';
 import { formatDate } from '../../profile/utils/format';
 import { DonationRecord } from '../types/history';
+import { historyColors as c } from './historyPresentation';
 
 interface Props {
     record: DonationRecord;
     onViewCertificate: (record: DonationRecord) => void;
+    isLast?: boolean;
 }
-
-export default function DonationCard({ record, onViewCertificate }: Props) {
-    const { colors } = useTheme();
-    const styles = useMemo(() => createStyles(colors), [colors]);
+export default function DonationCard({ record, onViewCertificate, isLast = false }: Props) {
     const verified = record.status === 'verified';
-
-    return (
-        <View style={styles.card}>
-            <View style={styles.topRow}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                    <Text style={styles.hospital} numberOfLines={2} maxFontSizeMultiplier={1.2}>
-                        {record.hospitalName}
-                    </Text>
-                    <Text style={styles.meta} maxFontSizeMultiplier={1.2}>
-                        {formatDate(record.donatedAt)} · {record.donationType} ({record.volumeMl}ml)
-                    </Text>
-                </View>
-
-                <View
-                    style={[
-                        styles.badge,
-                        {
-                            backgroundColor: verified ? colors.successSoft : colors.warningSoft,
-                            borderColor: (verified ? colors.success : colors.warning) + '55',
-                        },
-                    ]}
-                >
-                    <Ionicons
-                        name={verified ? 'checkmark-circle-outline' : 'time-outline'}
-                        size={15}
-                        color={verified ? colors.success : colors.warning}
-                    />
-                    <Text
-                        style={[styles.badgeText, { color: verified ? colors.success : colors.warning }]}
-                        maxFontSizeMultiplier={1.2}
-                    >
-                        {verified ? 'Verified' : 'Pending'}
-                    </Text>
-                </View>
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.bottomRow}>
-                <Text style={styles.note} numberOfLines={2} maxFontSizeMultiplier={1.2}>
-                    {record.note}
-                </Text>
-                <Pressable
-                    onPress={() => onViewCertificate(record)}
-                    style={styles.certButton}
-                    accessibilityRole="button"
-                    accessibilityLabel={`View certificate for donation at ${record.hospitalName}`}
-                >
-                    <Text style={styles.certText} maxFontSizeMultiplier={1.2}>View Certificate</Text>
-                    <Ionicons name="open-outline" size={15} color={colors.text} />
-                </Pressable>
-            </View>
+    return <View style={s.entry}>
+        <View style={s.rail} accessible={false}>
+            <View style={s.dot} />
+            {!isLast && <View style={s.line} />}
         </View>
-    );
+        <View style={[s.content, !isLast && s.separator]}>
+            <View style={s.dateRow}>
+                <Text style={s.date}>{formatDate(record.donatedAt)}</Text>
+                <View style={s.status}>
+                    <Ionicons name={verified ? 'checkmark-circle-outline' : 'time-outline'} size={15} color={verified ? c.success : c.warning} />
+                    <Text style={[s.statusText, { color: verified ? c.success : c.warning }]}>{verified ? 'Verified' : 'Pending'}</Text>
+                </View>
+            </View>
+            <Text style={s.hospital}>{record.hospitalName}</Text>
+            <Text style={s.meta}>{record.donationType}, {record.volumeMl} mL</Text>
+            {!!record.note && <Text style={s.note}>{record.note}</Text>}
+            <Pressable onPress={() => onViewCertificate(record)} accessibilityRole="button"
+                accessibilityLabel={`View certificate for donation at ${record.hospitalName}`}
+                style={({ pressed }) => [s.certificate, pressed && { opacity: 0.65 }]}>
+                <Ionicons name="document-text-outline" size={17} color={c.primary} />
+                <Text style={s.action}>View certificate</Text><Ionicons name="chevron-forward" size={16} color={c.primary} />
+            </Pressable>
+        </View>
+    </View>;
 }
-
-const createStyles = (c: ColorPalette) =>
-    StyleSheet.create({
-        card: {
-            backgroundColor: c.card,
-            borderRadius: 18,
-            borderWidth: 1,
-            borderColor: c.border,
-            padding: 16,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.04,
-            shadowRadius: 2,
-            elevation: 1,
-        },
-        topRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-        hospital: { fontSize: 16, fontWeight: '700', color: c.text, lineHeight: 22 },
-        meta: { fontSize: 13, color: c.textMuted, marginTop: 4, lineHeight: 18 },
-        badge: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 5,
-            borderWidth: 1,
-            borderRadius: 12,
-            paddingHorizontal: 9,
-            paddingVertical: 4,
-            flexShrink: 0,
-            alignSelf: 'flex-start',
-        },
-        badgeText: { fontWeight: '700', fontSize: 12 },
-        divider: { height: 1, backgroundColor: c.border, marginVertical: 12 },
-        bottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-        note: { flex: 1, fontSize: 13, color: c.textMuted, lineHeight: 18 },
-        certButton: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
-        certText: { fontSize: 13, fontWeight: '600', color: c.text },
-    });
+const s = StyleSheet.create({
+    entry: { flexDirection: 'row', gap: 14 },
+    rail: { width: 12, alignItems: 'center', paddingTop: 6 },
+    dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: c.primary, backgroundColor: c.background },
+    line: { width: 1, flex: 1, backgroundColor: c.border, marginTop: 6 },
+    content: { flex: 1, minWidth: 0, paddingBottom: 22, marginBottom: 10 },
+    separator: { borderBottomWidth: 1, borderBottomColor: c.border },
+    dateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+    date: { fontSize: 13, lineHeight: 20, fontWeight: '600', color: c.primary },
+    status: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    statusText: { fontSize: 12, lineHeight: 18, fontWeight: '500' },
+    hospital: { fontSize: 17, lineHeight: 25, fontWeight: '600', color: c.text, marginTop: 10 },
+    meta: { fontSize: 13, lineHeight: 21, color: c.textMuted, marginTop: 5 },
+    note: { fontSize: 13, lineHeight: 21, color: c.textMuted, marginTop: 8 },
+    certificate: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', paddingVertical: 12, minHeight: 48, marginTop: 6 },
+    action: { color: c.primary, fontSize: 13, lineHeight: 20, fontWeight: '600', flexShrink: 1 },
+});

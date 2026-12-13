@@ -1,7 +1,8 @@
 // src/notifications/components/FilterChips.tsx
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ColorPalette, radius, useTheme } from '../../profile/theme';
+import { ColorPalette } from '../../profile/theme';
+import { notificationColors as colors } from './notificationPresentation';
 
 export interface FilterChip {
     key: string;
@@ -16,8 +17,7 @@ interface Props {
 }
 
 export default function FilterChips({ filters, selected, onSelect }: Props) {
-    const { colors } = useTheme();
-    const styles = useMemo(() => createStyles(colors), [colors]);
+
 
     return (
         <View style={styles.section}>
@@ -33,7 +33,7 @@ export default function FilterChips({ filters, selected, onSelect }: Props) {
                         <Pressable
                             key={f.key}
                             onPress={() => onSelect(f.key)}
-                            style={[styles.chip, active && styles.chipActive]}
+                            style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && { opacity: 0.7 }]}
                             accessibilityRole="button"
                             accessibilityState={{ selected: active }}
                             accessibilityLabel={`${f.label}${f.count ? `, ${f.count} unread` : ''}`}
@@ -56,7 +56,7 @@ export default function FilterChips({ filters, selected, onSelect }: Props) {
 
 const createStyles = (c: ColorPalette) =>
     StyleSheet.create({
-        section: { paddingTop: 2 },
+        section: { paddingTop: 4, paddingBottom: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
         scroll: { flexGrow: 0 },
         row: {
             flexDirection: 'row',
@@ -66,10 +66,10 @@ const createStyles = (c: ColorPalette) =>
         },
         chip: {
             flexShrink: 0,
-            minHeight: 38,
+            minHeight: 44,
             paddingHorizontal: 12,
             paddingVertical: 7,
-            borderRadius: radius.pill,
+            borderRadius: 12,
             backgroundColor: c.card,
             borderWidth: 1,
             borderColor: c.border,
@@ -78,16 +78,16 @@ const createStyles = (c: ColorPalette) =>
             alignItems: 'center',
             gap: 7,
         },
-        chipActive: { backgroundColor: c.primarySoft, borderColor: c.primary },
+        chipActive: { backgroundColor: c.primary, borderColor: c.primary },
         text: {
             flexShrink: 1,
             fontSize: 13,
             lineHeight: 18,
-            fontWeight: '700',
+            fontWeight: '600',
             color: c.text,
             includeFontPadding: false,
         },
-        textActive: { color: c.primary },
+        textActive: { color: c.onPrimary },
         count: {
             minWidth: 21,
             height: 21,
@@ -98,6 +98,8 @@ const createStyles = (c: ColorPalette) =>
             backgroundColor: c.primarySoft,
         },
         countActive: { backgroundColor: c.primary },
-        countText: { fontSize: 11, lineHeight: 14, fontWeight: '800', color: c.primary },
+        countText: { fontSize: 11, lineHeight: 14, fontWeight: '600', color: c.primary },
         countTextActive: { color: c.onPrimary },
     });
+
+const styles = createStyles(colors);

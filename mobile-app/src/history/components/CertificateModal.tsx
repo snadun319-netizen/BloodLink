@@ -1,6 +1,6 @@
 // src/history/components/CertificateModal.tsx
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,7 +11,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ColorPalette, radius, useTheme } from '../../profile/theme';
+import { ColorPalette, radius } from '../../profile/theme';
+import { historyColors as colors } from './historyPresentation';
 import { formatDate } from '../../profile/utils/format';
 import { sharePdf } from '../../shared/pdf/pdfService';
 import { buildCertificateHtml, buildCertificateRef } from '../../shared/pdf/pdfTemplates';
@@ -40,8 +41,7 @@ export default function CertificateModal({
   isMock,
   onClose,
 }: Props) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [busy, setBusy] = useState(false);
 
   if (!record) return null;
@@ -219,3 +219,4 @@ const createStyles = (c: ColorPalette) =>
     shareButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: c.primary, borderRadius: radius.md, height: 50 },
     shareText: { color: c.onPrimary, fontSize: 14, fontWeight: '700' },
   });
+const styles = createStyles(colors);
