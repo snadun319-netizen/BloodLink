@@ -137,6 +137,12 @@ export default function ProfileScreen({
                         onEdit={onEdit}
                     />
 
+                    <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit home location" style={{ padding: 16, marginTop: 12, borderRadius: 12, backgroundColor: colors.card }}>
+                        <Text style={{ color: colors.text, fontWeight: '700' }}>{profile.homeLocationConfirmedAt ? 'Saved home location' : 'Add home location'}</Text>
+                        <Text style={{ color: colors.textMuted, marginTop: 5 }}>{profile.homeLocationConfirmedAt ? profile.address : 'Choose your home pin for nearby blood requests.'}</Text>
+                        <Text style={{ color: colors.primary, marginTop: 8 }}>Edit home location</Text>
+                    </Pressable>
+
                     <View style={styles.grid}>
                         <StatCard
                             label="Donations"

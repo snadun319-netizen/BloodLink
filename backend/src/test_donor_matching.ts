@@ -454,6 +454,30 @@ async function main() {
   await db.query("UPDATE blood_requests SET created_at=NOW()+INTERVAL '1 hour' WHERE id=$1",[allGroups.data.request.id]);
   await assert.rejects(()=>transaction(client=>lockRequest(client,allGroups.data.request.id)),/not opened yet/);
   console.log('PASS: one multi-group approval reaches O+ and O- exactly once, excludes other groups/distant donors, shares one unit target, records each donor blood group and keeps inventory separate; all-group selection supported');
+  // Exercise home-location updates through the authorized HTTP API, then prove
+  // matching uses those saved coordinates without changing unrelated donor data.
+  await db.query("UPDATE notifications SET closed_at=NOW() WHERE donor_id=$1 AND response_status='accepted'",[local.user_id]);
+  await db.query("UPDATE donor_profiles SET is_available=true,consent_status='granted',consent_recorded_at=NOW(),availability_updated_at=NOW(),last_donation_date=NULL,next_eligible_date=NULL WHERE user_id=$1",[local.user_id]);
+  await db.query('DELETE FROM donations WHERE donor_id=$1',[local.user_id]);
+  const originalHome = (await api('/api/donors/me',undefined,localToken)).data;
+  const homeBody = { address:'TEST ONLY - Home Lane, Ratnapura',latitude:Number(ratnapura.latitude),longitude:Number(ratnapura.longitude),homeLocationConfirmed:true };
+  assert.equal((await api('/api/donors/me',homeBody,undefined,'PATCH')).status,401);
+  assert.equal((await api('/api/donors/me',{...homeBody,latitude:undefined},localToken,'PATCH')).status,400);
+  assert.equal((await api('/api/donors/me',{...homeBody,latitude:0},localToken,'PATCH')).status,400);
+  assert.equal((await api('/api/donors/me',{...homeBody,homeLocationConfirmed:false},localToken,'PATCH')).status,400);
+  const savedHome = await api('/api/donors/me',homeBody,localToken,'PATCH');
+  assert.equal(savedHome.status,200,JSON.stringify(savedHome.data));
+  assert.ok(savedHome.data.homeLocationConfirmedAt);
+  assert.equal(savedHome.data.address,homeBody.address);
+  for (const key of ['district','fullName','phone','nicNumber','bloodGroup']) assert.equal(savedHome.data[key],originalHome[key]);
+  assert.equal((await api('/api/donors/me',undefined,localToken)).data.latitude,homeBody.latitude);
+  const radiusRequest=(await db.query(`INSERT INTO blood_requests(organization_id,blood_group,blood_groups,required_units,priority,status,approval_status,radius_km,expires_at)
+    VALUES($1,$2::text,ARRAY[$2::text],1,'Normal','Active','Approved',7,NOW()+INTERVAL '1 day') RETURNING id`,[ratnapura.id,local.blood_group])).rows[0].id;
+  assert.ok((await matchedRequests(String(local.user_id))).some(r=>r.id===radiusRequest),'Saved home inside 7 km is matched');
+  assert.equal((await api('/api/donors/me',{...homeBody,latitude:homeBody.latitude+0.15},localToken,'PATCH')).status,200);
+  assert.ok(!(await matchedRequests(String(local.user_id))).some(r=>r.id===radiusRequest),'Moving saved home outside 7 km excludes the request');
+  assert.equal((await api('/api/donors/me',{fullName:originalHome.fullName},localToken,'PATCH')).data.homeLocationConfirmedAt != null,true,'Unrelated edits retain confirmation');
+  console.log('PASS: authenticated home address/pin persistence, validation, protected fields and inside/outside 7 km matching');
   console.log('All donor matching integration checks passed.');
 }
 

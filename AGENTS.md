@@ -35,6 +35,14 @@ It is not a public directory of donor locations or medical records.
   `/api/auth/me` is an account/session response, not the full donor profile.
   Send only changed editable fields. After saving, refresh the account context so
   other screens show the new name. Show save failures inline on the edit screen.
+  Profile also edits the private home address and matching pin using platform
+  maps in `src/location`. Address/pin changes require explicit confirmation and
+  save together with `homeLocationConfirmed: true`; unrelated edits leave them
+  unchanged. Migration 017 adds `home_location_confirmed_at`, without confirming
+  existing coordinates. Web address search uses Geocoding with Places fallback
+  and the existing mobile Maps key; native users tap or drag the pin. Neither
+  picker requests device location. Coordinates are returned only to the donor's
+  authenticated profile, never the public bank directory.
 - `backend/`: Express/TypeScript/PostgreSQL. `src/index.ts` checks schema readiness
   before listening on port 4000; `src/app.ts` mounts the REST routes.
 - `database/`: baseline schema and ordered `migration_NNN_*.sql` migrations.

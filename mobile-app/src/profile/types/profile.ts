@@ -19,7 +19,11 @@ export interface DonorProfile {
     id: string;
     fullName: string;
     phone: string;
-    district: string; // coarse location only (location privacy, Section 11.5.4)
+    district: string;
+    address?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    homeLocationConfirmedAt?: string | null;
     donorSince: string; // ISO date
     bloodGroup: BloodGroup;
     isAvailable: boolean; // donor availability status
@@ -41,7 +45,7 @@ export interface DonorProfile {
 
 // Fields a donor is allowed to edit. Blood group is NOT editable here
 // because it must go through the verification workflow.
-export type EditableProfileFields = Pick<DonorProfile, 'fullName' | 'phone' | 'district'>;
+export type EditableProfileFields = Pick<DonorProfile, 'fullName' | 'phone' | 'district' | 'address' | 'latitude' | 'longitude'> & { homeLocationConfirmed?: boolean };
 
 export interface PickedFile {
     uri: string;

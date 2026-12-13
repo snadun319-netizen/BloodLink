@@ -5,6 +5,7 @@ import { HttpError, transaction } from '../transaction';
 import { DISTRICTS, text, phoneValue } from '../middleware/validation.middleware';
 import { matchedRequests, donationIntervalDays, lockDonor, audit, requestBloodGroupLabel, requestBloodGroups, requestAcceptance } from '../services/coordination.service';
 import { initials } from './requests.controller';
+import { confirmedHomeLocation } from '../services/homeLocation';
 
 export async function profileData(donorId: string) {
   const row = (await pool.query(`SELECT dp.*, u.created_at AS donor_since,
@@ -26,6 +27,9 @@ export async function profileData(donorId: string) {
     id: String(row.user_id), fullName: row.full_name || '', phone: row.phone || '', district: row.district || '',
     city: row.city || '', province: row.province || '', address: row.address || '',
     hasMatchingLocation: row.latitude != null && row.longitude != null,
+    latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude),
+    homeLocationConfirmedAt: row.home_location_confirmed_at,
     donorSince: row.donor_since, bloodGroup: row.blood_group, isAvailable: row.is_available && row.consent_status==='granted'
       && row.consent_recorded_at && new Date(row.consent_recorded_at).getTime()<=Date.now()
       && row.availability_updated_at && new Date(row.availability_updated_at).getTime()<=Date.now()
@@ -50,8 +54,8 @@ export async function profileData(donorId: string) {
 export async function getMyProfile(req: AuthRequest, res: Response) { res.json(await profileData(req.user!.id)); }
 
 export async function updateMyProfile(req: AuthRequest, res: Response) {
-  const allowed = ['fullName', 'phone', 'district', 'latitude', 'longitude'];
-  if (!Object.keys(req.body).length || Object.keys(req.body).some(key => !allowed.includes(key))) throw new HttpError(400, 'Only name, phone, district and location can be edited');
+  const allowed = ['fullName', 'phone', 'district', 'latitude', 'longitude', 'address', 'homeLocationConfirmed'];
+  if (!Object.keys(req.body).length || Object.keys(req.body).some(key => !allowed.includes(key))) throw new HttpError(400, 'Only name, phone, district and home location can be edited');
   const fields: Record<string, unknown> = {};
   if ('fullName' in req.body) fields.full_name = text(req.body.fullName, 'full name');
   if ('phone' in req.body) fields.phone = phoneValue(req.body.phone);
@@ -66,6 +70,10 @@ export async function updateMyProfile(req: AuthRequest, res: Response) {
       fields[key] = value;
     }
     if ((fields.latitude === null) !== (fields.longitude === null)) throw new HttpError(400, 'Provide both coordinates');
+    fields.home_location_confirmed_at = null;
+  }
+  if ('address' in req.body || 'homeLocationConfirmed' in req.body) {
+    Object.assign(fields, confirmedHomeLocation(req.body), { home_location_confirmed_at: new Date() });
   }
   await transaction(async client => {
     await lockDonor(client, req.user!.id);
@@ -113,6 +121,7 @@ export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
   const intervalPassed = String(profile.nextEligibleDate).slice(0, 10) <= new Date().toISOString().slice(0, 10);
   res.json({ donor: {
     name: profile.fullName || 'Donor', initials: initials(profile.fullName), bloodGroup: profile.bloodGroup,
+    homeLocationConfirmed: !!profile.homeLocationConfirmedAt,
     rhGroup: profile.bloodGroup || 'Unknown', isVerified: profile.bloodGroupVerified, authorityVerified: profile.bloodGroupVerified,
     lastDonationDate: profile.lastDonationDate || 'No donations yet',
     nextEligibleStatus: intervalPassed ? 'Donation interval passed' : profile.nextEligibleDate,
