@@ -127,7 +127,7 @@ try {
     await evaluate(`(() => { const nodes = [...document.querySelectorAll('[role="button"],button,[role="tab"],[tabindex="0"]')]; const node = nodes.find(n => n.getAttribute('aria-label') === ${JSON.stringify(label)} || n.textContent.trim() === ${JSON.stringify(label)}); if (!node) throw new Error('Missing button: ' + ${JSON.stringify(label)}); node.click(); })()`);
     await delay(150);
   };
-  const fill = (selector, value) => evaluate(`(() => { const node = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,${JSON.stringify(value)}); node.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  const fill = (selector, value) => evaluate(`(() => { const node = document.querySelector(${JSON.stringify(selector)}); const prototype = node.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototype,'value').set.call(node,${JSON.stringify(value)}); node.dispatchEvent(new Event('input',{bubbles:true})); })()`);
   const shot = async name => { await delay(400); const result = await send('Page.captureScreenshot', { format: 'png' }); await fs.writeFile(path.join(output, name + '.png'), Buffer.from(result.data, 'base64')); };
   await send('Runtime.enable'); await send('Page.enable');
   await send('Fetch.enable', { patterns: [
@@ -139,9 +139,10 @@ try {
   if (!live) setup += `
     window.qaMaps = { markers: [], maps: [] };
     window.google = { maps: {
-      Map: class { constructor(element) { element.dataset.mapRendered = 'true'; window.qaMaps.maps.push(this); } fitBounds(bounds) { this.bounds = bounds.points; } panTo(point) { this.centre = point; } setZoom(zoom) { this.zoom = zoom; } },
+      Map: class { constructor(element) { element.dataset.mapRendered = 'true'; window.qaMaps.maps.push(this); } addListener(name, handler) { this[name] = handler; return { remove() {} }; } fitBounds(bounds) { this.bounds = bounds.points; } panTo(point) { this.centre = point; } setZoom(zoom) { this.zoom = zoom; } },
       LatLngBounds: class { points = []; extend(point) { this.points.push(point); } },
-      marker: { AdvancedMarkerElement: class { constructor(options) { Object.assign(this, options); window.qaMaps.markers.push(this); } addEventListener(name, handler) { this.click = handler; } removeEventListener() {} } }
+      marker: { AdvancedMarkerElement: class { constructor(options) { Object.assign(this, options); window.qaMaps.markers.push(this); } addListener(name, handler) { this[name] = handler; return { remove() {} }; } addEventListener(name, handler) { this.click = handler; } removeEventListener() {} } },
+      importLibrary: async () => ({ Geocoder: class { async geocode() { return { results: [{ place_id: 'test-home', formatted_address: 'TEST ONLY Home Lane, Ratnapura', geometry: { location: { lat: () => 6.6858, lng: () => 80.4036 } } }] }; } } })
     } };
   `;
   await send('Page.addScriptToEvaluateOnNewDocument', { source: setup });
@@ -293,6 +294,31 @@ try {
     await click('Banks'); await wait('document.body.innerText.includes("Blood bank map")');
     await click('Profile'); await wait('document.querySelector(\'[aria-label="Edit profile"]\')?.textContent.includes("Updated Profile Name")');
     await shot('profile-name-saved');
+    await click('Edit home location');
+    await wait('document.querySelector(\'[aria-label="Home address"]\') && document.body.innerText.includes("Find address on map")');
+    await fill('[aria-label="Home address"]', 'TEST ONLY Home Lane, Ratnapura');
+    await click('Save changes');
+    await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("confirm its map pin")');
+    assert.equal(profileWrites.length, 1, 'Unconfirmed home never reaches PATCH');
+    await click('Find address on map');
+    await wait('document.querySelector(\'[aria-label="Choose home address: TEST ONLY Home Lane, Ratnapura"]\')');
+    await click('Choose home address: TEST ONLY Home Lane, Ratnapura');
+    await click('Confirm home location');
+    await evaluate('window.qaMaps.markers.at(-1).dragend({ latLng: { lat: () => 6.69, lng: () => 80.41 } })');
+    await click('Save changes');
+    await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("confirm its map pin")');
+    await click('Confirm home location');
+    profileFailures = 1;
+    await click('Save changes');
+    await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("temporarily unavailable")');
+    assert.equal(profileWrites.length, 1, 'Failed home save leaves persisted profile unchanged');
+    await click('Save changes');
+    await wait('!document.querySelector(\'[aria-label="Home address"]\')');
+    assert.deepEqual(profileWrites[1], { address: 'TEST ONLY Home Lane, Ratnapura', latitude: 6.69, longitude: 80.41, homeLocationConfirmed: true });
+    await click('Edit home location');
+    await wait('document.querySelector(\'[aria-label="Home address"]\')?.value === "TEST ONLY Home Lane, Ratnapura"');
+    assert.ok(await evaluate('window.qaMaps.markers.at(-1).position.lat === 6.69 && window.qaMaps.markers.at(-1).position.lng === 80.41'), 'Saved home pin reloads');
+    await shot('profile-home-location');
     console.log('PASS: Profile name save, visible failure, successful retry, account refresh and persistence across screen reloads');
   }
   assert.deepEqual(errors, [], 'No browser exceptions');
