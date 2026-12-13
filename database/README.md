@@ -1,5 +1,10 @@
 # Database (PostgreSQL + PostGIS)
 
+`migration_017_home_location.sql` records when a donor explicitly confirms their
+home address and map pin through Profile. Existing addresses and coordinates are
+preserved and remain unconfirmed. Back up the database and run `npm run migrate`
+before starting the updated API.
+
 The current schema uses PostgreSQL tables and numeric coordinates; the PostGIS matching
 engine and its spatial indexes are not yet implemented.
 

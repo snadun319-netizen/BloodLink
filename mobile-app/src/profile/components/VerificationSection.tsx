@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ColorPalette, radius, useTheme } from '../theme';
+import { ColorPalette } from '../theme';
+import { profileColors as colors } from './profilePresentation';
 import { DonorProfile, VerificationStatus } from '../types/profile';
 import { formatFileSize, formatMonthYear, maskNic } from '../utils/format';
 
@@ -12,9 +13,6 @@ interface Props {
 }
 
 export default function VerificationSection({ profile, uploading, onUpload }: Props) {
-    const { colors } = useTheme();
-    const styles = useMemo(() => createStyles(colors), [colors]);
-
     const doc = profile.document;
     const needsAction =
         doc?.status === 'rejected' ||
@@ -34,7 +32,7 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
     return (
         <View style={styles.card}>
             <View style={styles.headerRow}>
-                <Text style={styles.sectionTitle}>Verification badges</Text>
+                <Text style={styles.sectionTitle}>Verification</Text>
                 {needsAction && (
                     <View style={styles.actionPill}>
                         <Text style={styles.actionPillText}>Action required</Text>
@@ -140,6 +138,7 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                     </>
                 )}
             </Pressable>
+            <Text style={styles.helper}>Document uploads are currently unavailable. Existing verification records are shown above.</Text>
             {doc?.status === 'pending' && (
                 <Text style={styles.helper}>Your document is under review by an administrator.</Text>
             )}
@@ -172,15 +171,13 @@ function docStatusText(s: VerificationStatus): string {
 const createStyles = (c: ColorPalette) =>
     StyleSheet.create({
         card: {
-            backgroundColor: c.card,
-            borderRadius: radius.lg,
-            borderWidth: 1,
-            borderColor: c.border,
-            padding: 18,
+            paddingVertical: 24,
+            borderBottomWidth: 1,
+            borderBottomColor: c.border,
         },
         headerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-        sectionTitle: { fontSize: 12, fontWeight: '500', color: c.textMuted, letterSpacing: 0.5 },
-        actionPill: { backgroundColor: c.primarySoft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+        sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: c.text },
+        actionPill: { backgroundColor: c.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
         actionPillText: { color: c.primary, fontWeight: '500', fontSize: 12 },
         badgeRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
         badgeIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
@@ -195,8 +192,8 @@ const createStyles = (c: ColorPalette) =>
             paddingVertical: 3,
         },
         groupTagText: { color: c.success, fontWeight: '700', fontSize: 13 },
-        docBox: { borderWidth: 1, borderRadius: radius.md, padding: 12, marginTop: 4, marginBottom: 16 },
-        docRow: { flexDirection: 'row', alignItems: 'center' },
+        docBox: { borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 4, marginBottom: 16 },
+        docRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
         docIcon: {
             width: 44,
             height: 44,
@@ -220,12 +217,14 @@ const createStyles = (c: ColorPalette) =>
             justifyContent: 'center',
             gap: 10,
             backgroundColor: c.dark,
-            borderRadius: radius.md,
+            borderRadius: 12,
             minHeight: 52,
             paddingVertical: 12,
             paddingHorizontal: 12,
             marginTop: 4,
         },
         uploadText: { color: c.onDark, fontWeight: '600', fontSize: 13, lineHeight: 19, flexShrink: 1, textAlign: 'center' },
-        helper: { color: c.textMuted, fontSize: 12, marginTop: 8, textAlign: 'center' },
+        helper: { color: c.textMuted, fontSize: 12, lineHeight: 19, marginTop: 10 },
     });
+
+const styles = createStyles(colors);

@@ -15,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ColorPalette, radius, useTheme } from '../theme';
 import { DonorProfile, EditableProfileFields } from '../types/profile';
 import { isValidSriLankanMobile } from '../utils/format';
+import HomeLocationFields from '../../location/HomeLocationFields';
+import { HomeLocationValue, isConfirmedHome } from '../../location/homeLocation';
 
 const DISTRICTS = [
     'Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo', 'Galle', 'Gampaha',
@@ -39,6 +41,9 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
     const [errors, setErrors] = useState<{ fullName?: string; phone?: string; district?: string }>({});
     const [saveError, setSaveError] = useState('');
     const [saving, setSaving] = useState(false);
+    const [home, setHome] = useState<HomeLocationValue>({ address: profile.address || '', latitude: profile.latitude ?? null,
+        longitude: profile.longitude ?? null, confirmed: !!profile.homeLocationConfirmedAt });
+    const [homeChanged, setHomeChanged] = useState(false);
 
     const validate = (): boolean => {
         const next: { fullName?: string; phone?: string; district?: string } = {};
@@ -53,9 +58,11 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
         if (saving) return;
         setSaveError('');
         if (!validate()) return;
+        if (homeChanged && !isConfirmedHome(home)) { setSaveError('Enter your home address and confirm its map pin before saving.'); return; }
         setSaving(true);
         try {
-            await onSave({ fullName: fullName.trim(), phone: phone.trim(), district: district.trim() });
+            await onSave({ fullName: fullName.trim(), phone: phone.trim(), district: district.trim(),
+                ...(homeChanged ? { address: home.address.trim(), latitude: home.latitude, longitude: home.longitude, homeLocationConfirmed: true } : {}) });
             onClose();
         } catch (e) {
             setSaveError(e instanceof Error ? e.message : 'We could not save your changes. Please try again.');
@@ -126,6 +133,8 @@ export default function EditProfileScreen({ profile, onSave, onClose }: Props) {
                     </View>
 
                     {errors.district && <Text style={styles.error}>{errors.district}</Text>}
+
+                    <HomeLocationFields value={home} district={district} disabled={saving} onChange={value => { setHome(value); setHomeChanged(true); setSaveError(''); }} />
 
                     <Text style={styles.label}>Blood group</Text>
                     <View style={styles.readonly}>

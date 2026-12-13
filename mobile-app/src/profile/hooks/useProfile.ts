@@ -66,9 +66,13 @@ export function useProfile(isAuthenticated: boolean = true) {
             const value = fields[key].trim();
             if (value !== profile[key]) changes[key] = value;
         }
+        if (fields.homeLocationConfirmed === true) {
+            Object.assign(changes, { address: fields.address, latitude: fields.latitude, longitude: fields.longitude, homeLocationConfirmed: true });
+        }
         if (!Object.keys(changes).length) return;
         setProfile(await updateMyProfile(changes));
-    }, [profile]);
+        void refreshActivity();
+    }, [profile, refreshActivity]);
 
     const uploadDocument = useCallback(async (file: PickedFile) => {
         setUploading(true);

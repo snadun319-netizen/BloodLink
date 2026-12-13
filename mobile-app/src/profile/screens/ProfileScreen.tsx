@@ -1,21 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import React, { useMemo } from 'react';
+import React, { useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
+    Platform,
     Pressable,
     RefreshControl,
     ScrollView,
     StyleSheet,
+    Switch,
     Text,
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
-import { ProfileHeaderCard, StatCard, VerificationSection } from '../components';
+import { ProfileHeaderCard, VerificationSection } from '../components';
 import { ProfileState } from '../hooks/useProfile';
-import { ColorPalette, radius, useTheme } from '../theme';
+import { profileColors as colors } from '../components/profilePresentation';
 import { formatDate } from '../utils/format';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -40,15 +42,27 @@ export default function ProfileScreen({
     isAuthenticated = true,
     onSignIn,
 }: Props) {
-    const { colors } = useTheme();
-    const styles = useMemo(() => createStyles(colors), [colors]);
+    const [availabilityBusy, setAvailabilityBusy] = useState(false);
+    const [availabilityFeedback, setAvailabilityFeedback] = useState('');
+    const [availabilityFailed, setAvailabilityFailed] = useState(false);
+    const availabilityInFlight = useRef(false);
     const { profile, loading, refreshing, uploading, error } = state;
 
     const handleToggleAvailability = async (value: boolean) => {
+        if (availabilityInFlight.current) return;
+        availabilityInFlight.current = true;
+        setAvailabilityBusy(true);
+        setAvailabilityFailed(false);
+        setAvailabilityFeedback('Updating availability...');
         try {
             await state.toggleAvailability(value);
+            setAvailabilityFeedback('Availability saved.');
         } catch (error) {
-            Alert.alert('Could not update availability', error instanceof Error ? error.message : 'Please check your connection and try again.');
+            setAvailabilityFailed(true);
+            setAvailabilityFeedback(error instanceof Error ? error.message : 'Could not update availability. Please try again.');
+        } finally {
+            availabilityInFlight.current = false;
+            setAvailabilityBusy(false);
         }
     };
 
@@ -131,32 +145,65 @@ export default function ProfileScreen({
                         <RefreshControl refreshing={refreshing} onRefresh={state.refresh} tintColor={colors.primary} />
                     }
                 >
-                    <ProfileHeaderCard
-                        profile={profile}
-                        onToggleAvailability={handleToggleAvailability}
-                        onEdit={onEdit}
-                    />
+                    {error && <Text accessibilityRole="alert" style={styles.inlineError}>{error}</Text>}
+                    <ProfileHeaderCard profile={profile} onEdit={onEdit} />
 
-                    <View style={styles.grid}>
-                        <StatCard
-                            label="Donations"
-                            value={String(profile.totalDonations)}
-                            caption="Lifetime verified"
-                            icon={<Ionicons name="water" size={18} color={colors.primary} />}
-                            iconBackground={colors.primarySoft}
-                        />
+                    <View style={styles.section}>
+                        <View style={styles.row}>
+                            <View style={styles.flex}>
+                                <Text style={styles.sectionTitle}>Donation availability</Text>
+                                <Text style={styles.status}>{profile.isAvailable ? 'Available to donate' : 'Availability paused'}</Text>
+                                <Text style={styles.secondary}>{profile.isAvailable ? 'Receive matched emergency requests' : 'Emergency request alerts are paused'}</Text>
+                            </View>
+                            {availabilityBusy && <ActivityIndicator color={colors.primary} accessibilityLabel="Updating availability" />}
+                            <Switch value={profile.isAvailable} onValueChange={handleToggleAvailability} disabled={availabilityBusy}
+                                {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
+                                trackColor={{ false: '#C9CED3', true: colors.primary }} thumbColor="#FFFFFF"
+                                accessibilityLabel="Available to donate" accessibilityState={{ disabled: availabilityBusy, busy: availabilityBusy }} />
+                        </View>
+                        {!!availabilityFeedback && <Text accessibilityLiveRegion="polite" accessibilityRole={availabilityFailed ? 'alert' : undefined}
+                            style={[styles.feedback, availabilityFailed && styles.inlineError]}>{availabilityFeedback}</Text>}
                     </View>
 
-                    <View style={styles.grid}>
-                        <LastDonationCard profile={profile} />
-                        <EligibilityCard nextEligibleDate={profile.nextEligibleDate} />
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Donation record</Text>
+                        <View style={styles.statistics}>
+                            <View style={styles.totalBlock}><Text style={styles.total}>{profile.totalDonations}</Text><Text style={styles.secondary}>Total donations</Text></View>
+                            <View style={styles.lastBlock}><Ionicons name="time-outline" size={20} color={colors.primary} />
+                                <Text style={styles.label}>Last donation</Text>
+                                <Text style={styles.value}>{profile.lastDonationDate ? formatDate(profile.lastDonationDate) : 'No donations yet'}</Text>
+                                {!!profile.lastDonationPlace && <Text style={styles.secondary}>{profile.lastDonationPlace}</Text>}
+                            </View>
+                        </View>
                     </View>
 
-                    <Text style={styles.disclaimer}>
-                        Eligibility is a reminder only. Final eligibility is decided by qualified blood bank staff.
-                    </Text>
+                    <EligibilitySection nextEligibleDate={profile.nextEligibleDate} />
+
+                    <View style={styles.section}>
+                        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Personal information</Text>
+                            <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit personal information"
+                                style={({ pressed }) => [styles.editAction, pressed && styles.pressed]}>
+                                <Ionicons name="create-outline" size={17} color={colors.primary} /><Text style={styles.actionText}>Edit profile</Text>
+                            </Pressable>
+                        </View>
+                        <InformationRow label="Full name" value={profile.fullName} />
+                        <InformationRow label="Mobile number" value={profile.phone || 'Not provided'} />
+                        <InformationRow label="District" value={profile.district || 'Not provided'} />
+                    </View>
 
                     <VerificationSection profile={profile} uploading={uploading} onUpload={handleUpload} />
+
+                    <View style={styles.section}>
+                        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Home location</Text><Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} /></View>
+                        <Text style={styles.value}>{profile.homeLocationConfirmedAt ? 'Saved home location' : 'Add home location'}</Text>
+                        <Text style={styles.secondary}>{profile.homeLocationConfirmedAt ? profile.address : 'Choose your home pin for nearby blood requests.'}</Text>
+                        <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit home location"
+                            style={({ pressed }) => [styles.locationAction, pressed && styles.pressed]}>
+                            <Ionicons name="location-outline" size={19} color={colors.primary} /><Text style={styles.actionText}>Edit home location</Text>
+                            <Ionicons name="chevron-forward" size={17} color={colors.primary} />
+                        </Pressable>
+                        <Text style={styles.caption}>Private to your account. Used to match nearby requests.</Text>
+                    </View>
 
                     <Pressable onPress={confirmSignOut} style={styles.signOut} accessibilityRole="button">
                         <Ionicons name="log-out-outline" size={20} color={colors.text} />
@@ -164,7 +211,7 @@ export default function ProfileScreen({
                     </Pressable>
 
                     <Text style={styles.footer}>
-                        BloodLink v1.0 • Protected under the Personal Data Protection Act No. 9 of 2022
+                        BloodLink v1.0 | Protected under the Personal Data Protection Act No. 9 of 2022
                     </Text>
                 </ScrollView>
             ) : null}
@@ -180,88 +227,55 @@ export default function ProfileScreen({
     );
 }
 
-// ---------------------------------------------------------------- sub cards
-function LastDonationCard({ profile }: { profile: NonNullable<ProfileState['profile']> }) {
-    const { colors } = useTheme();
-    return (
-        <StatCard
-            compact
-            label="Last donation"
-            value={profile.lastDonationDate ? formatDate(profile.lastDonationDate) : 'No donations yet'}
-            caption={profile.lastDonationPlace ?? undefined}
-            icon={<Ionicons name="time-outline" size={18} color={colors.textMuted} />}
-            iconBackground={colors.background}
-        />
-    );
+function InformationRow({ label, value }: { label: string; value: string }) {
+    return <View style={styles.informationRow}><Text style={styles.label}>{label}</Text><Text selectable style={styles.value}>{value}</Text></View>;
 }
 
-function EligibilityCard({ nextEligibleDate }: { nextEligibleDate?: string }) {
-    const { colors } = useTheme();
+function EligibilitySection({ nextEligibleDate }: { nextEligibleDate?: string }) {
     const next = nextEligibleDate ? new Date(nextEligibleDate) : null;
     const known = next !== null && Number.isFinite(next.getTime());
+    // Retain the existing countdown derived exclusively from the server date.
     const days = known ? Math.max(0, Math.ceil((next.getTime() - new Date(new Date().toISOString().slice(0, 10)).getTime()) / 86400000)) : 0;
-    const result = { eligible: known && days === 0, nextEligibleDate: next, daysRemaining: days };
-
-    const dot = (
-        <View
-            style={{
-                width: 10,
-                height: 10,
-                borderRadius: 5,
-                backgroundColor: result.eligible ? colors.success : colors.warning,
-            }}
-        />
-    );
-
-    return (
-        <StatCard
-            compact
-            label="Recorded interval"
-            value={!known ? 'Not recorded' : result.eligible ? 'Interval passed' : `In ${result.daysRemaining} day${result.daysRemaining === 1 ? '' : 's'}`}
-            valueColor={result.eligible ? colors.success : colors.warning}
-            caption={
-                result.eligible
-                    ? 'Staff confirm donation eligibility'
-                    : result.nextEligibleDate
-                        ? `Next: ${formatDate(result.nextEligibleDate)}`
-                        : undefined
-            }
-            right={dot}
-        />
-    );
+    return <View style={styles.interval}>
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Recorded interval</Text><Ionicons name="calendar-outline" size={20} color={colors.primary} /></View>
+        <Text style={styles.intervalValue}>{!known ? 'Not recorded' : days === 0 ? 'Interval passed' : `In ${days} day${days === 1 ? '' : 's'}`}</Text>
+        {known && <Text style={styles.secondary}>Next eligible date: {formatDate(next!)}</Text>}
+        <Text style={styles.caption}>Eligibility is a reminder only. Final eligibility is decided by qualified blood bank staff.</Text>
+    </View>;
 }
 
-const createStyles = (c: ColorPalette) =>
-    StyleSheet.create({
-        safe: { flex: 1, backgroundColor: c.background },
-        titleRow: {
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingHorizontal: 20,
-            paddingTop: 8,
-            paddingBottom: 12,
-        },
-        title: { fontSize: 22, lineHeight: 30, fontWeight: '600', color: c.text },
-        content: { paddingHorizontal: 20, paddingBottom: 40, gap: 14 },
-        grid: { flexDirection: 'row', gap: 14 },
-        center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-        errorTitle: { fontSize: 18, fontWeight: '600', color: c.text, marginBottom: 6 },
-        errorText: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginBottom: 16 },
-        retry: { backgroundColor: c.primary, borderRadius: radius.md, paddingHorizontal: 24, paddingVertical: 12 },
-        retryText: { color: c.onPrimary, fontWeight: '700' },
-        disclaimer: { fontSize: 12, lineHeight: 18, color: c.textMuted, textAlign: 'center', paddingHorizontal: 8 },
-        signOut: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            backgroundColor: c.card,
-            borderRadius: radius.lg,
-            borderWidth: 1,
-            borderColor: c.border,
-            height: 56,
-        },
-        signOutText: { fontSize: 14, fontWeight: '600', color: c.text },
-        footer: { fontSize: 11, lineHeight: 17, color: c.textMuted, textAlign: 'center' },
-    });
+const styles = StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.background },
+    titleRow: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 18, width: '100%', maxWidth: 600, alignSelf: 'center' },
+    title: { fontSize: 24, lineHeight: 32, fontWeight: '600', color: colors.text },
+    content: { paddingHorizontal: 20, paddingBottom: 32, width: '100%', maxWidth: 600, alignSelf: 'center' },
+    section: { paddingVertical: 24, borderBottomWidth: 1, borderBottomColor: colors.border },
+    sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text },
+    sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10 }, flex: { flex: 1 },
+    status: { fontSize: 14, lineHeight: 21, fontWeight: '600', color: colors.primary, marginTop: 10 },
+    secondary: { fontSize: 13, lineHeight: 21, color: colors.textMuted, marginTop: 4 },
+    feedback: { fontSize: 13, lineHeight: 20, color: colors.success, marginTop: 10 },
+    inlineError: { fontSize: 13, lineHeight: 20, color: colors.danger, marginBottom: 8 },
+    statistics: { flexDirection: 'row', alignItems: 'center', marginTop: 20, gap: 20 },
+    totalBlock: { flex: 1 }, total: { fontSize: 48, lineHeight: 56, fontWeight: '600', color: colors.primary },
+    lastBlock: { flex: 1.4, borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 20, gap: 4 },
+    label: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
+    value: { fontSize: 15, lineHeight: 23, fontWeight: '500', color: colors.text, flexShrink: 1 },
+    informationRow: { paddingVertical: 10, gap: 4 },
+    editAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6 },
+    actionText: { fontSize: 14, lineHeight: 21, fontWeight: '600', color: colors.primary, flexShrink: 1 },
+    pressed: { opacity: 0.65 },
+    interval: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 20, marginTop: 24 },
+    intervalValue: { fontSize: 22, lineHeight: 30, fontWeight: '600', color: colors.primary },
+    caption: { fontSize: 12, lineHeight: 19, color: colors.textMuted, marginTop: 12 },
+    locationAction: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingVertical: 12, minHeight: 48 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+    errorTitle: { fontSize: 18, fontWeight: '600', color: colors.text, marginBottom: 6 },
+    errorText: { fontSize: 14, lineHeight: 22, color: colors.textMuted, textAlign: 'center', marginBottom: 16 },
+    retry: { backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 14 },
+    retryText: { color: colors.onPrimary, fontWeight: '600' },
+    signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 52, marginTop: 24, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
+    signOutText: { fontSize: 14, fontWeight: '600', color: colors.text },
+    footer: { fontSize: 11, lineHeight: 18, color: colors.textMuted, textAlign: 'center', marginTop: 20 },
+});
