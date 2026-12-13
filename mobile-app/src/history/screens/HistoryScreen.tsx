@@ -1,6 +1,6 @@
 // src/history/screens/HistoryScreen.tsx
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -16,7 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import { useAuth } from '../../context/AuthContext';
-import { ColorPalette, radius, useTheme } from '../../profile/theme';
+import { historyColors as colors } from '../components/historyPresentation';
 import { getInitials } from '../../profile/utils/format';
 import { CertificateModal, DonationCard, ImpactCard } from '../components';
 import { HistoryState } from '../hooks/useDonationHistory';
@@ -30,43 +30,48 @@ interface Props {
     onNavigateToProfile?: () => void;
 }
 
-async function openUrl(url: string) {
+async function openUrl(url: string, onError?: (message: string) => void) {
     try {
         await Linking.openURL(url);
     } catch {
+        onError?.('Could not open the document. Please try again.');
         Alert.alert('Could not open the link', 'Please try again later.');
     }
 }
 
 export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigateToProfile }: Props) {
-    const { colors } = useTheme();
     const { user } = useAuth();
-    const styles = useMemo(() => createStyles(colors), [colors]);
     const { data, loading, refreshing, error } = state;
+    const [documentError, setDocumentError] = useState('');
     const [downloading, setDownloading] = useState(false);
     const [certificateRecord, setCertificateRecord] = useState<DonationRecord | null>(null);
 
     const initials = user?.fullName?.trim() ? getInitials(user.fullName) : null;
 
     const handleViewCertificate = (record: DonationRecord) => {
+        setDocumentError('');
         // An official certificate link from the backend takes priority.
         if (record.certificateUrl) {
-            openUrl(record.certificateUrl);
+            openUrl(record.certificateUrl, setDocumentError);
             return;
         }
         setCertificateRecord(record);
     };
 
     const handleDownloadRecord = async () => {
+        if (downloading) return;
+        setDocumentError('');
         setDownloading(true);
         try {
             const url = await fetchDonorRecordUrl();
             if (!url) {
+                setDocumentError('Your official donor record will be available once it is generated.');
                 Alert.alert('Not available yet', 'Your official donor record will be available once it is generated.');
                 return;
             }
-            await openUrl(url);
+            await openUrl(url, setDocumentError);
         } catch (e) {
+            setDocumentError(e instanceof Error ? e.message : 'Could not download your donor record. Please try again.');
             Alert.alert('Download failed', e instanceof Error ? e.message : 'Please try again.');
         } finally {
             setDownloading(false);
@@ -76,7 +81,7 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
     return (
         <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
             <View style={styles.titleRow}>
-                <Text style={styles.title} maxFontSizeMultiplier={1.2}>History</Text>
+                <View style={styles.titleText}><Text style={styles.title} accessibilityRole="header">Donation History</Text><Text style={styles.subtitle}>Your recorded donations and documents</Text></View>
                 <TouchableOpacity
                     style={styles.avatar}
                     accessibilityRole="button"
@@ -102,11 +107,12 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
 
             {loading && !data ? (
                 <View style={styles.center}>
-                    <ActivityIndicator size="large" color={colors.primary} />
+                    <ActivityIndicator size="large" color={colors.primary} accessibilityLabel="Loading donation history" /><Text style={styles.loadingText}>Loading your donation history...</Text>
                 </View>
             ) : error && !data ? (
                 <View style={styles.center}>
-                    <Text style={styles.errorTitle} maxFontSizeMultiplier={1.2}>Could not load your history</Text>
+                    <Ionicons name="cloud-offline-outline" size={32} color={colors.primary} style={{ marginBottom: 16 }} />
+                    <Text style={styles.errorTitle} accessibilityRole="alert">Could not load your history</Text>
                     <Text style={styles.errorText} maxFontSizeMultiplier={1.2}>{error}</Text>
                     <Pressable style={styles.retry} onPress={state.reload} accessibilityRole="button">
                         <Text style={styles.retryText} maxFontSizeMultiplier={1.2}>Try again</Text>
@@ -120,41 +126,45 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
                         <RefreshControl refreshing={refreshing} onRefresh={state.refresh} tintColor={colors.primary} />
                     }
                 >
+                    {!!error && <View style={styles.refreshError}><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text><Pressable onPress={state.reload} accessibilityRole="button" style={styles.retry}><Text style={styles.retryText}>Try again</Text></Pressable></View>}
                     <ImpactCard summary={data.summary} />
 
                     <View style={styles.logHeader}>
-                        <Text style={styles.logTitle} maxFontSizeMultiplier={1.2}>DONATION LOG</Text>
+                        <Text style={styles.logTitle} maxFontSizeMultiplier={1.2}>Donation records</Text>
                         <Text style={styles.logCount} maxFontSizeMultiplier={1.2}>{data.records.length} recorded</Text>
                     </View>
 
+                    {data.records.length > 0 && <Text style={styles.sortLabel}>Newest first</Text>}
                     {data.records.length === 0 ? (
                         <View style={styles.empty}>
-                            <Ionicons name="water-outline" size={36} color={colors.textMuted} />
+                            <View style={styles.emptyIcon}><Ionicons name="water-outline" size={28} color={colors.primary} /></View>
                             <Text style={styles.emptyTitle} maxFontSizeMultiplier={1.2}>No donations recorded yet</Text>
                             <Text style={styles.emptyText} maxFontSizeMultiplier={1.2}>
                                 Your verified donations will appear here after you donate at a blood bank.
                             </Text>
                         </View>
                     ) : (
-                        data.records.map((record) => (
-                            <DonationCard key={record.id} record={record} onViewCertificate={handleViewCertificate} />
+                        data.records.map((record, index) => (
+                            <DonationCard key={record.id} record={record} isLast={index === data.records.length - 1} onViewCertificate={handleViewCertificate} />
                         ))
                     )}
 
+                    {!!documentError && <Text accessibilityRole="alert" style={styles.documentError}>{documentError}</Text>}
                     <Pressable
                         onPress={handleDownloadRecord}
                         disabled={downloading}
                         style={[styles.downloadButton, downloading && { opacity: 0.6 }]}
                         accessibilityRole="button"
                         accessibilityLabel="Download official donor record as PDF"
+                        accessibilityState={{ disabled: downloading, busy: downloading }}
                     >
                         {downloading ? (
-                            <ActivityIndicator color={colors.text} />
+                            <><ActivityIndicator color={colors.primary} /><Text accessibilityLiveRegion="polite" style={styles.downloadText}>Preparing donor record...</Text></>
                         ) : (
                             <>
-                                <Ionicons name="document-text-outline" size={20} color={colors.text} />
+                                <Ionicons name="document-text-outline" size={20} color={colors.primary} />
                                 <Text style={styles.downloadText} maxFontSizeMultiplier={1.2}>
-                                    Download Official Donor Record (PDF)
+                                    Download donor record (PDF)
                                 </Text>
                             </>
                         )}
@@ -193,74 +203,31 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
     );
 }
 
-const createStyles = (c: ColorPalette) =>
-    StyleSheet.create({
-        safe: { flex: 1, backgroundColor: c.background },
-        titleRow: {
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingHorizontal: 18,
-            paddingTop: 8,
-            paddingBottom: 12,
-        },
-        title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, color: c.text },
-        avatar: {
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: c.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-        },
-        avatarText: { color: c.onPrimary, fontWeight: '700', fontSize: 16, letterSpacing: 0.5 },
-        content: { paddingHorizontal: 18, paddingBottom: 28, gap: 14 },
-        center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-        errorTitle: { fontSize: 18, fontWeight: '700', color: c.text, marginBottom: 6 },
-        errorText: { fontSize: 14, color: c.textMuted, textAlign: 'center', marginBottom: 16 },
-        retry: { backgroundColor: c.primary, borderRadius: 14, paddingHorizontal: 24, paddingVertical: 12 },
-        retryText: { color: c.onPrimary, fontWeight: '700' },
-        logHeader: {
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginTop: 8,
-            paddingHorizontal: 4,
-        },
-        logTitle: { fontSize: 14, fontWeight: '800', color: c.text, letterSpacing: 0.5 },
-        logCount: { fontSize: 13, color: c.textMuted },
-        empty: {
-            alignItems: 'center',
-            backgroundColor: c.card,
-            borderRadius: 18,
-            borderWidth: 1,
-            borderColor: c.border,
-            padding: 24,
-            gap: 8,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.04,
-            shadowRadius: 2,
-            elevation: 1,
-        },
-        emptyTitle: { fontSize: 16, fontWeight: '700', color: c.text },
-        emptyText: { fontSize: 14, color: c.textMuted, textAlign: 'center' },
-        downloadButton: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            backgroundColor: c.card,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: c.border,
-            height: 52,
-            marginTop: 4,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.04,
-            shadowRadius: 2,
-            elevation: 1,
-        },
-        downloadText: { fontSize: 14, fontWeight: '700', color: c.text },
-    });
+const styles = StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.background },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 22, width: '100%', maxWidth: 640, alignSelf: 'center' },
+    titleText: { flex: 1, minWidth: 0 },
+    title: { fontSize: 25, lineHeight: 33, fontWeight: '600', color: colors.text },
+    subtitle: { fontSize: 13, lineHeight: 20, color: colors.textMuted, marginTop: 4 },
+    avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+    avatarText: { color: colors.onPrimary, fontWeight: '600', fontSize: 16 },
+    content: { paddingHorizontal: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center', flexGrow: 1 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+    loadingText: { fontSize: 14, lineHeight: 22, color: colors.textMuted, marginTop: 16 },
+    errorTitle: { fontSize: 18, fontWeight: '600', color: colors.text, marginBottom: 6, textAlign: 'center' },
+    errorText: { fontSize: 14, lineHeight: 22, color: colors.textMuted, textAlign: 'center', marginBottom: 16 },
+    retry: { backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 14 },
+    retryText: { color: colors.onPrimary, fontWeight: '600' },
+    refreshError: { padding: 16, alignItems: 'center', marginBottom: 16 },
+    logHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginTop: 30 },
+    logTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text },
+    logCount: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
+    sortLabel: { fontSize: 12, lineHeight: 18, color: colors.textMuted, marginTop: 5, marginBottom: 24 },
+    empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 40, gap: 10 },
+    emptyIcon: { backgroundColor: colors.primarySoft, width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+    emptyTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text, textAlign: 'center' },
+    emptyText: { fontSize: 14, lineHeight: 22, color: colors.textMuted, textAlign: 'center' },
+    documentError: { color: colors.danger, fontSize: 13, lineHeight: 21, marginBottom: 12 },
+    downloadButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.border, minHeight: 52, padding: 14, marginTop: 10 },
+    downloadText: { fontSize: 14, lineHeight: 21, fontWeight: '600', color: colors.primary, flexShrink: 1 },
+});
