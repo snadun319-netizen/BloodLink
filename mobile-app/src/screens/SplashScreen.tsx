@@ -1,15 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Image,
   Animated,
-  TouchableOpacity,
-  StatusBar,
+  Image,
   Platform,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { borders, dimensions, radii, spacing, typography, uiColors as c } from '../theme/tokens';
 
 interface SplashScreenProps {
   onFinish?: () => void;
@@ -20,7 +21,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    // Progress bar fill animation
     const progress = Animated.timing(progressAnim, {
       toValue: 0.85,
       duration: 1800,
@@ -28,7 +28,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
     });
     progress.start();
 
-    // Subtle gentle pulse
     const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
@@ -45,7 +44,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
     );
     pulse.start();
 
-    // Auto advance after 2.5s if not manually clicked
     const timer = setTimeout(() => {
       if (onFinish) onFinish();
     }, 2500);
@@ -63,119 +61,111 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   });
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#C5162E" />
-      <TouchableOpacity
-        style={styles.content}
-        activeOpacity={0.95}
+    <SafeAreaView style={s.root}>
+      <StatusBar barStyle="dark-content" backgroundColor={c.surface} />
+      <Pressable
+        style={s.pressable}
         onPress={onFinish}
+        accessibilityRole="button"
+        accessibilityLabel="Continue to BloodLink"
       >
-        <View style={styles.centerContainer}>
-          {/* Logo Card with glow */}
-          <Animated.View style={[styles.logoCard, { transform: [{ scale: pulseAnim }] }]}>
-            <Image
-              source={require('../../assets/images/logo.png')}
-              style={styles.logoImage}
-              resizeMode="contain"
-            />
-          </Animated.View>
+        <View style={s.content}>
+          <View style={s.center}>
+            <Animated.View style={[s.logoCard, { transform: [{ scale: pulseAnim }] }]}>
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={s.logoImage}
+                resizeMode="contain"
+                accessible={false}
+              />
+            </Animated.View>
 
-          {/* App Name */}
-          <Text style={styles.appName}>BloodLink</Text>
-          <Text style={styles.tagline}>SMART BLOOD DONATION</Text>
+            <Text accessibilityRole="header" style={s.appName}>BloodLink</Text>
+            <Text style={s.tagline}>Smart blood donation</Text>
 
-          {/* Progress Bar */}
-          <View style={styles.progressBarTrack}>
-            <Animated.View style={[styles.progressBarFill, { width: progressWidth }]} />
+            <View
+              style={s.progressTrack}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Loading BloodLink"
+            >
+              <Animated.View style={[s.progressFill, { width: progressWidth }]} />
+            </View>
+          </View>
+
+          <View style={s.footer}>
+            <Text style={s.footerText}>Sri Lanka</Text>
           </View>
         </View>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <View style={styles.homeIndicator} />
-          <Text style={styles.footerText}>SRI LANKA · 2026</Text>
-        </View>
-      </TouchableOpacity>
+      </Pressable>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
+const s = StyleSheet.create({
+  root: {
     flex: 1,
-    backgroundColor: '#C5162E',
+    backgroundColor: c.surface,
+  },
+  pressable: {
+    flex: 1,
   },
   content: {
     flex: 1,
+    width: '100%',
+    maxWidth: dimensions.dialog,
+    alignSelf: 'center',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 24,
+    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.xxl,
   },
-  centerContainer: {
+  center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    gap: spacing.sm,
   },
   logoCard: {
-    width: 96,
-    height: 96,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    width: 88,
+    height: 88,
+    borderRadius: radii.panel,
+    backgroundColor: c.soft,
+    borderWidth: borders.regular,
+    borderColor: c.divider,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    elevation: 10,
-    marginBottom: 20,
+    marginBottom: spacing.md,
   },
   logoImage: {
-    width: 60,
-    height: 60,
+    width: 52,
+    height: 52,
   },
   appName: {
-    fontSize: 34,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
-    marginBottom: 6,
+    ...typography.title,
+    color: c.burgundy,
   },
   tagline: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 2.2,
-    opacity: 0.9,
-    marginBottom: 32,
+    ...typography.body,
+    color: c.textSecondary,
+    marginBottom: spacing.xl,
   },
-  progressBarTrack: {
-    width: 150,
-    height: 4.5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+  progressTrack: {
+    width: 160,
+    height: 4,
+    borderRadius: radii.pill,
+    backgroundColor: c.divider,
     overflow: 'hidden',
   },
-  progressBarFill: {
+  progressFill: {
     height: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 3,
+    backgroundColor: c.crimson,
+    borderRadius: radii.pill,
   },
   footer: {
-    alignItems: 'center',
-    paddingBottom: 8,
-  },
-  homeIndicator: {
-    width: 48,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-    marginBottom: 16,
+    paddingBottom: spacing.sm,
   },
   footerText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.75)',
-    letterSpacing: 1.6,
+    ...typography.caption,
+    color: c.textSecondary,
   },
 });

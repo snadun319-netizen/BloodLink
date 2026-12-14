@@ -4,6 +4,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
   ReactNode,
 } from "react";
 import * as SecureStore from "expo-secure-store";
@@ -129,6 +130,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const sessionVersion = useRef(0);
+  const signedOut = useRef(false);
 
   const isAuthenticated = user !== null;
 
@@ -138,6 +141,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       getAccessToken: () => storage.get(ACCESS_TOKEN_KEY),
       getRefreshToken: () => storage.get(REFRESH_TOKEN_KEY),
       onTokenRefreshed: async (accessToken, refreshToken) => {
+        if (signedOut.current) return;
         await storage.set(ACCESS_TOKEN_KEY, accessToken);
         await storage.set(REFRESH_TOKEN_KEY, refreshToken);
       },
@@ -153,6 +157,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // ─── Session Restoration ────────────────────────────────────────────────
   const restoreSession = async () => {
+    const version = sessionVersion.current;
     try {
       const accessToken = await storage.get(ACCESS_TOKEN_KEY);
       if (!accessToken) {
@@ -162,7 +167,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       // Try to fetch user profile
       const userData = await getMe();
-      setUser(userData);
+      if (version === sessionVersion.current) setUser(userData);
     } catch (err) {
       if (err instanceof ApiClientError && [401, 403].includes(err.status)) {
         await storage.remove(ACCESS_TOKEN_KEY);
@@ -182,6 +187,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setIsLoading(true);
       try {
         const response = await loginWithEmail(email, password);
+        signedOut.current = false;
         await storage.set(ACCESS_TOKEN_KEY, response.accessToken);
         await storage.set(REFRESH_TOKEN_KEY, response.refreshToken);
         setUser(response.user);
@@ -206,6 +212,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setIsLoading(true);
       try {
         const response = await loginWithPhone(phone, password);
+        signedOut.current = false;
         await storage.set(ACCESS_TOKEN_KEY, response.accessToken);
         await storage.set(REFRESH_TOKEN_KEY, response.refreshToken);
         setUser(response.user);
@@ -229,6 +236,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setIsLoading(true);
     try {
       const response = await registerDonor(data);
+      signedOut.current = false;
       await storage.set(ACCESS_TOKEN_KEY, response.accessToken);
       await storage.set(REFRESH_TOKEN_KEY, response.refreshToken);
       setUser(response.user);
@@ -246,17 +254,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // ─── Sign Out ───────────────────────────────────────────────────────────
   const handleSignOut = useCallback(async () => {
-    try {
-      const refreshToken = await storage.get(REFRESH_TOKEN_KEY);
-      if (refreshToken) {
-        await logoutApi(refreshToken).catch(() => {});
-      }
-    } finally {
-      await storage.remove(ACCESS_TOKEN_KEY);
-      await storage.remove(REFRESH_TOKEN_KEY);
-      setUser(null);
-      setError(null);
-    }
+    const refreshToken = await storage.get(REFRESH_TOKEN_KEY);
+    signedOut.current = true;
+    sessionVersion.current += 1;
+    // Clear the device session before navigating, independently of network health.
+    await Promise.all([
+      storage.remove(ACCESS_TOKEN_KEY),
+      storage.remove(REFRESH_TOKEN_KEY),
+    ]);
+    setUser(null);
+    setError(null);
+    if (refreshToken) void logoutApi(refreshToken).catch(() => {});
   }, []);
 
   // ─── OTP Actions ────────────────────────────────────────────────────────
@@ -362,9 +370,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // ─── Refresh User ───────────────────────────────────────────────────────
   const refreshUser = useCallback(async () => {
+    const version = sessionVersion.current;
     try {
       const userData = await getMe();
-      setUser(userData);
+      if (version === sessionVersion.current && !signedOut.current) setUser(userData);
     } catch {
       // Silently fail — user will see stale data
     }

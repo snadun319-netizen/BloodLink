@@ -1,14 +1,16 @@
 import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   Image,
-  TouchableOpacity,
+  ScrollView,
   StatusBar,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
+import { AppButton, AppStatusBadge } from '../components/ui';
+import { borders, dimensions, radii, spacing, typography, uiColors as c } from '../theme/tokens';
 
 interface WelcomeSelectionScreenProps {
   onGetStarted: () => void;
@@ -20,146 +22,137 @@ export const WelcomeSelectionScreen: React.FC<WelcomeSelectionScreenProps> = ({
   onLogIn,
 }) => {
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+    <SafeAreaView style={s.root}>
+      <StatusBar barStyle="dark-content" backgroundColor={c.surface} />
+      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+        <View style={s.content}>
+          <View style={s.brandRow}>
+            <View style={s.brand}>
+              <Ionicons name="water" size={24} color={c.crimson} />
+              <Text style={s.brandText}>BloodLink</Text>
+            </View>
+            <AppStatusBadge label="Sri Lanka" tone="neutral" />
+          </View>
 
-      {/* Top Banner section */}
-      <SafeAreaView style={styles.topSection} edges={['top', 'left', 'right']}>
-        <View style={styles.logoCard}>
-          <Image
-            source={require('../../assets/images/logo.png')}
-            style={styles.logoImage}
-            resizeMode="contain"
-          />
-        </View>
+          <View style={s.hero}>
+            <View style={s.logoPanel}>
+              <View style={s.logoCard}>
+                <Image
+                  source={require('../../assets/images/logo.png')}
+                  style={s.logoImage}
+                  resizeMode="contain"
+                  accessible={false}
+                />
+              </View>
+              <Text style={s.panelLabel}>Smart blood donation</Text>
+            </View>
 
-        <Text style={styles.appName}>BloodLink</Text>
-        <Text style={styles.tagline}>SMART BLOOD DONATION</Text>
-      </SafeAreaView>
+            <View style={s.heading}>
+              <Text accessibilityRole="header" style={s.title}>
+                Connect with verified blood requests near you
+              </Text>
+              <Text style={s.description}>
+                Your smart assistant for life-saving connections with verified hospitals and blood banks.
+              </Text>
+            </View>
+          </View>
 
-      {/* Bottom Action section */}
-      <SafeAreaView style={styles.bottomSection} edges={['bottom', 'left', 'right']}>
-        <View style={styles.contentWrap}>
-          <Text style={styles.description}>
-            Your smart assistant for life-saving connections.
-          </Text>
-
-          <View style={styles.buttonGroup}>
-            <TouchableOpacity
-              style={styles.primaryButton}
-              activeOpacity={0.85}
+          <View style={s.actions}>
+            <AppButton
+              label="Get Started"
+              variant="primary"
               onPress={onGetStarted}
-            >
-              <Text style={styles.primaryButtonText}>Get Started</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              activeOpacity={0.85}
+            />
+            <AppButton
+              label="Log In"
+              variant="outlined"
               onPress={onLogIn}
-            >
-              <Text style={styles.secondaryButtonText}>Log In</Text>
-            </TouchableOpacity>
+            />
           </View>
         </View>
-      </SafeAreaView>
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
+const s = StyleSheet.create({
+  root: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
-  topSection: {
-    flex: 1.25,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.xxl,
+    paddingBottom: spacing.section,
+  },
+  content: {
+    flex: 1,
+    width: '100%',
+    maxWidth: dimensions.dialog,
+    alignSelf: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xxl,
+  },
+  brandRow: {
+    minHeight: dimensions.control + spacing.md * 2,
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+  },
+  brand: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  brandText: {
+    ...typography.section,
+    color: c.burgundy,
+  },
+  hero: {
+    gap: spacing.xxl,
+  },
+  logoPanel: {
+    backgroundColor: c.background,
+    borderWidth: borders.regular,
+    borderColor: c.divider,
+    borderRadius: radii.panel,
+    paddingVertical: spacing.section,
+    paddingHorizontal: spacing.xl,
+    alignItems: 'center',
+    gap: spacing.md,
   },
   logoCard: {
-    width: 92,
-    height: 92,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    width: 80,
+    height: 80,
+    borderRadius: radii.panel,
+    backgroundColor: c.surface,
+    borderWidth: borders.regular,
+    borderColor: c.divider,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    elevation: 8,
-    marginBottom: 18,
   },
   logoImage: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
   },
-  appName: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
-    marginBottom: 6,
+  panelLabel: {
+    ...typography.label,
+    color: c.burgundy,
   },
-  tagline: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 2,
-    opacity: 0.9,
+  heading: {
+    gap: spacing.sm,
   },
-  bottomSection: {
-    flex: 0.95,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
-  },
-  contentWrap: {
-    width: '100%',
-    alignItems: 'center',
+  title: {
+    ...typography.title,
+    color: c.text,
   },
   description: {
-    fontSize: 15,
-    color: '#475569',
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 36,
-    paddingHorizontal: 16,
-    fontWeight: '500',
+    ...typography.body,
+    color: c.textSecondary,
   },
-  buttonGroup: {
-    width: '100%',
-    gap: 12,
-  },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    height: 52,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    backgroundColor: '#FFFFFF',
-    height: 52,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-  },
-  secondaryButtonText: {
-    color: '#1E293B',
-    fontSize: 16,
-    fontWeight: '700',
+  actions: {
+    gap: spacing.md,
+    paddingTop: spacing.md,
   },
 });

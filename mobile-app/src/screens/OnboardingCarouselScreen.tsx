@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   Image,
-  TouchableOpacity,
+  Pressable,
+  ScrollView,
   StatusBar,
-  Dimensions,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../theme/colors';
-
-const { width } = Dimensions.get('window');
+import { Ionicons } from '@expo/vector-icons';
+import { AppButton, AppStatusBadge } from '../components/ui';
+import { borders, dimensions, radii, spacing, typography, uiColors as c } from '../theme/tokens';
 
 interface OnboardingCarouselScreenProps {
   onComplete: () => void;
@@ -22,7 +22,7 @@ const slides = [
   {
     id: 1,
     tag: 'Smart Matching',
-    title: 'Your donation\nreaches who needs\nit most',
+    title: 'Your donation reaches who needs it most',
     description:
       'BloodLink privately matches you with blood requests from verified hospitals near you.',
     image: require('../../assets/images/onboarding1.jpg'),
@@ -31,7 +31,7 @@ const slides = [
   {
     id: 2,
     tag: 'Verified & Secure',
-    title: 'Every request\ncomes from a\nverified hospital',
+    title: 'Every request comes from a verified hospital',
     description:
       'All institutions are administrator-verified before they can create blood requests on BloodLink.',
     image: require('../../assets/images/onboarding2.jpg'),
@@ -40,7 +40,7 @@ const slides = [
   {
     id: 3,
     tag: 'Privacy First',
-    title: 'Your location\nis always \nprotected',
+    title: 'Your location is always protected',
     description:
       'Hospitals never see your exact location. Only your approximate distance and availability are shared.',
     image: require('../../assets/images/onboarding3.jpg'),
@@ -62,210 +62,177 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
     }
   };
 
+  const handleBack = () => {
+    if (currentIndex > 0) {
+      setCurrentIndex((prev) => prev - 1);
+    }
+  };
+
   const currentSlide = slides[currentIndex];
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-
-      {/* Top Header Logo */}
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <Image
-            source={require('../../assets/images/logo.png')}
-            style={styles.headerLogo}
-            resizeMode="contain"
-          />
-          <Text style={styles.brandName}>BloodLink</Text>
-        </View>
-      </View>
-
-      {/* Main Content */}
-      <View style={styles.content}>
-        {/* Visual Image */}
-        <View style={styles.imageContainer}>
-          <Image
-            source={currentSlide.image}
-            style={styles.slideImage}
-            resizeMode="cover"
-          />
-        </View>
-
-        {/* Text information */}
-        <View style={styles.textContainer}>
-          <View style={styles.tagBadge}>
-            <Text style={styles.tagText}>{currentSlide.tag}</Text>
+    <SafeAreaView style={s.root}>
+      <StatusBar barStyle="dark-content" backgroundColor={c.surface} />
+      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+        <View style={s.content}>
+          <View style={s.brandRow}>
+            <View style={s.brand}>
+              <Ionicons name="water" size={24} color={c.crimson} />
+              <Text style={s.brandText}>BloodLink</Text>
+            </View>
+            {currentIndex > 0 && (
+              <AppButton
+                label="Back"
+                variant="text"
+                onPress={handleBack}
+                icon={color => <Ionicons name="arrow-back" size={18} color={color} />}
+              />
+            )}
           </View>
 
-          <Text style={styles.title}>{currentSlide.title}</Text>
+          <View style={s.slideBody}>
+            <View style={s.imageFrame}>
+              <Image
+                source={currentSlide.image}
+                style={s.slideImage}
+                resizeMode="cover"
+                accessible={false}
+              />
+            </View>
 
-          <Text style={styles.description}>{currentSlide.description}</Text>
+            <View style={s.textBlock}>
+              <AppStatusBadge label={currentSlide.tag} tone="info" />
+              <Text accessibilityRole="header" style={s.title}>
+                {currentSlide.title}
+              </Text>
+              <Text style={s.description}>{currentSlide.description}</Text>
+            </View>
 
-          {/* Carousel dots */}
-          <View style={styles.dotsRow}>
-            {slides.map((_, index) => {
-              const isActive = index === currentIndex;
-              return (
-                <TouchableOpacity
-                  key={index}
-                  onPress={() => setCurrentIndex(index)}
-                  activeOpacity={0.7}
-                  style={[
-                    styles.dot,
-                    isActive ? styles.activeDot : styles.inactiveDot,
-                  ]}
-                />
-              );
-            })}
+            <View style={s.dotsRow} accessibilityRole="tablist" accessibilityLabel="Onboarding slides">
+              {slides.map((slide, index) => {
+                const isActive = index === currentIndex;
+                return (
+                  <Pressable
+                    key={slide.id}
+                    onPress={() => setCurrentIndex(index)}
+                    accessibilityRole="tab"
+                    accessibilityLabel={`Slide ${index + 1} of ${slides.length}: ${slide.tag}`}
+                    accessibilityState={{ selected: isActive }}
+                    style={s.dotTouch}
+                  >
+                    <View style={[s.dot, isActive ? s.activeDot : s.inactiveDot]} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={s.actions}>
+            <AppButton
+              label={currentSlide.buttonText}
+              variant="primary"
+              onPress={handleNext}
+            />
+            <AppButton
+              label="Already have an account? Sign in"
+              variant="text"
+              onPress={onSignIn}
+            />
           </View>
         </View>
-      </View>
-
-      {/* Bottom Action Area */}
-      <View style={styles.bottomArea}>
-        <TouchableOpacity
-          style={styles.primaryButton}
-          activeOpacity={0.85}
-          onPress={handleNext}
-        >
-          <Text style={styles.primaryButtonText}>{currentSlide.buttonText}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.signInLink}
-          activeOpacity={0.7}
-          onPress={onSignIn}
-        >
-          <Text style={styles.signInText}>
-            Already have account? <Text style={styles.signInHighlight}>Sign In</Text>
-          </Text>
-        </TouchableOpacity>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
+const s = StyleSheet.create({
+  root: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.surface,
   },
-  header: {
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 8,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerLogo: {
-    width: 22,
-    height: 22,
-  },
-  brandName: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.xxl,
+    paddingBottom: spacing.section,
   },
   content: {
     flex: 1,
-    paddingHorizontal: 24,
-    justifyContent: 'center',
-  },
-  imageContainer: {
     width: '100%',
-    height: width * 0.58,
-    borderRadius: 18,
+    maxWidth: dimensions.dialog,
+    alignSelf: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xl,
+  },
+  brandRow: {
+    minHeight: dimensions.control + spacing.md * 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+  },
+  brand: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  brandText: {
+    ...typography.section,
+    color: c.burgundy,
+  },
+  slideBody: {
+    gap: spacing.xl,
+  },
+  imageFrame: {
+    width: '100%',
+    aspectRatio: 16 / 10,
+    maxHeight: 260,
+    borderRadius: radii.panel,
     overflow: 'hidden',
-    backgroundColor: '#F1F5F9',
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
+    backgroundColor: c.background,
+    borderWidth: borders.regular,
+    borderColor: c.divider,
   },
   slideImage: {
     width: '100%',
     height: '100%',
   },
-  textContainer: {
+  textBlock: {
+    gap: spacing.md,
     alignItems: 'flex-start',
   },
-  tagBadge: {
-    backgroundColor: colors.primaryBadgeBg,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-    marginBottom: 12,
-  },
-  tagText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.primaryBadgeText,
-  },
   title: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#0F172A',
-    lineHeight: 32,
-    letterSpacing: -0.4,
-    marginBottom: 12,
+    ...typography.title,
+    color: c.text,
   },
   description: {
-    fontSize: 13,
-    color: '#64748B',
-    lineHeight: 20,
-    marginBottom: 20,
+    ...typography.body,
+    color: c.textSecondary,
   },
   dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.xs,
   },
-  dot: {
-    height: 5,
-    borderRadius: 2.5,
-  },
-  activeDot: {
-    width: 20,
-    backgroundColor: colors.primary,
-  },
-  inactiveDot: {
-    width: 6,
-    backgroundColor: '#E2E8F0',
-  },
-  bottomArea: {
-    paddingHorizontal: 24,
-    paddingBottom: 24,
-    paddingTop: 8,
-  },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    height: 52,
-    borderRadius: 14,
+  dotTouch: {
+    minHeight: dimensions.touch,
+    minWidth: 28,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 14,
   },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
+  dot: {
+    height: 6,
+    borderRadius: radii.pill,
   },
-  signInLink: {
-    alignItems: 'center',
-    paddingVertical: 6,
+  activeDot: {
+    width: 24,
+    backgroundColor: c.crimson,
   },
-  signInText: {
-    fontSize: 13,
-    color: '#64748B',
+  inactiveDot: {
+    width: 8,
+    backgroundColor: c.divider,
   },
-  signInHighlight: {
-    color: colors.primary,
-    fontWeight: '700',
+  actions: {
+    gap: spacing.sm,
+    paddingTop: spacing.md,
   },
 });

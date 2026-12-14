@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -22,7 +22,8 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { DevScreenPicker } from './src/components/DevScreenPicker';
 import { ScreenName, RegistrationData } from './src/types/navigation';
 import ProfileFlow from './src/profile/ProfileFlow';
-import { AuthProvider } from './src/context/AuthContext';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { AppLoadingState } from './src/components/ui';
 import { DonorActivityProvider } from './src/context/DonorActivityContext';
 import HistoryFlow from './src/history/HistoryFlow';
 import RequestsFlow from './src/requests/RequestsFlow';
@@ -30,6 +31,20 @@ import NotificationsFlow from './src/notifications/NotificationsFlow';
 import BanksFlow from './src/banks/BanksFlow';
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <DonorActivityProvider>
+          <AppContent />
+        </DonorActivityProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppContent() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [splashFinished, setSplashFinished] = useState(false);
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('Splash');
   const [homeTab, setHomeTab] = useState<DonorTab>('Home');
   const [isNewAccount, setIsNewAccount] = useState(true);
@@ -48,12 +63,21 @@ export default function App() {
     documentName: '',
   });
 
+  // Choose the entry route once, after both the splash and session restoration finish.
+  useEffect(() => {
+    if (currentScreen === 'Splash' && splashFinished && !isLoading) {
+      setCurrentScreen(isAuthenticated ? 'Home' : 'Welcome');
+      if (isAuthenticated) setIsNewAccount(false);
+    }
+  }, [currentScreen, splashFinished, isLoading, isAuthenticated]);
+
   const renderScreen = () => {
     switch (currentScreen) {
       case 'Splash':
+        if (splashFinished && isLoading) return <AppLoadingState label="Restoring your session…" />;
         return (
           <SplashScreen
-            onFinish={() => setCurrentScreen('Welcome')}
+            onFinish={() => setSplashFinished(true)}
           />
         );
 
@@ -309,28 +333,17 @@ export default function App() {
     }
   };
 
-  const isLightBackground =
-    currentScreen !== 'Splash' &&
-    currentScreen !== 'Welcome' &&
-    currentScreen !== 'Login';
-
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <DonorActivityProvider>
-        <View style={styles.container}>
-          <StatusBar style={isLightBackground ? 'dark' : 'light'} />
-          {renderScreen()}
+    <View style={styles.container}>
+      <StatusBar style="dark" />
+      {renderScreen()}
 
-          {/* Floating Screen Switcher for Testing and Review */}
-          {__DEV__ && process.env.EXPO_PUBLIC_SHOW_SCREEN_PICKER !== 'false' && <DevScreenPicker
-            currentScreen={currentScreen}
-            onSelectScreen={(screen) => setCurrentScreen(screen)}
-          />}
-        </View>
-        </DonorActivityProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+      {/* Floating Screen Switcher for Testing and Review */}
+      {__DEV__ && process.env.EXPO_PUBLIC_SHOW_SCREEN_PICKER !== 'false' && <DevScreenPicker
+        currentScreen={currentScreen}
+        onSelectScreen={(screen) => setCurrentScreen(screen)}
+      />}
+    </View>
   );
 }
 

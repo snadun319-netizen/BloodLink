@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
+    Modal,
     Platform,
     Pressable,
     RefreshControl,
@@ -46,6 +47,10 @@ export default function ProfileScreen({
     const [availabilityFeedback, setAvailabilityFeedback] = useState('');
     const [availabilityFailed, setAvailabilityFailed] = useState(false);
     const availabilityInFlight = useRef(false);
+    const [signOutVisible, setSignOutVisible] = useState(false);
+    const [signOutBusy, setSignOutBusy] = useState(false);
+    const [signOutError, setSignOutError] = useState('');
+    const signOutInFlight = useRef(false);
     const { profile, loading, refreshing, uploading, error } = state;
 
     const handleToggleAvailability = async (value: boolean) => {
@@ -95,17 +100,19 @@ export default function ProfileScreen({
         }
     };
 
-    const confirmSignOut = () => {
-        Alert.alert('Sign out', 'Do you want to sign out of BloodLink?', [
-            { text: 'Cancel', style: 'cancel' },
-            {
-                text: 'Sign out',
-                style: 'destructive',
-                onPress: () => {
-                    void onSignOut().catch(() => Alert.alert('Could not sign out', 'Please try again.'));
-                },
-            },
-        ]);
+    const confirmSignOut = async () => {
+        if (signOutInFlight.current) return;
+        signOutInFlight.current = true;
+        setSignOutBusy(true);
+        setSignOutError('');
+        try {
+            await onSignOut();
+        } catch {
+            setSignOutError('Could not sign out. Please try again.');
+        } finally {
+            signOutInFlight.current = false;
+            setSignOutBusy(false);
+        }
     };
 
     return (
@@ -205,7 +212,7 @@ export default function ProfileScreen({
                         <Text style={styles.caption}>Private to your account. Used to match nearby requests.</Text>
                     </View>
 
-                    <Pressable onPress={confirmSignOut} style={styles.signOut} accessibilityRole="button">
+                    <Pressable onPress={() => { setSignOutError(''); setSignOutVisible(true); }} style={styles.signOut} accessibilityRole="button" accessibilityLabel="Sign out">
                         <Ionicons name="log-out-outline" size={20} color={colors.text} />
                         <Text style={styles.signOutText}>Sign out</Text>
                     </Pressable>
@@ -215,6 +222,25 @@ export default function ProfileScreen({
                     </Text>
                 </ScrollView>
             ) : null}
+            <Modal visible={signOutVisible} transparent animationType="fade"
+                onRequestClose={() => { if (!signOutBusy) setSignOutVisible(false); }}>
+                <View style={styles.confirmBackdrop}>
+                    <View style={styles.confirmCard} accessibilityViewIsModal>
+                        <Text style={styles.sectionTitle}>Sign out of BloodLink?</Text>
+                        <Text style={styles.secondary}>You can sign in again whenever you need.</Text>
+                        {!!signOutError && <Text accessibilityRole="alert" style={styles.inlineError}>{signOutError}</Text>}
+                        <Pressable accessibilityRole="button" accessibilityLabel="Confirm sign out"
+                            accessibilityState={{ disabled: signOutBusy, busy: signOutBusy }}
+                            disabled={signOutBusy} onPress={confirmSignOut} style={styles.retry}>
+                            <Text style={styles.retryText}>{signOutBusy ? 'Signing out...' : 'Sign out'}</Text>
+                        </Pressable>
+                        <Pressable accessibilityRole="button" accessibilityLabel="Cancel sign out" disabled={signOutBusy}
+                            onPress={() => setSignOutVisible(false)} style={styles.signOut}>
+                            <Text style={styles.signOutText}>Cancel</Text>
+                        </Pressable>
+                    </View>
+                </View>
+            </Modal>
             <DonorBottomNav
                 activeTab="Profile"
                 colors={colors}
@@ -245,6 +271,8 @@ function EligibilitySection({ nextEligibleDate }: { nextEligibleDate?: string })
 }
 
 const styles = StyleSheet.create({
+    confirmBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+    confirmCard: { width: '100%', maxWidth: 400, backgroundColor: colors.background, borderRadius: 16, padding: 24, gap: 12 },
     safe: { flex: 1, backgroundColor: colors.background },
     titleRow: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 18, width: '100%', maxWidth: 600, alignSelf: 'center' },
     title: { fontSize: 24, lineHeight: 32, fontWeight: '600', color: colors.text },
