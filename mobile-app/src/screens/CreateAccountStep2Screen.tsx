@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
+import { AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
 import { AppButton } from '../components/ui';
 import { BLOOD_GROUPS, isSupportedBloodGroup } from '../utils/authValidation';
 import { spacing, typography, uiColors as c } from '../theme/tokens';
@@ -26,7 +26,7 @@ export function CreateAccountStep2Screen({ onBack, onContinue, onSignIn, initial
     <Text accessibilityLiveRegion="polite" style={s.text}>{selected ? `${selected} selected` : 'Select a blood group to continue.'}</Text>
     <Text style={styles.note}>Your selection does not replace blood-group verification.</Text>
     <AppButton label="Continue" disabled={!isSupportedBloodGroup(selected)} onPress={() => { if (isSupportedBloodGroup(selected)) onContinue(selected); }} />
-    <AppButton label="Already registered? Sign in" variant="text" onPress={onSignIn} />
+    <AuthFooterLink prompt="Already registered?" actionLabel="Sign in" onPress={onSignIn} />
   </AuthLayout>;
 }
 const styles = StyleSheet.create({ grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }, group: { width: '47%', flexGrow: 1, minHeight: 72 }, note: { ...typography.caption, color: c.textSecondary } });

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput } from 'react-native';
-import { AuthError, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
+import { AuthError, AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
 import { OtpInput } from '../components/auth/OtpInput';
 import { AppButton, AppStatusBadge } from '../components/ui';
 import { sendRegistrationOtp, verifyRegistrationOtp } from '../services/authService';
@@ -145,9 +145,9 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
       loading={isVerifying}
       disabled={isSending || !hasContactDetails}
       onPress={handleVerify} />
-    <AppButton
-      label="Already registered? Sign in"
-      variant="text"
+    <AuthFooterLink
+      prompt="Already registered?"
+      actionLabel="Sign in"
       disabled={busy}
       onPress={onSignIn} />
   </AuthLayout>;
