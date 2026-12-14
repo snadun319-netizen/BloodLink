@@ -9,6 +9,8 @@ import { spawn } from 'node:child_process';
 
 const live = process.env.MAPS_LIVE === '1';
 const profileCheck = process.argv.includes('--profile');
+const signOutCheck = process.argv.includes('--sign-out');
+let logoutMode = 'success', logoutCalls = 0;
 const activityCheck = process.argv.includes('--activity');
 let approved = false, accepted = false, donationRecorded = false, noticeRead = false, responseFailures = 1;
 let intervalRestricted = false;
@@ -82,6 +84,12 @@ try {
       const route = new URL(request.url).pathname.replace(/^\/api/, '');
       let response = {}, status = 200;
       if (request.method === 'OPTIONS') response = {};
+      else if (route === '/auth/logout') {
+        logoutCalls++;
+        assert.equal(JSON.parse(request.postData).refreshToken, 'qa-refresh');
+        if (logoutMode === 'stalled') return;
+        if (logoutMode === 'failed') { status = 503; response = { error: 'Unavailable' }; }
+      }
       else if (route === '/auth/login') response = { accessToken: 'qa-access', refreshToken: 'qa-refresh', user: { id: 1, role: 'donor', email: 'qa@example.test', status: 'active' } };
       else if (route === '/donors/banks') response = { banks, donorInitials: 'QA' };
       else if (route === '/requests/me') response = feed();
@@ -320,6 +328,29 @@ try {
     assert.ok(await evaluate('window.qaMaps.markers.at(-1).position.lat === 6.69 && window.qaMaps.markers.at(-1).position.lng === 80.41'), 'Saved home pin reloads');
     await shot('profile-home-location');
     console.log('PASS: Profile name save, visible failure, successful retry, account refresh and persistence across screen reloads');
+  }
+  if (signOutCheck) {
+    for (const mode of ['success', 'failed', 'stalled']) {
+      logoutMode = mode;
+      await click('Profile'); await wait('document.querySelector(\'[aria-label="Edit profile"]\')');
+      await click('Sign out'); await wait('document.body.innerText.includes("Sign out of BloodLink?")');
+      await click('Cancel sign out');
+      assert.equal(logoutCalls, ['success', 'failed', 'stalled'].indexOf(mode), 'Cancel does not log out');
+      assert.equal(await evaluate('localStorage.getItem("bloodlink_access_token")'), 'qa-access');
+      await click('Sign out'); await click('Confirm sign out');
+      await wait('document.body.innerText.includes("Log In")');
+      await delay(200);
+      assert.equal(await evaluate('localStorage.getItem("bloodlink_access_token")'), null);
+      assert.equal(await evaluate('localStorage.getItem("bloodlink_refresh_token")'), null);
+      await send('Page.reload'); await wait('document.body.innerText.includes("Log In")');
+      assert.equal(logoutCalls, ['success', 'failed', 'stalled'].indexOf(mode) + 1, 'One revocation attempt per sign-out');
+      if (mode !== 'stalled') {
+        await click('Log In'); await click('Email'); await wait('document.querySelector(\'[aria-label="Email address"]\')');
+        await fill('[aria-label="Email address"]', 'qa@example.test'); await fill('[aria-label="Password"]', 'MapTest123!'); await click('Sign In');
+        await wait('document.querySelector(\'[role="tab"][aria-label="Profile"]\')');
+      }
+    }
+    console.log('PASS: sign-out confirmation/cancel, token removal, reload, re-login, server failure and stalled server');
   }
   assert.deepEqual(errors, [], 'No browser exceptions');
   console.log(`PASS: ${live ? 'Live Google Maps' : 'Map SDK regression'}: saved pins, selection, exact directions, filters, empty-state recovery and responsive layouts`);

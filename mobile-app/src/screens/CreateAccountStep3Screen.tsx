@@ -1,30 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  StatusBar,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Header } from '../components/Header';
-import { StepIndicator } from '../components/StepIndicator';
-import { CheckIcon } from '../components/Icons';
-import { colors } from '../theme/colors';
+import { Text, TextInput } from 'react-native';
+import { AuthError, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
+import { OtpInput } from '../components/auth/OtpInput';
+import { AppButton, AppStatusBadge } from '../components/ui';
 import { sendRegistrationOtp, verifyRegistrationOtp } from '../services/authService';
 import { normalizeSriLankanMobile } from '../utils/phone';
-import {
-  maskRegistrationEmail,
-  registrationCodeIsCurrent,
-  registrationProofIsCurrent,
-  registrationResendSeconds,
-} from '../utils/registration';
-
+import { maskRegistrationEmail, registrationCodeIsCurrent, registrationProofIsCurrent, registrationResendSeconds } from '../utils/registration';
 interface CreateAccountStep3ScreenProps {
   onBack: () => void;
   onContinue: (registrationToken: string, email: string) => void;
@@ -135,117 +116,39 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
     }
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-      <Header title="Create Account" onBack={onBack} />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-          <Text style={styles.title}>Account Verification</Text>
-          <Text style={styles.subtitle}>
-            {verified ? 'Verification complete. Continue to finish creating your account.' : 'Enter your 6-digit verification code to finish setting up your account.'}
-          </Text>
-          <StepIndicator currentStep={3} totalSteps={4} />
-
-          <View style={styles.contactSummary}>
-            <Text style={styles.contactLabel}>Verification email</Text>
-            <Text style={styles.contactValue}>{maskRegistrationEmail(cleanEmail)}</Text>
-          </View>
-
-          {!hasContactDetails && (
-            <Text style={styles.errorText} accessibilityRole="alert">Add your email and mobile number in Personal Details first.</Text>
-          )}
-          {errorMessage && <View style={styles.errorBanner}><Text style={styles.errorText} accessibilityRole="alert">{errorMessage}</Text></View>}
-
-          {verified ? (
-            <View style={styles.verifiedCard}>
-              <CheckIcon size={20} color={colors.success} />
-              <Text style={styles.verifiedText}>Account verification complete</Text>
-            </View>
-          ) : (
-            <>
-              <TouchableOpacity style={styles.otpRow} activeOpacity={1} onPress={() => inputRef.current?.focus()} accessible={false}>
-                {Array.from({ length: 6 }, (_, index) => (
-                  <View key={index} style={[styles.otpBox, code[index] ? styles.otpBoxFilled : null, hasSentCode && index === Math.min(code.length, 5) ? styles.otpBoxActive : null, errorMessage ? styles.otpBoxError : null]}>
-                    <Text style={styles.otpDigit} accessible={false}>{code[index] || ''}</Text>
-                  </View>
-                ))}
-                <TextInput
-                  ref={inputRef}
-                  style={styles.codeInput}
-                  value={code}
-                  onChangeText={(value) => { setCode(value.replace(/[^0-9]/g, '').slice(0, 6)); setErrorMessage(null); }}
-                  keyboardType="number-pad"
-                  textContentType="oneTimeCode"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  caretHidden
-                  autoCorrect={false}
-                  accessibilityLabel="Six digit account verification code"
-                  editable={hasSentCode && !busy}
-                  onSubmitEditing={handleVerify}
-                />
-              </TouchableOpacity>
-              <View style={styles.resendRow}>
-                {isSending ? (
-                  <><ActivityIndicator size="small" color={colors.primary} /><Text style={styles.resendPrompt}>Sending your code...</Text></>
-                ) : (
-                  <>
-                    <Text style={styles.resendPrompt}>{hasSentCode ? "Didn't receive code?" : 'Need a code?'}</Text>
-                    <TouchableOpacity disabled={!hasContactDetails || busy || resendSeconds > 0} onPress={handleSendCode} style={styles.resendButton} accessibilityRole="button">
-                      <Text style={[styles.linkText, (!hasContactDetails || busy || resendSeconds > 0) && styles.muted]}>
-                        {resendSeconds > 0 ? 'Resend in ' + resendSeconds + 's' : hasSentCode ? 'Resend OTP' : 'Send code'}
-                      </Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-              </View>
-            </>
-          )}
-        </ScrollView>
-
-        <View style={styles.footer}>
-          <TouchableOpacity style={[styles.primaryButton, (busy || !hasContactDetails || (!verified && (!hasSentCode || code.length !== 6))) && styles.disabled]} onPress={handleVerify} disabled={busy || !hasContactDetails || (!verified && (!hasSentCode || code.length !== 6))} activeOpacity={0.85}>
-            {isVerifying ? <ActivityIndicator color={colors.textWhite} /> : <Text style={styles.primaryButtonText}>{verified ? 'Continue' : 'Verify & Continue'}</Text>}
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.signInLink} activeOpacity={0.7} onPress={onSignIn}>
-            <Text style={styles.signInText}>Already have an account? <Text style={styles.linkText}>Sign In</Text></Text>
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
+  return <AuthLayout
+    title="Verify your email"
+    description={verified ? 'Your email is verified. Continue to secure your account.' : `Enter the six-digit code sent to ${maskRegistrationEmail(cleanEmail)}.`}
+    onBack={busy ? undefined : onBack}
+    step={3}>
+    {verified ? <AppStatusBadge label="Email verified" tone="success" /> : <>
+      <OtpInput
+        ref={inputRef}
+        value={code}
+        onChangeText={value => {
+          setCode(value);
+          setErrorMessage(null);
+        }}
+        disabled={busy || !hasSentCode}
+        onSubmit={handleVerify} />
+      <Text accessibilityLiveRegion="polite" style={s.text}>{isSending ? 'Sending your code…' : hasSentCode ? 'Check your inbox or spam folder.' : sentAt ? 'Your code has expired. Request a new code below.' : 'Request a code to verify your email.'}</Text>
+      <AppButton
+        label={resendSeconds > 0 ? `Resend in ${resendSeconds}s` : 'Resend code'}
+        variant="text"
+        disabled={busy || resendSeconds > 0 || !hasContactDetails}
+        onPress={handleSendCode} />
+    </>}
+    <AuthError message={errorMessage} />
+    {!hasContactDetails && <AuthError message="Go back and complete your email and mobile number." />}
+    <AppButton
+      label={verified ? 'Continue' : 'Verify email'}
+      loading={isVerifying}
+      disabled={isSending || !hasContactDetails}
+      onPress={handleVerify} />
+    <AppButton
+      label="Already registered? Sign in"
+      variant="text"
+      disabled={busy}
+      onPress={onSignIn} />
+  </AuthLayout>;
 };
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
-  content: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 20 },
-  title: { fontSize: 24, fontWeight: '800', color: colors.textPrimary, marginBottom: 6, letterSpacing: -0.3 },
-  subtitle: { fontSize: 13, color: '#64748B', lineHeight: 18, marginBottom: 10 },
-  contactSummary: { marginTop: 16, marginBottom: 8 },
-  contactLabel: { fontSize: 12, color: '#64748B', marginBottom: 4 },
-  contactValue: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-  linkText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
-  errorBanner: { backgroundColor: '#FFF1F2', borderRadius: 8, padding: 10, marginTop: 8 },
-  errorText: { color: colors.primary, fontSize: 12, lineHeight: 18 },
-  otpRow: { position: 'relative', flexDirection: 'row', gap: 6, marginTop: 16, marginBottom: 16 },
-  otpBox: { flex: 1, height: 54, borderRadius: 12, backgroundColor: '#F8FAFC', borderWidth: 1.5, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
-  otpDigit: { fontSize: 22, fontWeight: '700', color: colors.textPrimary },
-  otpBoxFilled: { borderColor: '#94A3B8', backgroundColor: colors.background },
-  otpBoxActive: { borderColor: colors.primary, backgroundColor: colors.background },
-  otpBoxError: { borderColor: colors.primary },
-  codeInput: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0.02, color: 'transparent', fontSize: 22 },
-  resendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6 },
-  resendPrompt: { fontSize: 13, color: '#64748B' },
-  resendButton: { minHeight: 44, justifyContent: 'center' },
-  muted: { color: '#94A3B8' },
-  verifiedCard: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 16, backgroundColor: colors.successLight, borderRadius: 12, marginVertical: 16 },
-  verifiedText: { color: '#047857', fontSize: 14, fontWeight: '600' },
-  footer: { paddingHorizontal: 24, paddingBottom: 24, paddingTop: 12 },
-  primaryButton: { backgroundColor: colors.primary, height: 52, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  primaryButtonText: { color: colors.textWhite, fontSize: 16, fontWeight: '700' },
-  disabled: { opacity: 0.5 },
-  signInLink: { alignItems: 'center', paddingVertical: 14 },
-  signInText: { fontSize: 13, color: '#64748B' },
-});

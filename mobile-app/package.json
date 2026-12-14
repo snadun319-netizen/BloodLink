@@ -43,7 +43,13 @@
     "test:activity": "node --test tests/activity.test.cjs",
     "test:activity-browser": "node tests/banks-browser.mjs --activity",
     "test:features": "node --test tests/features.test.cjs",
-    "test:pdf": "node --test tests/pdfTemplates.test.cjs"
+    "test:pdf": "node --test tests/pdfTemplates.test.cjs",
+    "test:auth": "node --test tests/auth.test.cjs",
+    "test:auth-browser": "node tests/auth-browser.mjs",
+    "test:ui": "node --test tests/ui.test.cjs",
+    "test:ui-browser": "node tests/ui-browser.mjs",
+    "preview:ui": "cd preview && expo start --web",
+    "export:ui": "cd preview && expo export --platform web --output-dir ../.qa-private/ui-export"
   },
   "private": true
 }
