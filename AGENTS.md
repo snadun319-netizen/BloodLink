@@ -142,6 +142,11 @@ Run commands from the relevant application directory, not repository root.
   reload checks use `npm run test:profile-browser` with the same export/preview
   setup described below. API-backed persistence is covered by `backend`'s
   `npm run test:auth`, using disposable databases.
+- Profile sign-out uses a cross-platform React Native `Modal`; do not put the
+  action behind `Alert.alert`, which is unsupported in the browser preview.
+  Clear local tokens before navigation without waiting for server revocation.
+  Regression checks: `node --test tests/sign-out.test.cjs` from `mobile-app`,
+  and `node tests/banks-browser.mjs --sign-out` after the web export below.
 - Browser map regression: export from `mobile-app` with
   `npx expo export --platform web --output-dir ../.qa-private/mobile-map-export`,
   then run `node tests/banks-browser.mjs` with `CHROMIUM_PATH` pointing to Chrome.
