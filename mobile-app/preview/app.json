@@ -1,0 +1,7 @@
+{
+  "expo": {
+    "name": "BloodLink UI Preview",
+    "slug": "bloodlink-ui-preview",
+    "web": { "bundler": "metro", "output": "single" }
+  }
+}
