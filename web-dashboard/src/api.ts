@@ -1,5 +1,28 @@
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
-interface LoginResult { accessToken: string; refreshToken: string; user: { id: number; email: string; role: string; mustChangePassword?: boolean } }
+interface LoginResult {
+  accessToken?: string;
+  refreshToken?: string;
+  user?: { id: number; email: string; role: string; mustChangePassword?: boolean; mfaEnabled?: boolean };
+  mfaRequired?: boolean;
+  mfaEnrollmentRequired?: boolean;
+  challengeToken?: string;
+  qrDataUrl?: string;
+  manualKey?: string;
+  recoveryCodes?: string[];
+}
+export class MfaRequiredError extends Error {
+  readonly mfaEnrollmentRequired: boolean;
+  readonly challengeToken: string;
+  readonly qrDataUrl?: string;
+  readonly manualKey?: string;
+  constructor(data: { mfaEnrollmentRequired: boolean; challengeToken: string; qrDataUrl?: string; manualKey?: string }) {
+    super(data.mfaEnrollmentRequired ? 'Set up administrator two-factor authentication to continue.' : 'Enter your two-factor authentication code.');
+    this.mfaEnrollmentRequired = data.mfaEnrollmentRequired;
+    this.challengeToken = data.challengeToken;
+    this.qrDataUrl = data.qrDataUrl;
+    this.manualKey = data.manualKey;
+  }
+}
 export class Api {
   readonly email: string;
   readonly role: string;
@@ -10,12 +33,20 @@ export class Api {
   private refreshWork: Promise<void> | null = null;
   private closed = false;
   private constructor(email: string, expired: () => void, tokens: LoginResult) {
-    this.email = email; this.expired = expired;
-    this.role = tokens.user.role; this.mustChangePassword = !!tokens.user.mustChangePassword;
-    this.accessToken = tokens.accessToken; this.refreshToken = tokens.refreshToken;
+    this.email = tokens.user!.email || email; this.expired = expired;
+    this.role = tokens.user!.role; this.mustChangePassword = !!tokens.user!.mustChangePassword;
+    this.accessToken = tokens.accessToken!; this.refreshToken = tokens.refreshToken!;
   }
   static async login(email: string, password: string, expired: () => void) {
     const result = await fetchJson<LoginResult>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    if (result?.mfaRequired && typeof result.challengeToken === 'string') {
+      throw new MfaRequiredError({
+        mfaEnrollmentRequired: !!result.mfaEnrollmentRequired,
+        challengeToken: result.challengeToken,
+        qrDataUrl: result.qrDataUrl,
+        manualKey: result.manualKey,
+      });
+    }
     if (!result?.user || typeof result.user.email !== 'string' || typeof result.user.role !== 'string'
       || typeof result.accessToken !== 'string' || !result.accessToken || typeof result.refreshToken !== 'string' || !result.refreshToken) {
       throw new Error('We could not complete sign-in. Please try again.');
@@ -25,6 +56,35 @@ export class Api {
       throw new Error('This portal is for blood bank, hospital and platform administrators. Donors should sign in using the mobile app.');
     }
     return new Api(result.user.email, expired, result);
+  }
+  static async verifyMfaLogin(challengeToken: string, code: string, expired: () => void) {
+    const result = await fetchJson<LoginResult>('/auth/mfa/verify-login', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken, code }),
+    });
+    if (!result?.user || typeof result.user.email !== 'string' || typeof result.accessToken !== 'string' || typeof result.refreshToken !== 'string') {
+      throw new Error('We could not verify your MFA code. Please try again.');
+    }
+    return new Api(result.user.email, expired, result);
+  }
+  static async verifyMfaEnrollment(challengeToken: string, code: string, expired: () => void) {
+    const result = await fetchJson<LoginResult>('/auth/mfa/verify-enrollment', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken, code }),
+    });
+    if (!result?.user || typeof result.user.email !== 'string' || typeof result.accessToken !== 'string' || typeof result.refreshToken !== 'string') {
+      throw new Error('We could not complete MFA setup. Please try again.');
+    }
+    return {
+      api: new Api(result.user.email, expired, result),
+      recoveryCodes: Array.isArray(result.recoveryCodes) ? result.recoveryCodes : [],
+    };
+  }
+  static async resetAdminMfa(email: string, password: string, recoveryCode: string) {
+    return fetchJson<{ mfaEnrollmentRequired: boolean; challengeToken: string; qrDataUrl: string; manualKey: string }>('/auth/mfa/reset', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, recoveryCode }),
+    });
   }
   async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
     if (this.closed) throw new Error('Session has ended. Sign in again.');

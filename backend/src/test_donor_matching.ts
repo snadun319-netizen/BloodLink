@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { Pool } from 'pg';
+import * as OTPAuth from 'otpauth';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -144,6 +145,15 @@ async function main() {
   async function login(email: string) {
     const response = await api('/api/auth/login',{email,password:process.env.TEST_DONOR_PASSWORD});
     assert.equal(response.status,200);
+    if (response.data.mfaRequired && response.data.manualKey) {
+      const code = new OTPAuth.TOTP({
+        issuer: 'BloodLink', label: email, algorithm: 'SHA1', digits: 6, period: 30,
+        secret: OTPAuth.Secret.fromBase32(response.data.manualKey),
+      }).generate();
+      const verified = await api('/api/auth/mfa/verify-enrollment', { challengeToken: response.data.challengeToken, code });
+      assert.equal(verified.status, 200);
+      return verified.data.accessToken as string;
+    }
     return response.data.accessToken as string;
   }
   const localToken = await login(local.email),remoteToken = await login(remote.email);
