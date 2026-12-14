@@ -129,7 +129,7 @@ export function buildCertificateHtml(data: CertificateData): string {
   .outer {
     width: 275mm;
     height: 190mm;
-    border: 3px double #C5162E;
+    border: 3px double #961426;
     padding: 6mm;
     position: relative;
     background: #FDFAF5;
@@ -137,7 +137,7 @@ export function buildCertificateHtml(data: CertificateData): string {
   .inner {
     width: 100%;
     height: 100%;
-    border: 1px solid #C5162E;
+    border: 1px solid #961426;
     padding: 10mm 14mm;
     display: flex;
     flex-direction: column;
@@ -146,7 +146,7 @@ export function buildCertificateHtml(data: CertificateData): string {
     position: relative;
   }
   /* Corner marks drawn with borders, so no special font glyphs are needed */
-  .corner { position: absolute; width: 9mm; height: 9mm; border: 2px solid #C5162E; }
+  .corner { position: absolute; width: 9mm; height: 9mm; border: 2px solid #961426; }
   .corner.tl { top: 3mm; left: 3mm; border-right: none; border-bottom: none; }
   .corner.tr { top: 3mm; right: 3mm; border-left: none; border-bottom: none; }
   .corner.bl { bottom: 3mm; left: 3mm; border-right: none; border-top: none; }
@@ -156,7 +156,7 @@ export function buildCertificateHtml(data: CertificateData): string {
     font-family: Arial, Helvetica, sans-serif;
     font-size: 11pt;
     font-weight: bold;
-    color: #C5162E;
+    color: #961426;
     letter-spacing: 0.18em;
     text-transform: uppercase;
     display: flex;
@@ -175,7 +175,7 @@ export function buildCertificateHtml(data: CertificateData): string {
   .rule {
     width: 60mm;
     height: 1px;
-    background: #C5162E;
+    background: #961426;
     margin: 3mm auto;
   }
   .body { text-align: center; }
@@ -187,7 +187,7 @@ export function buildCertificateHtml(data: CertificateData): string {
   }
   .donor-name {
     font-size: 30pt;
-    color: #C5162E;
+    color: #961426;
     font-style: italic;
     line-height: 1.15;
     margin: 2mm 0;
@@ -241,7 +241,7 @@ ${mockBanner}
     <div class="header">
       <div class="bloodlink-name">
         <svg class="drop-svg" width="14" height="18" viewBox="0 0 14 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M7 0 C7 0 0 8.5 0 12 C0 15.866 3.134 18 7 18 C10.866 18 14 15.866 14 12 C14 8.5 7 0 7 0Z" fill="#C5162E"/>
+          <path d="M7 0 C7 0 0 8.5 0 12 C0 15.866 3.134 18 7 18 C10.866 18 14 15.866 14 12 C14 8.5 7 0 7 0Z" fill="#961426"/>
         </svg>
         BloodLink
       </div>
@@ -340,7 +340,7 @@ export function buildLabReportHtml(data: LabReportData): string {
   .header {
     display: flex;
     align-items: center;
-    border-bottom: 2px solid #C5162E;
+    border-bottom: 2px solid #961426;
     padding-bottom: 4mm;
     margin-bottom: 6mm;
   }
@@ -349,7 +349,7 @@ export function buildLabReportHtml(data: LabReportData): string {
     align-items: center;
     font-size: 11pt;
     font-weight: bold;
-    color: #C5162E;
+    color: #961426;
     letter-spacing: 0.1em;
     margin-right: 8mm;
   }
@@ -400,7 +400,7 @@ export function buildLabReportHtml(data: LabReportData): string {
   }
   .doctor-note {
     background: #F8FAFC;
-    border-left: 3px solid #C5162E;
+    border-left: 3px solid #961426;
     padding: 3mm 4mm;
     font-style: italic;
     color: #334155;
@@ -423,7 +423,7 @@ ${mockBanner}
 <div class="header">
   <div class="header-brand">
     <svg width="12" height="16" viewBox="0 0 14 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M7 0 C7 0 0 8.5 0 12 C0 15.866 3.134 18 7 18 C10.866 18 14 15.866 14 12 C14 8.5 7 0 7 0Z" fill="#C5162E"/>
+      <path d="M7 0 C7 0 0 8.5 0 12 C0 15.866 3.134 18 7 18 C10.866 18 14 15.866 14 12 C14 8.5 7 0 7 0Z" fill="#961426"/>
     </svg>
     BloodLink
   </div>
