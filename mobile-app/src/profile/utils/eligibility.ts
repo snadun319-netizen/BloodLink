@@ -1,40 +1,23 @@
-// src/utils/eligibility.ts
-// Eligibility is a REMINDER / SUPPORT function, not medical clearance (proposal 11.5.5).
-// Final eligibility is always decided by qualified blood-bank staff.
-
-// Configurable policy value. Confirm the exact interval with the NBTS guideline / mentor.
-export const DONATION_INTERVAL_DAYS = 120;
-
-// Rough estimate used by the "Lives Saved" card (1 donation can help up to 3 patients).
+// Reminder only. The backend supplies the authoritative next eligible date.
 export const PATIENTS_PER_DONATION = 3;
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 export interface EligibilityResult {
-    eligible: boolean;
-    nextEligibleDate: Date | null;
-    daysRemaining: number;
+  eligible: boolean;
+  nextEligibleDate: Date | null;
+  daysRemaining: number;
 }
-
-export function getEligibility(
-    lastDonationDate: string | null,
-    now: Date = new Date(),
-): EligibilityResult {
-    if (!lastDonationDate) {
-        return { eligible: true, nextEligibleDate: null, daysRemaining: 0 };
-    }
-
-    const next = new Date(lastDonationDate);
-    next.setDate(next.getDate() + DONATION_INTERVAL_DAYS);
-
-    const days = Math.ceil((next.getTime() - now.getTime()) / MS_PER_DAY);
-    return {
-        eligible: days <= 0,
-        nextEligibleDate: next,
-        daysRemaining: Math.max(days, 0),
-    };
+export function getEligibility(nextEligibleDate: string | null, now: Date = new Date()): EligibilityResult {
+  if (!nextEligibleDate) return { eligible: true, nextEligibleDate: null, daysRemaining: 0 };
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nextEligibleDate);
+  if (!match) return { eligible: false, nextEligibleDate: null, daysRemaining: 0 };
+  const [, year, month, day] = match.map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day));
+  if (next.getUTCFullYear() !== year || next.getUTCMonth() !== month - 1 || next.getUTCDate() !== day) {
+    return { eligible: false, nextEligibleDate: null, daysRemaining: 0 };
+  }
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const days = Math.round((next.getTime() - Date.parse(today + 'T00:00:00Z')) / 86400000);
+  return { eligible: days <= 0, nextEligibleDate: next, daysRemaining: Math.max(0, days) };
 }
-
 export function estimateLivesSaved(totalDonations: number): number {
-    return totalDonations * PATIENTS_PER_DONATION;
+  return totalDonations * PATIENTS_PER_DONATION;
 }

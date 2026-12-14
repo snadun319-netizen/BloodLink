@@ -2,7 +2,8 @@ import { pool } from './db';
 import { transaction } from './transaction';
 import { BLOOD_GROUPS, validatePasswordStrength } from './middleware/validation.middleware';
 import { hashPassword } from './services/password.service';
-import { donationIntervalDays } from './services/coordination.service';
+import { donationInterval } from './services/coordination.service';
+import { SQL_COLOMBO_TODAY } from './utils/colomboDate';
 
 type Area = { city: string; province: string; latitude: number; longitude: number };
 // Approximate town centres for synthetic profiles, not residential addresses.
@@ -28,7 +29,7 @@ export async function seedDonors(refresh = false) {
   const password = process.env.TEST_DONOR_PASSWORD;
   if (!validatePasswordStrength(password).valid) throw new Error('Set a strong TEST_DONOR_PASSWORD for new test accounts');
   const passwordHash = await hashPassword(password!);
-  const interval = donationIntervalDays();
+  const interval = donationInterval();
 
   return transaction(async client => {
     await client.query('SELECT pg_advisory_xact_lock(178442363)');
@@ -59,8 +60,8 @@ export async function seedDonors(refresh = false) {
         address=COALESCE(NULLIF(address,''),$9),latitude=COALESCE(latitude,$10),longitude=COALESCE(longitude,$11),
         is_available=$12,blood_group_verified=$13,consent_status=$14,consent_recorded_at=NOW(),
         availability_updated_at=NOW()-CASE WHEN $15 THEN INTERVAL '31 days' ELSE INTERVAL '0 days' END,
-        last_donation_date=CASE WHEN $16 THEN CURRENT_DATE-7 ELSE CURRENT_DATE-($17::integer+30) END,
-        next_eligible_date=CASE WHEN $16 THEN CURRENT_DATE+GREATEST(1,$17::integer-7) ELSE CURRENT_DATE-30 END,
+        last_donation_date=CASE WHEN $16 THEN ${SQL_COLOMBO_TODAY}-7 ELSE (${SQL_COLOMBO_TODAY}-$17::interval)::date-30 END,
+        next_eligible_date=CASE WHEN $16 THEN (${SQL_COLOMBO_TODAY}-7+$17::interval)::date ELSE ${SQL_COLOMBO_TODAY}-30 END,
         source_verification_status=$18,updated_at=NOW() WHERE user_id=$1`,
       [userId,label,nic,phone,group,district,area.city,area.province,
         `TEST ONLY - ${userId} Sample Lane, ${area.city}, ${district}, ${area.province} Province`,

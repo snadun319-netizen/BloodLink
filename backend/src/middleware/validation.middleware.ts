@@ -1,5 +1,6 @@
 import { Request, RequestHandler } from "express";
 import { HttpError } from "../transaction";
+import { colomboToday, isValidCalendarDate } from "../utils/colomboDate";
 
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 export const sanitizeEmail = (email: string) => email.trim().toLowerCase();
@@ -99,11 +100,11 @@ export const validateRegistrationInput = validate(req => {
   req.body.registrationToken = opaqueToken(req.body.registrationToken, "registration token");
   if (req.body.dob !== undefined && req.body.dob !== "" && req.body.dob !== null) {
     const dob = text(req.body.dob, "date of birth", 10);
-    const date = new Date(dob + "T00:00:00Z");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== dob) throw new HttpError(400, "Date of birth must be a valid YYYY-MM-DD date");
-    const cutoff = new Date();
-    cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 16);
-    if (date > cutoff) throw new HttpError(400, "Donors must be at least 16 years old");
+    if (!isValidCalendarDate(dob)) throw new HttpError(400, "Date of birth must be a valid YYYY-MM-DD date");
+    const todayColombo = colomboToday();
+    const [ty, tm, td] = todayColombo.split('-').map(Number);
+    const cutoff = `${String(ty - 16).padStart(4, '0')}-${String(tm).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
+    if (dob > cutoff) throw new HttpError(400, "Donors must be at least 16 years old");
   }
   if (req.body.documentUrl != null) req.body.documentUrl = documentValue(req.body.documentUrl);
 });
