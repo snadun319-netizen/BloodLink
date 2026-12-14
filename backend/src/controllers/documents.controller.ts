@@ -8,6 +8,7 @@ import { BLOOD_GROUPS, text } from '../middleware/validation.middleware';
 import { HttpError, transaction } from '../transaction';
 import { pool } from '../db';
 import { hashToken } from '../services/token.service';
+import { colomboToday } from '../utils/colomboDate';
 import { lockDonor, audit } from '../services/coordination.service';
 import { profileData, donationHistory } from './donor.controller';
 import { scanDocument } from '../services/documentScan.service';
@@ -43,7 +44,8 @@ function validatedFile(file: Express.Multer.File | undefined) {
 
 export async function uploadVerificationDocument(req: AuthRequest, res: Response) {
   const file = validatedFile(req.file), id = crypto.randomUUID();
-  await scanDocument(file.content);
+  const scan = await scanDocument(file.content);
+  const scanStatus = scan.scanned ? 'clean' : 'skipped_dev';
   await transaction(async client => {
     const donor = await lockDonor(client, req.user!.id);
     const group = req.body.claimedBloodGroup || donor.blood_group;
@@ -51,9 +53,9 @@ export async function uploadVerificationDocument(req: AuthRequest, res: Response
     if ((await client.query("SELECT id FROM donor_verifications WHERE donor_id = $1 AND status = 'pending'", [req.user!.id])).rowCount) throw new HttpError(409, 'You already have a pending verification request');
     const count = (await client.query('SELECT COUNT(*)::integer AS count FROM verification_documents WHERE owner_id = $1', [req.user!.id])).rows[0].count;
     if (count >= 20) throw new HttpError(409, 'Document storage limit reached; contact an administrator');
-    await client.query('INSERT INTO verification_documents(id, owner_id, file_name, mime_type, content) VALUES ($1, $2, $3, $4, $5)', [id, req.user!.id, file.name, file.mime, file.content]);
+    await client.query('INSERT INTO verification_documents(id, owner_id, file_name, mime_type, content, scan_status, scanned_at) VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6 = \'clean\' THEN NOW() ELSE NULL END)', [id, req.user!.id, file.name, file.mime, file.content, scanStatus]);
     await client.query('INSERT INTO donor_verifications(donor_id, document_url, claimed_blood_group) VALUES ($1, $2, $3)', [req.user!.id, `/api/documents/${id}`, group]);
-    await audit(client, req, 'VERIFICATION_DOCUMENT_UPLOADED', 'user', req.user!.id);
+    await audit(client, req, 'VERIFICATION_DOCUMENT_UPLOADED', 'user', req.user!.id, { scanStatus });
   });
   res.status(201).json(await profileData(req.user!.id));
 }
@@ -101,7 +103,7 @@ export async function downloadDonationRecord(req: AuthRequest, res: Response) {
   });
   pdf.fontSize(20).text('BloodLink Donation Record').moveDown();
   pdf.fontSize(12).text(history.donorName).text(`Blood group: ${history.summary.bloodGroup || 'Not recorded'}`)
-    .text(`Recorded donations: ${history.summary.totalDonations}`).text(`Generated: ${new Date().toISOString().slice(0, 10)}`).moveDown();
+    .text(`Recorded donations: ${history.summary.totalDonations}`).text(`Generated: ${colomboToday()}`).moveDown();
   for (const record of history.records) pdf.text(`${record.donatedAt} - ${record.hospitalName} - ${record.volumeMl} ml`).moveDown(0.4);
   if (!history.records.length) pdf.text('No donations recorded.');
   pdf.end();
