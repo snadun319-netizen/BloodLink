@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 import { ActiveMission } from '../types/requests';
 
 interface ActiveMissionCardProps {
@@ -35,7 +36,7 @@ export const ActiveMissionCard: React.FC<ActiveMissionCardProps> = ({
         {/* Left Box: Required Blood */}
         <View style={styles.requiredBox}>
           <View style={styles.requiredIconContainer}>
-            <Ionicons name="water" size={16} color="#BA1328" />
+            <Ionicons name="water" size={16} color="#961426" />
           </View>
           <View style={styles.requiredTextCol}>
             <Text style={styles.requiredLabel}>REQUIRED</Text>
@@ -103,10 +104,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sectionSubtitle: {
-    fontSize: 11,
-    fontWeight: '800',
+    ...typography.eyebrow,
     color: '#64748B',
-    letterSpacing: 0.6,
   },
   statusBadge: {
     flexDirection: 'row',
@@ -124,19 +123,20 @@ const styles = StyleSheet.create({
     marginRight: 5,
   },
   statusBadgeText: {
-    color: '#059669',
+    ...typography.badge,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    color: '#059669',
   },
   hospitalTitle: {
+    ...typography.sectionHeading,
     fontSize: 18,
-    fontWeight: '800',
+    lineHeight: 24,
     color: '#0F172A',
-    letterSpacing: -0.2,
     marginBottom: 2,
   },
   departmentText: {
-    fontSize: 13.5,
+    ...typography.description,
     fontWeight: '500',
     color: '#64748B',
     marginBottom: 14,
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     flex: 1.45,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF1F2',
+    backgroundColor: '#FDF2F4',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#FFE4E6',
+    backgroundColor: '#F9E4E8',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -168,15 +168,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   requiredLabel: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#BA1328',
-    letterSpacing: 0.5,
+    ...typography.eyebrow,
+    color: '#961426',
     marginBottom: 1,
   },
   requiredValue: {
+    ...typography.label,
     fontSize: 13,
-    fontWeight: '700',
+    lineHeight: 18,
     color: '#0F172A',
   },
   arrivalBox: {
@@ -189,15 +188,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   arrivalLabel: {
-    fontSize: 9.5,
-    fontWeight: '800',
+    ...typography.eyebrow,
     color: '#64748B',
-    letterSpacing: 0.5,
     marginBottom: 2,
   },
   arrivalValue: {
-    fontSize: 14,
-    fontWeight: '800',
+    ...typography.label,
     color: '#0F172A',
   },
   buttonsRow: {
@@ -208,20 +204,20 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 46,
     borderRadius: 14,
-    backgroundColor: '#BA1328',
+    backgroundColor: '#961426',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#BA1328',
+    shadowColor: '#961426',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,
     elevation: 2,
   },
   directionsButtonText: {
-    color: '#FFFFFF',
+    ...typography.button,
     fontSize: 14,
-    fontWeight: '700',
+    color: '#FFFFFF',
   },
   coordinatorButton: {
     flex: 1,
@@ -233,9 +229,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   coordinatorButtonText: {
-    color: '#1E293B',
+    ...typography.button,
     fontSize: 14,
-    fontWeight: '700',
+    color: '#1E293B',
   },
   btnIcon: {
     marginRight: 6,

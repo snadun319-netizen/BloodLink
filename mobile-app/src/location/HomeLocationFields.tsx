@@ -17,7 +17,7 @@ export default function HomeLocationFields({ value, onChange, district, disabled
       onChoose={(latitude, longitude) => onChange({ ...value, latitude, longitude, confirmed: false })} />
     <Text style={{ color: '#475569', fontSize: 12 }}>Search results may be approximate. Move the pin to your home before confirming. Your registered district will not change automatically.</Text>
     <Pressable accessibilityRole="button" disabled={!canConfirm || disabled} onPress={() => onChange({ ...value, confirmed: true })}
-      style={{ padding: 13, borderRadius: 12, alignItems: 'center', backgroundColor: value.confirmed ? '#166534' : '#C5162E', opacity: !canConfirm || disabled ? 0.5 : 1 }}>
+      style={{ padding: 13, borderRadius: 12, alignItems: 'center', backgroundColor: value.confirmed ? '#166534' : '#961426', opacity: !canConfirm || disabled ? 0.5 : 1 }}>
       <Text style={{ color: 'white', fontWeight: '700' }}>{value.confirmed ? 'Home location confirmed' : 'Confirm home location'}</Text>
     </Pressable>
     <Text accessibilityLiveRegion="polite" style={{ color: value.confirmed ? '#166534' : '#475569', fontSize: 12 }}>

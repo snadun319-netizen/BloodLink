@@ -1,10 +1,10 @@
 export const colors = {
-  primary: '#C5162E', // Brand deep crimson red
-  primaryDark: '#9F1223',
-  primaryLight: '#E03046',
-  primaryMuted: '#FDECEC',
-  primaryBadgeBg: '#FEECEF',
-  primaryBadgeText: '#C5162E',
+  primary: '#961426', // Homepage primary blood red
+  primaryDark: '#961426',
+  primaryLight: '#B51A30',
+  primaryMuted: '#F9E4E8',
+  primaryBadgeBg: '#FDF2F4',
+  primaryBadgeText: '#961426',
 
   // Neutrals
   background: '#FFFFFF',
@@ -12,7 +12,7 @@ export const colors = {
   cardBg: '#FFFFFF',
   border: '#E2E8F0',
   borderLight: '#F1F5F9',
-  borderFocus: '#C5162E',
+  borderFocus: '#961426',
 
   // Text
   textPrimary: '#0F172A',
@@ -33,6 +33,6 @@ export const colors = {
   infoBorder: '#BFDBFE',
 
   // Gradients
-  gradientTop: '#D31B32',
-  gradientBottom: '#8D0F1F',
+  gradientTop: '#961426',
+  gradientBottom: '#7A101F',
 };

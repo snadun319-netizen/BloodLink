@@ -1,6 +1,7 @@
 // src/requests/components/RequestsTabs.tsx
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { typography } from '../../theme/tokens';
 import { RequestTabType } from '../types/requests';
 
 interface RequestsTabsProps {
@@ -126,8 +127,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   activeTabButton: {
-    backgroundColor: '#BA1328', // Deep crimson red matching screenshot
-    shadowColor: '#BA1328',
+    backgroundColor: '#961426', // Deep crimson red matching screenshot
+    shadowColor: '#961426',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 3,
@@ -137,8 +138,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   tabText: {
-    fontSize: 14,
-    fontWeight: '700',
+    ...typography.label,
   },
   activeTabText: {
     color: '#FFFFFF',
@@ -161,8 +161,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#CBD5E1',
   },
   countText: {
-    fontSize: 11,
-    fontWeight: '700',
+    ...typography.badge,
   },
   activeCountText: {
     color: '#FFFFFF',

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { AuthFooterLink } from '../components/auth/AuthLayout';
 import { AppButton, AppStatusBadge } from '../components/ui';
 import { borders, dimensions, radii, spacing, typography, uiColors as c } from '../theme/tokens';
 
@@ -77,7 +78,12 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
         <View style={s.content}>
           <View style={s.brandRow}>
             <View style={s.brand}>
-              <Ionicons name="water" size={24} color={c.crimson} />
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={s.brandLogo}
+                resizeMode="contain"
+                accessible={false}
+              />
               <Text style={s.brandText}>BloodLink</Text>
             </View>
             {currentIndex > 0 && (
@@ -133,9 +139,9 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
               variant="primary"
               onPress={handleNext}
             />
-            <AppButton
-              label="Already have an account? Sign in"
-              variant="text"
+            <AuthFooterLink
+              prompt="Already have an account?"
+              actionLabel="Sign in"
               onPress={onSignIn}
             />
           </View>
@@ -174,6 +180,10 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',
+  },
+  brandLogo: {
+    width: 26,
+    height: 26,
   },
   brandText: {
     ...typography.section,

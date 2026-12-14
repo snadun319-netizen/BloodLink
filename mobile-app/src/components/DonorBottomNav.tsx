@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDonorActivity } from '../context/DonorActivityContext';
+import { typography } from '../theme/tokens';
 
 export type DonorTab = 'Home' | 'Requests' | 'Banks' | 'History' | 'Profile';
 
@@ -20,7 +21,7 @@ const tabs: { label: DonorTab; icon: keyof typeof Ionicons.glyphMap; selectedIco
   { label: 'Profile', icon: 'person-outline', selectedIcon: 'person' },
 ];
 
-const defaultColors = { card: '#FFFFFF', border: '#EEF0F6', textMuted: '#64748B', primary: '#C5162E', primarySoft: '#FFF1F2' };
+const defaultColors = { card: '#FFFFFF', border: '#EEF0F6', textMuted: '#64748B', primary: '#961426', primarySoft: '#FDF2F4' };
 
 export default function DonorBottomNav({ activeTab, onSelect, colors = defaultColors }: Props) {
   const insets = useSafeAreaInsets();
@@ -56,8 +57,8 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', paddingTop: 8, borderTopWidth: 1, paddingHorizontal: 6 },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 3 },
   icon: { width: 44, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, lineHeight: 16, fontWeight: '500' },
+  label: { ...typography.navLabel },
   selectedLabel: { fontWeight: '600' },
-  badge: { position: 'absolute', top: -3, right: 4, minWidth: 15, height: 15, paddingHorizontal: 3, borderRadius: 8, backgroundColor: '#C5162E', borderWidth: 1, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -3, right: 4, minWidth: 15, height: 15, paddingHorizontal: 3, borderRadius: 8, backgroundColor: '#961426', borderWidth: 1, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 9, lineHeight: 12, fontWeight: '600', color: '#FFFFFF' },
 });

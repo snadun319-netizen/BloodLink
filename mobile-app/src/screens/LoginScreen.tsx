@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { AuthError, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
+import { AuthError, AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
 import { AppButton, AppPasswordInput, AppTextInput } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { normalizeSriLankanMobile } from '../utils/phone';
@@ -91,13 +91,6 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
       style={{ alignSelf: 'flex-end' }} />
     <AuthError message={error} />
     <AppButton label="Sign In" loading={loading} onPress={submit} />
-    <View style={s.section}>
-      <Text style={s.text}>New to BloodLink?</Text>
-      <AppButton
-        label="Create an account"
-        variant="outlined"
-        onPress={onRegister}
-        disabled={loading} />
-    </View>
+    <AuthFooterLink prompt="New to BloodLink?" actionLabel="Create an account" onPress={onRegister} disabled={loading} />
   </AuthLayout>;
 }

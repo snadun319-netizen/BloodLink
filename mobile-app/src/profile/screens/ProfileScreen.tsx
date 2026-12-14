@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 import * as DocumentPicker from 'expo-document-picker';
 import React, { useRef, useState } from 'react';
 import {
@@ -275,10 +276,10 @@ const styles = StyleSheet.create({
     confirmCard: { width: '100%', maxWidth: 400, backgroundColor: colors.background, borderRadius: 16, padding: 24, gap: 12 },
     safe: { flex: 1, backgroundColor: colors.background },
     titleRow: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 18, width: '100%', maxWidth: 600, alignSelf: 'center' },
-    title: { fontSize: 24, lineHeight: 32, fontWeight: '600', color: colors.text },
+    title: { ...typography.pageTitle, color: colors.text },
     content: { paddingHorizontal: 20, paddingBottom: 32, width: '100%', maxWidth: 600, alignSelf: 'center' },
     section: { paddingVertical: 24, borderBottomWidth: 1, borderBottomColor: colors.border },
-    sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text },
+    sectionTitle: { ...typography.sectionHeading, color: colors.text },
     sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10 }, flex: { flex: 1 },
     status: { fontSize: 14, lineHeight: 21, fontWeight: '600', color: colors.primary, marginTop: 10 },

@@ -54,11 +54,11 @@ export function getStockColorTheme(status?: string | null, units?: number): Stoc
   switch (label) {
     case 'CRITICAL':
       return {
-        badgeBg: '#DC2626',
+        badgeBg: '#961426',
         badgeText: '#FFFFFF',
-        cardBg: '#FEF2F2',
-        cardBorder: '#FECACA',
-        accent: '#DC2626',
+        cardBg: '#FDF2F4',
+        cardBorder: '#F2C2CB',
+        accent: '#961426',
       };
     case 'LOW':
       return {

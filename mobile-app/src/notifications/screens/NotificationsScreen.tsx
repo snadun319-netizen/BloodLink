@@ -1,5 +1,6 @@
 // src/notifications/screens/NotificationsScreen.tsx
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 import React, { useMemo, useState } from 'react';
 import {
     ActivityIndicator,
@@ -328,9 +329,7 @@ const createStyles = (c: ColorPalette) =>
             minWidth: 0,
         },
         title: {
-            fontSize: 26,
-            lineHeight: 34,
-            fontWeight: '600',
+            ...typography.pageTitle,
             color: c.text,
             flexShrink: 1,
         },
@@ -349,8 +348,9 @@ const createStyles = (c: ColorPalette) =>
         },
         markAllText: {
             color: c.primary,
-            fontWeight: '700',
+            ...typography.badge,
             fontSize: 12,
+            lineHeight: 16,
         },
         content: {
             width: '100%', maxWidth: 600, alignSelf: 'center', flexGrow: 1,

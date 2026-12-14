@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 
 interface FastPassTokenCardProps {
   token?: string;
@@ -66,21 +67,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   tokenLabel: {
-    fontSize: 10,
-    fontWeight: '800',
+    ...typography.eyebrow,
     color: '#64748B',
-    letterSpacing: 0.5,
   },
   tokenCode: {
+    ...typography.sectionHeading,
     fontSize: 18,
-    fontWeight: '800',
+    lineHeight: 24,
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: 0.4,
     marginVertical: 2,
   },
   tokenHint: {
-    fontSize: 12.5,
+    ...typography.supporting,
     color: '#64748B',
-    fontWeight: '500',
   },
 });

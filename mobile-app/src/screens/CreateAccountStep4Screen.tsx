@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { AuthError, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
+import { AuthError, AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
 import { PasswordRequirements } from '../components/auth/PasswordRequirements';
 import { AppButton, AppPasswordInput, AppStatusBadge, AppTextInput } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -87,9 +87,9 @@ export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGrou
     </View>
     <AuthError message={error} />
     <AppButton label="Create account" loading={loading} onPress={submit} />
-    <AppButton
-      label="Already registered? Sign in"
-      variant="text"
+    <AuthFooterLink
+      prompt="Already registered?"
+      actionLabel="Sign in"
       disabled={loading}
       onPress={onSignIn} />
   </AuthLayout>;
