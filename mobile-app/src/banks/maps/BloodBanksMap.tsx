@@ -40,7 +40,7 @@ export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapPr
       toolbarEnabled={false} showsMyLocationButton={false} moveOnMarkerPress={false}>
       {points.map(bank => <Marker key={bank.id} coordinate={{ latitude: bank.latitude, longitude: bank.longitude }}
         title={bank.name} description={[bank.district, bank.address].filter(Boolean).join(' · ')}
-        pinColor={bank.id === selectedId ? '#D7193F' : '#2563EB'} onPress={() => onSelect(bank.id)} />)}
+        pinColor={bank.id === selectedId ? '#961426' : '#2563EB'} onPress={() => onSelect(bank.id)} />)}
     </MapView>
     {ready && <Pressable accessibilityRole="button" accessibilityLabel="Show all blood banks on the map" style={styles.showAll} onPress={() => map.current?.animateToRegion(banksRegion(points), 400)}><Text style={styles.showAllText}>Show all banks</Text></Pressable>}
     {!ready && <MapStatus loading={!failed} message={failed ? 'The map could not load. Check your connection and try again.' : 'Loading blood bank map…'} onRetry={failed ? () => { setReady(false); setFailed(false); setAttempt(n => n + 1); } : undefined} />}

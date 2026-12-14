@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 import { MissionStep } from '../types/requests';
 
 interface MissionProgressCardProps {
@@ -79,10 +80,8 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   sectionSubtitle: {
-    fontSize: 11,
-    fontWeight: '800',
+    ...typography.eyebrow,
     color: '#64748B',
-    letterSpacing: 0.6,
     marginBottom: 16,
   },
   timelineContainer: {
@@ -118,7 +117,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#BA1328',
+    backgroundColor: '#961426',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -152,39 +151,34 @@ const styles = StyleSheet.create({
     paddingTop: 1,
   },
   stepTitleCompleted: {
-    fontSize: 14.5,
-    fontWeight: '700',
+    ...typography.label,
     color: '#0F172A',
   },
   stepTime: {
-    fontSize: 13,
-    fontWeight: '500',
+    ...typography.supporting,
     color: '#64748B',
   },
   stepTitleInProgress: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#BA1328',
+    ...typography.label,
+    color: '#961426',
   },
   inProgressBadge: {
-    backgroundColor: '#FEECEF',
+    backgroundColor: '#F9E4E8',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
   },
   inProgressBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#BA1328',
+    ...typography.badge,
+    color: '#961426',
   },
   stepTitleUpcoming: {
-    fontSize: 14.5,
-    fontWeight: '600',
+    ...typography.label,
+    fontWeight: '500',
     color: '#64748B',
   },
   stepUpcomingText: {
-    fontSize: 13,
-    fontWeight: '500',
+    ...typography.supporting,
     color: '#94A3B8',
   },
 });

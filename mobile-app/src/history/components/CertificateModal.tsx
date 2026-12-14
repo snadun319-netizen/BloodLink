@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -106,7 +107,12 @@ export default function CertificateModal({
               <View style={styles.certOuter}>
                 <View style={styles.certInner}>
                   <View style={styles.brandRow}>
-                    <Ionicons name="water" size={16} color={colors.primary} />
+                    <Image
+                      source={require('../../../assets/images/logo.png')}
+                      style={styles.brandLogo}
+                      resizeMode="contain"
+                      accessible={false}
+                    />
                     <Text style={styles.brand} maxFontSizeMultiplier={FONT_CAP}>BloodLink</Text>
                   </View>
                   <Text style={styles.certTitle} maxFontSizeMultiplier={FONT_CAP}>
@@ -194,7 +200,7 @@ const createStyles = (c: ColorPalette) =>
       paddingTop: 16,
     },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12 },
-    title: { flex: 1, fontSize: 17, fontWeight: '800', color: c.text, letterSpacing: -0.2 },
+    title: { flex: 1, fontSize: 17, lineHeight: 24, fontWeight: '600', color: c.text, letterSpacing: -0.1 },
     closeButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' },
     content: { paddingHorizontal: 20, paddingBottom: 28, gap: 12 },
     pending: { alignItems: 'center', gap: 10, padding: 32 },
@@ -204,8 +210,9 @@ const createStyles = (c: ColorPalette) =>
     certOuter: { borderWidth: 3, borderColor: c.primary, borderRadius: 6, padding: 5, backgroundColor: '#FDFAF5' },
     certInner: { borderWidth: 1, borderColor: c.primary, borderRadius: 3, paddingVertical: 20, paddingHorizontal: 16, alignItems: 'center' },
     brandRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    brand: { fontSize: 12, fontWeight: '800', color: c.primary, letterSpacing: 1.5 },
-    certTitle: { fontSize: 20, fontWeight: '800', color: '#0F172A', textAlign: 'center', marginTop: 8, fontFamily: undefined },
+    brandLogo: { width: 18, height: 18 },
+    brand: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: c.primary, letterSpacing: 1.5 },
+    certTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: '#0F172A', textAlign: 'center', marginTop: 8 },
     rule: { width: 70, height: 1, backgroundColor: c.primary, marginVertical: 10 },
     presented: { fontSize: 12, color: c.textMuted },
     donor: { fontSize: 24, fontWeight: '700', fontStyle: 'italic', color: c.primary, textAlign: 'center', marginVertical: 6 },
