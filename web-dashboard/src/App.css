@@ -1,3 +1,4 @@
+@layer legacy {
 .app-layout {
   min-height:100vh;
 }
@@ -2496,4 +2497,6 @@ td small {
   .location-picker { padding:10px; }
   .modal .form-grid { grid-template-columns:minmax(0,1fr); }
   .modal-footer { flex-wrap:wrap; }
+}
+
 }

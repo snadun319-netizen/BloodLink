@@ -149,6 +149,11 @@ try {
   assert.equal(await evaluate(`document.body.innerText.toLowerCase().includes('demo')`), false);
   assert.equal(await evaluate(`document.querySelector('.brand-icon').complete && document.querySelector('.brand-icon').naturalWidth > 0`), true, 'Shared logo loads');
   await shot('login-desktop');
+  assert.equal(await evaluate(`document.fonts.check('400 14px Inter')`), true, 'Self-hosted Inter is available');
+  await evaluate(`document.querySelector('[aria-label="Show password"]').click()`);
+  assert.equal(await evaluate(`document.querySelector('input[name="password"]').type`), 'text');
+  await evaluate(`document.querySelector('[aria-label="Hide password"]').click()`);
+  assert.equal(await evaluate(`document.querySelector('input[name="password"]').type`), 'password');
   for (const size of [320, 390, 768]) {
     await width(size);
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), true, `Login fits ${size}px`);
@@ -301,10 +306,16 @@ try {
       const fits = await evaluate('document.documentElement.scrollWidth <= innerWidth + 1');
       if (!fits) { await shot('overflow-' + size); console.log(await evaluate(`JSON.stringify({width:innerWidth,scroll:document.documentElement.scrollWidth,body:document.body.scrollWidth,elements:[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+1).slice(0,16).map(el=>({tag:el.tagName,class:el.className,right:el.getBoundingClientRect().right}))})`)); }
       assert.ok(fits, `Page overflow at ${page || 'overview'} ${size}px`);
+      await shot(`redesign-${page.slice(1) || 'overview'}-${size}`);
     }
   }
   await go(''); await width(390); await shot('overview-mobile');
   await evaluate(`document.querySelector('[aria-label="Open navigation"]').click()`); await wait(`document.querySelector('.sidebar-open')`);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+  await wait('!document.querySelector(".sidebar-open")');
+  assert.equal(await evaluate('document.activeElement?.getAttribute("aria-label")'), 'Open navigation', 'Closing drawer restores keyboard focus');
+  await evaluate(`document.querySelector('[aria-label="Open navigation"]').click()`);
+  await wait('document.querySelector(".sidebar-open")');
   await evaluate(`document.querySelector('nav a[href="/admin/blood-banks"]').click()`); await wait(`!document.querySelector('.sidebar-open')`);
   await width(1440); await shot('directory-desktop'); await go('/blood-requests'); await shot('approvals-desktop');
   assert.equal(await evaluate('localStorage.length + sessionStorage.length'), 0, 'Auth tokens never enter browser storage');

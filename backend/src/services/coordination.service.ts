@@ -11,11 +11,8 @@ export function donationIntervalDays(): number {
 }
 
 export function distanceSQL(a: string, b: string): string {
-  // Aliases are internal constants, never user input. Clamp floating point roundoff.
-  return `(6371 * acos(LEAST(1.0, GREATEST(-1.0,
-    sin(radians(${a}.latitude::double precision)) * sin(radians(${b}.latitude::double precision)) +
-    cos(radians(${a}.latitude::double precision)) * cos(radians(${b}.latitude::double precision)) *
-    cos(radians((${a}.longitude - ${b}.longitude)::double precision))))))`;
+  return `(SELECT dbd.distance_km FROM donor_bank_distances dbd
+    WHERE dbd.donor_id = ${a}.user_id AND dbd.organization_id = ${b}.id)`;
 }
 
 export const requestOpenSQL = `r.status = 'Active' AND r.approval_status = 'Approved'

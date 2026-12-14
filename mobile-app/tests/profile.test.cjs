@@ -58,3 +58,47 @@ test('save failures are rejected instead of reporting an unsaved name as success
   await assert.rejects(client.updateMyProfile({ fullName: '' }), error => error.status === 400 && error.message === 'Please check your full name.');
   assert.equal(calls, 1);
 });
+
+function homeSearch() {
+  const location = load('location/homeLocation.ts', {});
+  return load('location/searchHomeAddress.ts', { require: () => location }).searchHomeAddress;
+}
+const homeResult = { place_id: 'synthetic-home', formatted_address: 'TEST ONLY village',
+  geometry: { location: { lat: () => 6.68, lng: () => 80.4 } } };
+
+test('home search sends the typed village address to Places without duplicating the district', async () => {
+  const query = 'Galgomuwa, karangoda, rathnapura';
+  const found = await homeSearch()({ importLibrary: async name => {
+    assert.equal(name, 'places');
+    return { Place: { searchByText: async request => {
+      assert.equal(request.textQuery, query);
+      assert.equal(request.region, 'LK');
+      return { places: [{ id: 'synthetic-home', formattedAddress: homeResult.formatted_address, location: homeResult.geometry.location }] };
+    } } };
+  } }, query);
+  assert.equal(found[0].place_id, 'synthetic-home');
+});
+
+for (const mode of ['empty', 'error', 'outside-country']) {
+  test(`home search falls back to geocoding when Places returns ${mode}`, async () => {
+    let geocoded = false;
+    const found = await homeSearch()({ importLibrary: async name => name === 'places' ? {
+      Place: { searchByText: async () => {
+        if (mode === 'error') throw new Error('Unavailable');
+        return { places: mode === 'empty' ? [] : [{ id: 'outside', location: { lat: () => 40, lng: () => -70 } }] };
+      } },
+    } : { Geocoder: class { async geocode(request) {
+      geocoded = true; assert.equal(request.componentRestrictions.country, 'LK');
+      return { results: [homeResult] };
+    } } } }, 'TEST ONLY village');
+    assert.equal(geocoded, true);
+    assert.equal(found[0].place_id, 'synthetic-home');
+  });
+}
+
+test('home search distinguishes no matches from both services being unavailable', async () => {
+  const search = homeSearch();
+  assert.equal((await search({ importLibrary: async () => ({ Place: { searchByText: async () => ({ places: [] }) },
+    Geocoder: class { async geocode() { return { results: [] }; } } }) }, 'TEST ONLY village')).length, 0);
+  await assert.rejects(search({ importLibrary: async () => { throw new Error('Unavailable'); } }, 'TEST ONLY village'), /unavailable/);
+});

@@ -8,6 +8,9 @@ import { RegistrationData } from '../types/navigation';
 import { normalizeSriLankanMobile } from '../utils/phone';
 import { getPasswordError } from '../utils/password';
 import { isSupportedBloodGroup } from '../utils/authValidation';
+import HomeLocationFields from '../location/HomeLocationFields';
+import { HomeLocationValue, isConfirmedHome } from '../location/homeLocation';
+
 interface CreateAccountStep4ScreenProps { onBack: () => void; onSubmit: (docName: string) => void; onSignIn: () => void; bloodGroup?: string; registrationData?: RegistrationData; }
 export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGroup, registrationData }: CreateAccountStep4ScreenProps) {
   const { register } = useAuth();
@@ -16,6 +19,7 @@ export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGrou
   const [attempted, setAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const [home, setHome] = useState<HomeLocationValue>({ address: '', latitude: null, longitude: null, confirmed: false });
   const pending = useRef(false);
   const group = bloodGroup || registrationData?.bloodGroup;
   async function submit() {
@@ -31,6 +35,10 @@ export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGrou
       return;
     }
     if (getPasswordError(password) || password !== confirmation) return;
+    if (!isConfirmedHome(home) || home.latitude === null || home.longitude === null) {
+      setError('Enter your home address and confirm its map pin before registering.');
+      return;
+    }
     const phone = normalizeSriLankanMobile(registrationData.phone);
     if (!phone) {
       setError('Go back and enter a valid Sri Lankan mobile number.');
@@ -42,6 +50,7 @@ export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGrou
       await register({
         fullName: registrationData.fullName, email: registrationData.email.trim().toLowerCase(), phone,
         nic: registrationData.nic, district: registrationData.district, dob: registrationData.dob || undefined,
+        address: home.address.trim(), latitude: home.latitude, longitude: home.longitude, homeLocationConfirmed: true,
         bloodGroup: group, password, registrationToken: registrationData.registrationToken
       });
       onSubmit('');
@@ -80,6 +89,7 @@ export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGrou
       error={attempted && password !== confirmation ? 'Passwords do not match.' : undefined}
       success={!!confirmation && confirmation === password ? 'Passwords match.' : false}
       onSubmitEditing={submit} />
+    <HomeLocationFields value={home} district={registrationData?.district} onChange={setHome} disabled={loading} />
     <View style={s.section}>
       <Text style={s.label}>Blood-group document</Text>
       <AppStatusBadge label="Upload unavailable" tone="neutral" />

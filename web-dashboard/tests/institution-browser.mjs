@@ -262,7 +262,7 @@ try {
   console.log('PASS: Super admin approval publishes the real request to the mobile API and permits donor acceptance');
   await logout(); await login('bank.a@example.test', newPassword); await wait('document.querySelector("h1")?.textContent === "Blood bank dashboard"'); await shot('05-dashboard-active');
   await go('/bank/requests'); await shot('06-active-blood-requests');
-  for (const route of ['/bank', '/bank/stock', '/bank/requests', '/bank/donors', '/bank/team']) {
+  for (const route of ['/bank', '/bank/stock', '/bank/requests', '/bank/donors', '/bank/donor-approvals', '/bank/team']) {
     await go(route);
     for (const size of [320, 390, 768, 1024, 1440]) {
       await width(size);
@@ -272,6 +272,7 @@ try {
         console.log('Overflow diagnostics:', await evaluate(`JSON.stringify([...document.querySelectorAll('.main-content *')].map(el => ({ tag: el.tagName, class: el.className, right: Math.round(el.getBoundingClientRect().right) })).filter(el => el.right > innerWidth + 1).slice(0, 12))`));
       }
       assert.ok(fits, `${route} fits ${size}px`);
+      await shot(`redesign-${route.split('/').at(-1) || 'dashboard'}-${size}`);
     }
   }
   await width(390); await go('/bank'); await shot('07-dashboard-mobile'); await width(1440);

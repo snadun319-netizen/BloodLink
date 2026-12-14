@@ -1,3 +1,4 @@
+import { DataTable } from '../components';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Mail, Search, ShieldCheck, Users } from 'lucide-react';
 import { Badge, Modal, PageHeading, Pagination, SearchBox, formatDate } from '../components';
@@ -80,7 +81,7 @@ export function DonorsPage() {
         <select aria-label="Filter donors by status" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
       </div>
       {error ? <div className="workspace-empty"><p className="error-message" role="alert">{error}</p><button className="button secondary" onClick={() => setRetry(n => n + 1)}>Retry donors</button></div> : !directory ? <div className="workspace-empty" role="status"><LoaderCircle size={28} className="spin" /><p>Loading donors…</p></div> : <>
-        <div className="table-scroll"><table><thead><tr><th>Donor</th><th>Blood group</th><th>Contact</th><th>Donations</th><th>Status</th><th>Actions</th></tr></thead><tbody>{directory.donors.map(donor => <tr key={donor.id}>
+        <div className="table-scroll"><DataTable><thead><tr><th>Donor</th><th>Blood group</th><th>Contact</th><th>Donations</th><th>Status</th><th>Actions</th></tr></thead><tbody>{directory.donors.map(donor => <tr key={donor.id}>
           <td><strong>{donor.full_name}</strong><small>#{donor.id}{donor.district ? ` · ${donor.district}` : ''}</small></td>
           <td data-label="Blood group"><span className="blood-group-label">{donor.blood_group}</span></td>
           <td data-label="Contact"><strong>{donor.phone || 'No phone'}</strong><small>{donor.email}</small></td>
@@ -88,7 +89,7 @@ export function DonorsPage() {
           <td data-label="Status"><Badge status={donor.status} />{donor.suspension_pending ? <small>Suspension awaiting approval</small> : donor.suspension_status === 'Rejected' ? <small>Suspension rejected: {donor.suspension_review_reason}</small> : null}</td>
           <td><div className="donor-actions"><button className="workspace-row-action" onClick={()=>setParams({donor:String(donor.id)})}>View donor / record visit</button><button className="workspace-row-action" disabled={busy || !donor.can_send_alert} onClick={() => setAlert(donor)}><Mail size={14} />Send health alert</button>
             {donor.can_request_suspension && <button className="workspace-row-action action-suspend" disabled={busy} onClick={() => setSelected(donor)}><ShieldCheck size={14} />Request suspension</button>}</div></td>
-        </tr>)}</tbody></table></div>
+        </tr>)}</tbody></DataTable></div>
         {!directory.donors.length && <div className="workspace-empty"><Search size={28} /><h3>No donors found</h3><p>No donors match the current filters.</p></div>}
         <Pagination page={directory.page} total={directory.total} size={20} onChange={setPage} />
       </>}
