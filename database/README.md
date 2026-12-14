@@ -90,3 +90,9 @@ does not restore them. Back up the database and run `npm run migrate` before
 starting this version of the API.
 
 `migration_005_account_first_onboarding.sql` allows primary bank accounts to exist before a bank record is created. Unassigned accounts remain unable to authenticate. Registering a bank assigns one pre-created account atomically; the unique primary-account index continues to prevent duplicate bank links. Existing assignments and credentials are preserved.
+
+Registration requires a written home address and explicit confirmation of the map
+pin. Migration 018 stores straight-line distances for each donor and institution
+with saved coordinates. Changes to either pin refresh the stored distances.
+Request matching and coverage use the requesting institution's distance. Existing
+pins are backfilled without marking them confirmed or assigning bank membership.

@@ -40,6 +40,10 @@ export interface RegisterResponse extends AuthTokens {
 }
 
 export interface RegisterData {
+  address: string;
+  latitude: number;
+  longitude: number;
+  homeLocationConfirmed: true;
   registrationToken: string;
   email: string;
   password: string;

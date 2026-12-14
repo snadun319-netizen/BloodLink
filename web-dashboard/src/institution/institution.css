@@ -1,3 +1,4 @@
+@layer legacy {
 .bank-workspace { background:#f8f8fe; }
 .bank-workspace .sidebar { width:230px; padding:25px 13px 14px; }
 .bank-workspace .main-layout { margin-left:230px; }
@@ -222,3 +223,5 @@
 .request-form .request-group-options label { display:flex; align-items:center; justify-content:center; gap:6px; min-height:42px; padding:8px 4px; border:1px solid #d8deea; border-radius:8px; background:#fff; cursor:pointer; font-size:13px; }
 .request-form .request-group-options label.is-selected { border-color:#c5162e; background:#fff3f5; color:#b91c31; }
 .request-form .request-group-options input { width:15px; height:15px; min-height:0; margin:0; padding:0; accent-color:#c5162e; }
+
+}

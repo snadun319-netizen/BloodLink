@@ -123,7 +123,7 @@ async function main() {
   check((await post("/login", { password: "x".repeat(70000) })).status === 413, "Oversized bodies return 413");
   check((await post("/refresh", { refreshToken: {} })).status === 400, "Invalid refresh token type rejected");
   check((await api("/api/admin/stats")).status === 401, "Admin endpoints require authentication");
-  const input = { email: "donor@example.com", password: "Password123!", fullName: "Test Donor", phone: "0771234567", nic: "199012345678", bloodGroup: "A+", dob: "1990-04-10", district: "Ratnapura" };
+  const input = { address: 'Test Home Road', latitude: 6.68, longitude: 80.4, homeLocationConfirmed: true, email: "donor@example.com", password: "Password123!", fullName: "Test Donor", phone: "0771234567", nic: "199012345678", bloodGroup: "A+", dob: "1990-04-10", district: "Ratnapura" };
   resetLimits();
   check((await post("/register", input)).status === 400, "Registration cannot bypass email verification");
   check((await post("/register", { ...input, registrationToken: "a".repeat(64) })).status === 400, "Forged registration proof rejected");
@@ -135,6 +135,12 @@ async function main() {
   const registration = await post("/register", { ...input, registrationToken });
   check(registration.status === 201, "Verified donor registration succeeds");
   const id = registration.data.user.id;
+  const registeredHome = (await db.query(
+    'SELECT address, latitude, longitude, home_location_confirmed_at FROM donor_profiles WHERE user_id=$1', [id]
+  )).rows[0];
+  check(registeredHome.address === input.address && Number(registeredHome.latitude) === input.latitude
+    && Number(registeredHome.longitude) === input.longitude && !!registeredHome.home_location_confirmed_at,
+    "Registration persists the confirmed home address and coordinates");
   check((await db.query("SELECT phone FROM donor_profiles WHERE user_id = $1", [id])).rows[0].phone === "+94771234567", "Canonical donor phone persisted");
   check((await db.query("SELECT id FROM donor_verifications WHERE donor_id = $1", [id])).rows.length === 0, "Missing document does not create fabricated verification");
   check((await db.query("SELECT id FROM registration_otps WHERE identifier = $1", [input.email])).rows.length === 0, "Registration proof is consumed");

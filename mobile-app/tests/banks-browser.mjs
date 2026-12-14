@@ -296,11 +296,11 @@ try {
     assert.equal(savedProfile.fullName, 'Map Test Donor', 'Failed save leaves persisted name unchanged');
     assert.equal(await evaluate('document.querySelector(\'[aria-label="Full name"]\').value'), 'Updated Profile Name', 'Failed save preserves the edit');
     await click('Save changes');
-    await wait('!document.querySelector(\'[aria-label="Full name"]\') && document.querySelector(\'[aria-label="Edit profile"]\')?.textContent.includes("Updated Profile Name")');
+    await wait('!document.querySelector(\'[aria-label="Full name"]\') && document.querySelector(\'[aria-label="Edit profile"]\') && document.body.innerText.includes("Updated Profile Name")');
     assert.deepEqual(profileWrites, [{ fullName: 'Updated Profile Name' }], 'Name-only edit does not overwrite phone or district');
     assert.ok(accountRefreshes > 0, 'Account context is refreshed after saving');
     await click('Banks'); await wait('document.body.innerText.includes("Blood bank map")');
-    await click('Profile'); await wait('document.querySelector(\'[aria-label="Edit profile"]\')?.textContent.includes("Updated Profile Name")');
+    await click('Profile'); await wait('document.querySelector(\'[aria-label="Edit profile"]\') && document.body.innerText.includes("Updated Profile Name")');
     await shot('profile-name-saved');
     await click('Edit home location');
     await wait('document.querySelector(\'[aria-label="Home address"]\') && document.body.innerText.includes("Find address on map")');
@@ -310,9 +310,11 @@ try {
     assert.equal(profileWrites.length, 1, 'Unconfirmed home never reaches PATCH');
     await click('Find address on map');
     await wait('document.querySelector(\'[aria-label="Choose home address: TEST ONLY Home Lane, Ratnapura"]\')');
+    assert.ok(await evaluate('window.qaMaps.markers.at(-1).position.lat === 6.6858 && window.qaMaps.maps.at(-1).zoom === 16'), 'Search immediately shows the top result on the map');
     await click('Choose home address: TEST ONLY Home Lane, Ratnapura');
     await click('Confirm home location');
     await evaluate('window.qaMaps.markers.at(-1).dragend({ latLng: { lat: () => 6.69, lng: () => 80.41 } })');
+    await wait('document.body.innerText.includes("Type your address and select a home pin to confirm.")');
     await click('Save changes');
     await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("confirm its map pin")');
     await click('Confirm home location');

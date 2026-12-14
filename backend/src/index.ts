@@ -12,6 +12,7 @@ async function start() {
   const { startNotificationWorker } = await import('./services/notifications.service');
   // Check the current schema before opening the listener or starting workers.
   await pool.query('SELECT token_version FROM users LIMIT 0');
+  await pool.query('SELECT distance_km FROM donor_bank_distances LIMIT 0');
   await pool.query('SELECT district FROM donor_profiles LIMIT 0');
   await pool.query('SELECT home_location_confirmed_at FROM donor_profiles LIMIT 0');
   await pool.query('SELECT read_at, closed_at, dismissed_at FROM notifications LIMIT 0');

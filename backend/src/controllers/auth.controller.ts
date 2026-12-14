@@ -10,11 +10,14 @@ import { logAudit } from "../services/audit.service";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { rateLimitsEnabled } from '../config/rateLimits';
 
+import { confirmedHomeLocation } from '../services/homeLocation';
+
 const MAX_FAILED_ATTEMPTS = 5;
 
 export async function register(req: Request, res: Response) {
   const { email, password, fullName, phone, nic, bloodGroup, dob, district, documentUrl, registrationToken } = req.body;
   if (documentUrl) throw new HttpError(400, 'Upload a private document from your profile after registering');
+  const home = confirmedHomeLocation(req.body);
   const passwordHash = await hashPassword(password);
   const result = await transaction(async client => {
     const duplicate = await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
@@ -25,8 +28,8 @@ export async function register(req: Request, res: Response) {
       [email, passwordHash]
     )).rows[0];
     await client.query(
-      "INSERT INTO donor_profiles (user_id, full_name, nic, phone, date_of_birth, blood_group, district) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-      [user.id, fullName, nic, phone, dob || null, bloodGroup, district]
+      "INSERT INTO donor_profiles (user_id, full_name, nic, phone, date_of_birth, blood_group, district, address, latitude, longitude, home_location_confirmed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())",
+      [user.id, fullName, nic, phone, dob || null, bloodGroup, district, home.address, home.latitude, home.longitude]
     );
     // A medical verification request must reference a supplied document, not a fabricated file.
     if (documentUrl) await client.query(

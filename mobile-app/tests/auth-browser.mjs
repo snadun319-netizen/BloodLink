@@ -76,13 +76,17 @@ try {
     if(message.id && pending.has(message.id)){const work=pending.get(message.id);pending.delete(message.id);clearTimeout(work.timer);message.error?work.reject(new Error(message.error.message)):work.resolve(message.result);}
   };
   async function evaluate(expression){const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(result.exceptionDetails)throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);return result.result.value;}
-  async function wait(expression){for(let i=0;i<600;i++){if(await evaluate(`Boolean(${expression})`))return;await delay(100);}throw new Error('Timed out: '+expression);}
+  async function wait(expression){for(let i=0;i<600;i++){if(await evaluate(`Boolean(${expression})`))return;await delay(100);}throw new Error('Timed out: '+expression+' '+await evaluate('document.body.innerText'));}
   async function click(label){await evaluate(`(()=>{const n=[...document.querySelectorAll('[role="button"],[role="radio"],button,[tabindex="0"]')].find(n=>n.getAttribute('aria-label')===${JSON.stringify(label)} || n.textContent.trim()===${JSON.stringify(label)});if(!n)throw Error('Missing button: '+${JSON.stringify(label)});n.click();})()`);await delay(100);}
   async function fill(label,value){await evaluate(`(()=>{const n=document.querySelector('[aria-label="${label}"]');const proto=n.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(n,${JSON.stringify(value)});n.dispatchEvent(new Event('input',{bubbles:true}));})()`);}
   async function shot(name){await delay(150);const result=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(output,name+'.png'),Buffer.from(result.data,'base64'));}
   await send('Runtime.enable');await send('Page.enable');await send('Network.enable');
   await send('Page.bringToFront');await send('Emulation.setFocusEmulationEnabled',{enabled:true});
 
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.google = { maps: {
+    Map: class { addListener(name, fn) { if (name === 'click') window.tapHomeMap = fn; return { remove() {} }; } panTo() {} setZoom() {} },
+    marker: { AdvancedMarkerElement: class { addListener() { return { remove() {} }; } } }
+  } };` });
   await send('Fetch.enable', { patterns: [{urlPattern:'http://*',requestStage:'Request'},{urlPattern:'https://*',requestStage:'Request'}] });
 
   const count = route => calls.filter(call => call.route === route).length;
@@ -153,12 +157,22 @@ try {
   await wait('document.body.innerText.includes("Meet all password requirements")'); assert.equal(count('/auth/register'),0);
   await fill('Password','Preview1!'); await fill('Confirm password','different'); await click('Create account');
   await wait('document.body.innerText.includes("Passwords do not match")'); assert.equal(count('/auth/register'),0);
-  await fill('Confirm password','Preview1!'); await doubleClick('Create account');
+  await fill('Confirm password','Preview1!'); await click('Create account');
+  await wait('document.body.innerText.includes("confirm its map pin before registering")');
+  assert.equal(count('/auth/register'),0);
+  await fill('Home address','Test Home Road');
+  await evaluate('window.tapHomeMap({latLng:{lat:()=>6.68,lng:()=>80.4}})');
+  await wait(`document.querySelector('[aria-label="Home address"]').value === 'Test Home Road' && [...document.querySelectorAll('[role="button"]')].some(n => n.textContent === 'Confirm home location' && n.getAttribute('aria-disabled') !== 'true')`);
+  await click('Confirm home location');
+  await wait('document.body.innerText.includes("Home location confirmed")');
+  await doubleClick('Create account');
   await wait('document.body.innerText.includes("BloodLink is temporarily unavailable")'); assert.equal(count('/auth/register'),1);
   await delay(900); assert.equal(count('/auth/register'),1,'Uncertain registration is not replayed');
   await doubleClick('Create account'); await wait('document.body.innerText.includes("Your account is ready")');
   assert.equal(count('/auth/register'),2); await layouts('registration-success');
   const registration = calls.find(call => call.route === '/auth/register').body;
+  assert.equal(registration.address,'Test Home Road'); assert.equal(registration.homeLocationConfirmed,true);
+  assert.equal(registration.latitude,6.68); assert.equal(registration.longitude,80.4);
   assert.equal(registration.bloodGroup,'O-'); assert.equal(registration.phone,'+94771234567');
   assert.equal(registration.dob,undefined); assert.equal(registration.documentUrl,undefined);
   assert.equal(registration.registrationToken,'qa-registration-proof');

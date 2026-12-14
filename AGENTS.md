@@ -39,10 +39,13 @@ It is not a public directory of donor locations or medical records.
   maps in `src/location`. Address/pin changes require explicit confirmation and
   save together with `homeLocationConfirmed: true`; unrelated edits leave them
   unchanged. Migration 017 adds `home_location_confirmed_at`, without confirming
-  existing coordinates. Web address search uses Geocoding with Places fallback
+  existing coordinates. Web address search uses Places with Geocoding fallback
   and the existing mobile Maps key; native users tap or drag the pin. Neither
   picker requests device location. Coordinates are returned only to the donor's
   authenticated profile, never the public bank directory.
+  Browser home search uses the typed address without appending the registered
+  district, shows the first result on the map immediately, and still requires
+  explicit pin confirmation before saving. Empty Places results also try Geocoding.
 - `backend/`: Express/TypeScript/PostgreSQL. `src/index.ts` checks schema readiness
   before listening on port 4000; `src/app.ts` mounts the REST routes.
 - `database/`: baseline schema and ordered `migration_NNN_*.sql` migrations.
@@ -84,9 +87,8 @@ It is not a public directory of donor locations or medical records.
 
 The map does not request device location automatically. Backend distance/matching
 uses the donor's saved matching location. Only public institution positions belong
-in the donor map response. Current matching uses great-circle SQL in
-`backend/src/services/coordination.service.ts`, not the proposal's planned PostGIS
-queries. Distance is not road travel time. Eligibility/consent/availability rules
+in the donor map response. Migration 018 computes and stores great-circle distances in PostgreSQL.
+Matching reads those distances in `backend/src/services/coordination.service.ts`. Distance is not road travel time. Eligibility/consent/availability rules
 remain server-side; use the configured donation interval from the backend.
 
 ## Google Maps configuration
@@ -260,3 +262,9 @@ Donation dates, totals and next eligible dates still use `DONATION_INTERVAL_DAYS
 - [Google Maps JavaScript error codes](https://developers.google.com/maps/documentation/javascript/error-messages)
 - [Google Maps URLs: coordinate-based directions](https://developers.google.com/maps/documentation/urls/guide)
 - [Accessible Advanced Markers and gmp-click](https://developers.google.com/maps/documentation/javascript/advanced-markers/accessible-markers)
+
+Registration requires a written home address and explicit confirmation of the map
+pin. Migration 018 stores straight-line distances for each donor and institution
+with saved coordinates. Changes to either pin refresh the stored distances.
+Request matching and coverage use the requesting institution's distance. Existing
+pins are backfilled without marking them confirmed or assigning bank membership.
