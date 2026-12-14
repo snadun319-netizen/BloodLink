@@ -178,7 +178,7 @@ const createStyles = (c: ColorPalette) =>
         },
         headerTitle: {
             fontSize: 18,
-            fontWeight: '800',
+            fontWeight: '700',
             color: c.text,
             letterSpacing: -0.2,
         },

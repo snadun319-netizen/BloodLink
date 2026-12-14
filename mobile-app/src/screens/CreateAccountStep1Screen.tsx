@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
+import { AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
 import { AppButton, AppTextInput } from '../components/ui';
 import { BirthDatePicker } from '../components/BirthDatePicker';
 import { normalizeSriLankanMobile, toLocalSriLankanMobile } from '../utils/phone';
@@ -114,7 +114,7 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
         onPress={() => setDistrictPicker(true)}
         icon={color => <Ionicons name="chevron-down" size={18} color={color} />} />{errors.district && <Text accessibilityRole="alert" style={{ ...s.text, color: c.error }}>{errors.district}</Text>}</View>
     <AppButton label="Continue" onPress={submit} />
-    <AppButton label="Already registered? Sign in" variant="text" onPress={onSignIn} />
+    <AuthFooterLink prompt="Already registered?" actionLabel="Sign in" onPress={onSignIn} />
     {datePicker && <BirthDatePicker
       value={parseBirthDate(data.dob) || latestBirthDate()}
       maximumDate={latestBirthDate()}

@@ -98,8 +98,8 @@ export default function HomeMap({ address, district, latitude, longitude, onChoo
     </Pressable>)}
     <div ref={host} aria-label="Select your home on the map" style={{ height: 260, width: '100%', borderRadius: 12, background: '#F1F5F9' }} />
     {!ready && !error && <Text style={{ color: '#475569' }}>Loading home map…</Text>}
-    {!!error && <Text accessibilityRole="alert" style={{ color: '#B91C1C' }}>{error}</Text>}
-    {!ready && !!error && <Pressable accessibilityRole="button" onPress={() => setAttempt(n => n + 1)}><Text style={{ color: '#C5162E' }}>Retry home map</Text></Pressable>}
+    {!!error && <Text accessibilityRole="alert" style={{ color: '#961426' }}>{error}</Text>}
+    {!ready && !!error && <Pressable accessibilityRole="button" onPress={() => setAttempt(n => n + 1)}><Text style={{ color: '#961426' }}>Retry home map</Text></Pressable>}
     {ready && <Text style={{ fontSize: 12, color: '#475569' }}>Choose an address result or tap the map. Drag the pin to your home.</Text>}
   </View>;
 }

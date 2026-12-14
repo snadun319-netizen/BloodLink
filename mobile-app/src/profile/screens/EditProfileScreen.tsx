@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 import React, { useMemo, useState } from 'react';
 import {
     ActivityIndicator,
@@ -192,11 +193,11 @@ const createStyles = (c: ColorPalette) =>
             borderRadius: radius.md,
             paddingHorizontal: 14,
             paddingVertical: 12,
-            fontSize: 15,
+            ...typography.inputText,
             color: c.text,
         },
         inputError: { borderColor: c.danger },
-        error: { color: c.danger, fontSize: 12, marginTop: 6 },
+        error: { color: c.danger, ...typography.timestamp, marginTop: 6 },
         chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
         chip: {
             paddingHorizontal: 14,
@@ -229,5 +230,5 @@ const createStyles = (c: ColorPalette) =>
             justifyContent: 'center',
             marginTop: 24,
         },
-        saveText: { color: c.onPrimary, fontSize: 15, fontWeight: '600' },
+        saveText: { color: c.onPrimary, ...typography.button },
     });

@@ -11,6 +11,7 @@ import {
   Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 
 interface NotifyCoordinatorModalProps {
   visible: boolean;
@@ -107,7 +108,7 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
                 activeOpacity={0.8}
                 accessibilityRole="button"
               >
-                <Ionicons name="call" size={16} color="#BA1328" />
+                <Ionicons name="call" size={16} color="#961426" />
                 <Text style={styles.callButtonText}>Call Direct</Text>
               </TouchableOpacity>
 
@@ -148,15 +149,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    fontSize: 19,
-    fontWeight: '800',
+    ...typography.section,
     color: '#0F172A',
   },
   subtitle: {
-    fontSize: 13,
+    ...typography.supporting,
     color: '#64748B',
     marginTop: 2,
-    fontWeight: '500',
   },
   closeBtn: {
     width: 36,
@@ -167,11 +166,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    ...typography.eyebrow,
     color: '#475569',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
     marginBottom: 10,
   },
   reasonsList: {
@@ -188,8 +185,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   reasonItemSelected: {
-    borderColor: '#BA1328',
-    backgroundColor: '#FFF1F2',
+    borderColor: '#961426',
+    backgroundColor: '#FDF2F4',
   },
   radioCircle: {
     width: 18,
@@ -202,23 +199,23 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   radioCircleSelected: {
-    borderColor: '#BA1328',
+    borderColor: '#961426',
   },
   radioInnerDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#BA1328',
+    backgroundColor: '#961426',
   },
   reasonText: {
-    fontSize: 13.5,
+    ...typography.description,
     color: '#334155',
     fontWeight: '500',
     flex: 1,
   },
   reasonTextSelected: {
-    color: '#BA1328',
-    fontWeight: '700',
+    color: '#961426',
+    fontWeight: '600',
   },
   textInput: {
     borderWidth: 1,
@@ -227,7 +224,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 13.5,
+    ...typography.inputText,
     color: '#0F172A',
     marginBottom: 18,
   },
@@ -239,33 +236,33 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#FEECEF',
+    backgroundColor: '#F9E4E8',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
   callButtonText: {
+    ...typography.button,
     fontSize: 14,
-    fontWeight: '700',
-    color: '#BA1328',
+    color: '#961426',
   },
   sendButton: {
     flex: 1.4,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#BA1328',
+    backgroundColor: '#961426',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#BA1328',
+    shadowColor: '#961426',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,
     elevation: 2,
   },
   sendButtonText: {
-    color: '#FFFFFF',
+    ...typography.button,
     fontSize: 14,
-    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

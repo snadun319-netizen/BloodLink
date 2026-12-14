@@ -28,7 +28,12 @@ export const WelcomeSelectionScreen: React.FC<WelcomeSelectionScreenProps> = ({
         <View style={s.content}>
           <View style={s.brandRow}>
             <View style={s.brand}>
-              <Ionicons name="water" size={24} color={c.crimson} />
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={s.brandLogo}
+                resizeMode="contain"
+                accessible={false}
+              />
               <Text style={s.brandText}>BloodLink</Text>
             </View>
             <AppStatusBadge label="Sri Lanka" tone="neutral" />
@@ -104,6 +109,10 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',
+  },
+  brandLogo: {
+    width: 26,
+    height: 26,
   },
   brandText: {
     ...typography.section,

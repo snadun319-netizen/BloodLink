@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 
 export const DonationRecommendationCard: React.FC = () => {
   return (
@@ -33,9 +34,7 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
+    ...typography.supporting,
     color: '#475569',
-    fontWeight: '500',
   },
 });

@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 import { AlertRequestItem } from '../types/requests';
 
 interface AlertRequestCardProps {
@@ -19,7 +20,7 @@ export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPres
       <View style={styles.topRow}>
         <View style={[styles.tagPill, isUrgent ? styles.urgentTagPill : styles.standardTagPill]}>
           {isUrgent ? (
-            <Ionicons name="alarm-outline" size={13} color="#C5162E" style={styles.tagIcon} />
+            <Ionicons name="alarm-outline" size={13} color="#961426" style={styles.tagIcon} />
           ) : (
             <Feather name="navigation" size={12} color="#64748B" style={styles.tagIcon} />
           )}
@@ -39,9 +40,9 @@ export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPres
       {/* Requirement Details Row */}
       <View style={styles.requirementRow}>
         {isScheduled ? (
-          <Ionicons name="calendar-outline" size={15} color="#C5162E" style={styles.reqIcon} />
+          <Ionicons name="calendar-outline" size={15} color="#961426" style={styles.reqIcon} />
         ) : (
-          <Ionicons name="water-outline" size={15} color="#C5162E" style={styles.reqIcon} />
+          <Ionicons name="water-outline" size={15} color="#961426" style={styles.reqIcon} />
         )}
         <Text style={styles.requirementText}>
           {item.requirementLabel || `${item.bloodGroup} · ${item.unitsNeeded} ${item.unitsNeeded === 1 ? 'Unit' : 'Units'} needed`}
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   urgentTagPill: {
-    backgroundColor: '#FEECEF',
+    backgroundColor: '#F9E4E8',
   },
   standardTagPill: {
     backgroundColor: '#F1F5F9',
@@ -113,25 +114,23 @@ const styles = StyleSheet.create({
     marginRight: 5,
   },
   tagText: {
+    ...typography.badge,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
   },
   urgentTagText: {
-    color: '#BA1328',
+    color: '#961426',
   },
   standardTagText: {
     color: '#475569',
   },
   timeAgoText: {
-    fontSize: 12,
-    fontWeight: '500',
+    ...typography.timestamp,
     color: '#94A3B8',
   },
   hospitalName: {
-    fontSize: 17,
-    fontWeight: '800',
+    ...typography.cardTitle,
     color: '#0F172A',
-    letterSpacing: -0.2,
     marginBottom: 8,
   },
   requirementRow: {
@@ -143,27 +142,27 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   requirementText: {
-    fontSize: 13.5,
+    ...typography.description,
     fontWeight: '500',
     color: '#334155',
+    flex: 1,
   },
   urgentActionButton: {
-    backgroundColor: '#BA1328', // Crimson red
+    backgroundColor: '#961426', // Crimson red
     height: 46,
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#BA1328',
+    shadowColor: '#961426',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,
     elevation: 2,
   },
   urgentActionText: {
+    ...typography.button,
     color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
   },
   actionArrow: {
     marginLeft: 6,
@@ -179,9 +178,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   standardActionText: {
+    ...typography.button,
+    fontSize: 14,
     color: '#334155',
-    fontSize: 13.5,
-    fontWeight: '700',
   },
   actionChevron: {
     marginLeft: 4,

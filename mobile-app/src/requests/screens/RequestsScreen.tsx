@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import {
   RequestsHeader,
@@ -88,7 +89,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
       {/* Main Content Area */}
       {loading && !refreshing ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#BA1328" />
+          <ActivityIndicator size="large" color="#961426" />
         </View>
       ) : (
         <ScrollView
@@ -99,8 +100,8 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
             <RefreshControl
               refreshing={refreshing}
               onRefresh={refresh}
-              tintColor="#BA1328"
-              colors={['#BA1328']}
+              tintColor="#961426"
+              colors={['#961426']}
             />
           }
         >
@@ -136,7 +137,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                     onDirectionsPress={handleOpenDirections}
                     onCoordinatorPress={() => setIsCoordinatorModalOpen(true)}
                   />
-                  {directionsError ? <Text accessibilityRole="alert" style={{ color: '#B42332', lineHeight: 21, marginBottom: 16 }}>{directionsError}</Text> : null}
+                  {directionsError ? <Text accessibilityRole="alert" style={{ color: '#961426', lineHeight: 21, marginBottom: 16 }}>{directionsError}</Text> : null}
 
                   {/* Mission Progress Vertical Stepper */}
                   <MissionProgressCard steps={data.activeMission.steps} />
@@ -239,14 +240,14 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   footerLinkText: {
-    fontSize: 13.5,
+    ...typography.supporting,
     color: '#475569',
     fontWeight: '500',
   },
   notifyLinkText: {
-    fontSize: 13.5,
-    color: '#BA1328',
-    fontWeight: '700',
+    ...typography.supporting,
+    color: '#961426',
+    fontWeight: '600',
     textDecorationLine: 'underline',
   },
   emptyMissionCard: {
@@ -273,29 +274,27 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   emptyMissionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.sectionHeading,
     color: '#0F172A',
     marginBottom: 8,
   },
   emptyMissionDesc: {
-    fontSize: 14,
+    ...typography.description,
     color: '#64748B',
     textAlign: 'center',
-    lineHeight: 21,
     marginBottom: 20,
     paddingHorizontal: 8,
   },
   browseButton: {
-    backgroundColor: '#BA1328',
+    backgroundColor: '#961426',
     paddingVertical: 12,
     paddingHorizontal: 22,
     borderRadius: 10,
   },
   browseButtonText: {
-    color: '#FFFFFF',
+    ...typography.button,
     fontSize: 14,
-    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });
 export default RequestsScreen;

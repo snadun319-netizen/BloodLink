@@ -1,5 +1,5 @@
 import React from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppButton } from '../ui';
@@ -16,7 +16,12 @@ export function AuthLayout({ title, description, onBack, step, totalSteps = 4, c
         <View style={s.content}>
           <View style={s.brandRow}>
             <View style={s.brand}>
-              <Ionicons name="water" size={24} color={c.crimson} />
+              <Image
+                source={require('../../../assets/images/logo.png')}
+                style={s.brandLogo}
+                resizeMode="contain"
+                accessible={false}
+              />
               <Text style={s.brandText}>BloodLink</Text>
             </View>
             {onBack && <AppButton
@@ -39,6 +44,23 @@ export function AuthLayout({ title, description, onBack, step, totalSteps = 4, c
 export function AuthError({ message }: { message?: string | null }) {
   return message ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.error}>{message}</Text> : null;
 }
+export function AuthFooterLink({ prompt, actionLabel, onPress, disabled }: {
+  prompt: string; actionLabel: string; onPress: () => void; disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={`${prompt} ${actionLabel}`}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [s.footerLink, disabled && s.footerLinkDisabled, pressed && !disabled && { opacity: 0.7 }]}
+    >
+      <Text style={s.footerPrompt}>{prompt}</Text>
+      <Text style={s.footerAction}>{actionLabel}</Text>
+    </Pressable>
+  );
+}
 export const authStyles = StyleSheet.create({
   text: { ...typography.body, color: c.textSecondary },
   label: { ...typography.label, color: c.text },
@@ -51,10 +73,15 @@ const s = StyleSheet.create({
   content: { width: '100%', maxWidth: dimensions.dialog, alignSelf: 'center' },
   brandRow: { minHeight: dimensions.control + spacing.md * 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.md, marginBottom: spacing.xxl },
   brand: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  brandLogo: { width: 26, height: 26 },
   brandText: { ...typography.section, color: c.burgundy },
   heading: { gap: spacing.sm, marginBottom: spacing.lg },
   title: { ...typography.title, color: c.text },
   description: { ...typography.body, color: c.textSecondary },
   form: { gap: spacing.xl, paddingTop: spacing.lg },
   error: { ...typography.label, color: c.error, backgroundColor: c.errorSoft, padding: spacing.md, borderRadius: radii.small },
+  footerLink: { minHeight: dimensions.touch, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: spacing.xs },
+  footerLinkDisabled: { opacity: 0.5 },
+  footerPrompt: { ...typography.label, fontWeight: '500', color: c.text },
+  footerAction: { ...typography.label, color: c.crimson },
 });

@@ -1,8 +1,9 @@
-﻿import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
+import { typography } from '../../theme/tokens';
 import { BloodBanksState } from '../hooks/useBloodBanks';
 import { BloodBank, BloodGroup, StockDisplayStatus } from '../types/banks';
 import BloodBanksMap from '../maps/BloodBanksMap';
@@ -11,11 +12,11 @@ import { bankDirectionsUrl } from '../../requests/utils/directions';
 import { filterBanks, formatStockUpdated, getDistinctDistricts, getNewestStockDate, getSelectedBank, getStockStatusLabel } from '../utils/banksFormat';
 
 interface Props { state: BloodBanksState; onBack?: () => void; onNavigateTab?: (tab: DonorTab) => void; onNavigateToProfile?: () => void }
-const colors = { background: '#F6F7F8', card: '#FFFFFF', border: '#E3E6E8', text: '#20262D', textMuted: '#66717D', primary: '#651B32', primarySoft: '#F6EBEF', danger: '#B52C46' };
+const colors = { background: '#F6F7F8', card: '#FFFFFF', border: '#E3E6E8', text: '#20262D', textMuted: '#66717D', primary: '#961426', primarySoft: '#FDF2F4', danger: '#961426' };
 const GROUPS: BloodGroup[] = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const LEVELS: StockDisplayStatus[] = ['CRITICAL', 'LOW', 'GOOD'];
 const levelName = (level: StockDisplayStatus) => ({ CRITICAL: 'Critical', LOW: 'Low', GOOD: 'Normal' })[level];
-const levelColor = (level: StockDisplayStatus) => ({ CRITICAL: '#B52C46', LOW: '#865715', GOOD: '#206747' })[level];
+const levelColor = (level: StockDisplayStatus) => ({ CRITICAL: '#961426', LOW: '#865715', GOOD: '#206747' })[level];
 
 export default function BanksScreen({ state, onNavigateTab, onNavigateToProfile }: Props) {
   const { banks, donorInitials, loading, refreshing, error, refresh, reload } = state;
@@ -108,25 +109,25 @@ export default function BanksScreen({ state, onNavigateTab, onNavigateToProfile 
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background }, grow: { flex: 1 },
   header: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 16 },
-  title: { fontSize: 25, lineHeight: 33, fontWeight: '600', color: colors.text }, subtitle: { marginTop: 4, fontSize: 13, color: colors.textMuted, lineHeight: 20 },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, avatarText: { fontSize: 14, fontWeight: '600', color: colors.card },
+  title: { ...typography.pageTitle, color: colors.text }, subtitle: { marginTop: 4, ...typography.supporting, color: colors.textMuted },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }, avatarText: { ...typography.label, color: colors.card },
   controls: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 18, gap: 12, borderBottomWidth: 1, borderBottomColor: colors.border }, fieldLabel: { color: colors.textMuted, fontSize: 12, lineHeight: 18, fontWeight: '500' },
   selector: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, minHeight: 60 },
   selectorName: { color: colors.text, fontSize: 14, fontWeight: '600', lineHeight: 21 }, selectorNote: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 3 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, searchBox: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingLeft: 12, paddingRight: 4, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card },
-  searchInput: { flex: 1, minWidth: 0, fontSize: 14, color: colors.text, paddingVertical: 12 }, clearSearch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  searchInput: { flex: 1, minWidth: 0, ...typography.inputText, color: colors.text, paddingVertical: 12 }, clearSearch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   filterButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   filterSummary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   content: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: 20, paddingBottom: 32, flexGrow: 1 },
   textButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
-  sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }, sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text }, muted: { fontSize: 12, color: colors.textMuted, lineHeight: 19 },
+  sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }, sectionTitle: { ...typography.sectionHeading, color: colors.text }, muted: { ...typography.timestamp, color: colors.textMuted },
   mapCardContainer: { height: 264, borderRadius: 16, overflow: 'hidden', marginBottom: 28, borderWidth: 1, borderColor: colors.border },
   details: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderTopWidth: 3, borderTopColor: colors.primary, borderRadius: 16, padding: 18 },
   detailHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' },
   institutionHeading: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' }, institutionIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft, borderRadius: 12 },
   institutionType: { fontSize: 12, lineHeight: 18, color: colors.textMuted, marginBottom: 3 },
   bankName: { fontSize: 17, fontWeight: '600', color: colors.text, lineHeight: 25 }, detailLocation: { fontSize: 12, color: colors.textMuted, lineHeight: 19, marginTop: 14 }, address: { fontSize: 14, color: colors.textMuted, lineHeight: 22, marginTop: 10 }, contactNumber: { color: colors.text, fontSize: 14, lineHeight: 21, marginTop: 8 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 18 }, primaryAction: { minHeight: 48, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, gap: 7, borderRadius: 10, backgroundColor: colors.primary }, primaryText: { color: colors.card, fontSize: 14, fontWeight: '600' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 18 }, primaryAction: { minHeight: 48, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, gap: 7, borderRadius: 10, backgroundColor: colors.primary }, primaryText: { color: colors.card, ...typography.button, fontSize: 14 },
   secondaryAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, gap: 7, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }, secondaryText: { color: colors.primary, fontSize: 13, fontWeight: '500' }, textAction: { color: colors.primary, fontSize: 13, lineHeight: 20, fontWeight: '600' }, mapAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   stockHeading: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 22, marginTop: 12, gap: 5 }, stockOwner: { color: colors.textMuted, fontSize: 12, lineHeight: 19, marginTop: 3, marginBottom: 14 },
   stockGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }, stockCell: { width: '48%', paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border }, stockNumbers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 5 }, bloodGroup: { fontSize: 20, lineHeight: 28, fontWeight: '600', color: colors.primary }, stockUnits: { fontSize: 12, color: colors.text }, stockStatus: { marginTop: 4, fontSize: 12, lineHeight: 18, fontWeight: '500' },

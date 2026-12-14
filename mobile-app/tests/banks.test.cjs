@@ -95,8 +95,8 @@ test('getStockStatusLabel: falls back to unit thresholds (0-2 Critical, 3-9 Low,
 // ─── 3. Stock Color Themes ────────────────────────────────────────────────
 test('getStockColorTheme: returns appropriate theme colors for each level', () => {
   const critical = getStockColorTheme('Critical');
-  assert.equal(critical.badgeBg, '#DC2626');
-  assert.equal(critical.cardBg, '#FEF2F2');
+  assert.equal(critical.badgeBg, '#961426');
+  assert.equal(critical.cardBg, '#FDF2F4');
 
   const low = getStockColorTheme('Low');
   assert.equal(low.badgeBg, '#D97706');

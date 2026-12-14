@@ -1,5 +1,6 @@
 // src/history/screens/HistoryScreen.tsx
 import { Ionicons } from '@expo/vector-icons';
+import { typography } from '../../theme/tokens';
 import React, { useState } from 'react';
 import {
     ActivityIndicator,
@@ -207,10 +208,10 @@ const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 22, width: '100%', maxWidth: 640, alignSelf: 'center' },
     titleText: { flex: 1, minWidth: 0 },
-    title: { fontSize: 25, lineHeight: 33, fontWeight: '600', color: colors.text },
-    subtitle: { fontSize: 13, lineHeight: 20, color: colors.textMuted, marginTop: 4 },
+    title: { ...typography.pageTitle, color: colors.text },
+    subtitle: { ...typography.supporting, color: colors.textMuted, marginTop: 4 },
     avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-    avatarText: { color: colors.onPrimary, fontWeight: '600', fontSize: 16 },
+    avatarText: { ...typography.label, color: colors.onPrimary },
     content: { paddingHorizontal: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center', flexGrow: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
     loadingText: { fontSize: 14, lineHeight: 22, color: colors.textMuted, marginTop: 16 },
@@ -220,9 +221,9 @@ const styles = StyleSheet.create({
     retryText: { color: colors.onPrimary, fontWeight: '600' },
     refreshError: { padding: 16, alignItems: 'center', marginBottom: 16 },
     logHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginTop: 30 },
-    logTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text },
-    logCount: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
-    sortLabel: { fontSize: 12, lineHeight: 18, color: colors.textMuted, marginTop: 5, marginBottom: 24 },
+    logTitle: { ...typography.sectionHeading, color: colors.text },
+    logCount: { ...typography.timestamp, color: colors.textMuted },
+    sortLabel: { ...typography.timestamp, color: colors.textMuted, marginTop: 5, marginBottom: 24 },
     empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 40, gap: 10 },
     emptyIcon: { backgroundColor: colors.primarySoft, width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
     emptyTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text, textAlign: 'center' },

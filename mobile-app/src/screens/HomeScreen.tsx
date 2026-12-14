@@ -24,6 +24,7 @@ import { useForegroundRefresh } from '../hooks/useForegroundRefresh';
 import { useDonorActivity } from '../context/DonorActivityContext';
 import type { RequestAcceptance } from '../requests/types/requests';
 import { colors } from '../theme/colors';
+import { typography } from '../theme/tokens';
 
 export interface EmergencyMatchData extends RequestAcceptance {
   requestId?: string;
@@ -85,8 +86,11 @@ function HomeMetricCard({ title, value, detail, share, tone, icon, stacked, onPr
   onPress?: () => void;
 }) {
   const isDonation = tone === 'donations';
-  const surface = isDonation ? colors.primaryDark : colors.textPrimary;
-  const accent = isDonation ? colors.primaryMuted : colors.warningBorder;
+  const surface = isDonation ? colors.primary : '#09111E';
+  const accent = isDonation ? '#FCE7EA' : '#FBBF24';
+  const glowColor = isDonation ? 'rgba(64, 6, 16, 0.24)' : 'rgba(0, 0, 0, 0.35)';
+  const footerBg = isDonation ? 'rgba(64, 6, 16, 0.28)' : 'rgba(0, 0, 0, 0.26)';
+  const borderColor = isDonation ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.10)';
 
   return (
     <Pressable
@@ -94,33 +98,43 @@ function HomeMetricCard({ title, value, detail, share, tone, icon, stacked, onPr
       accessibilityLabel={isDonation ? detail : `${value.toLocaleString()} ${title.toLowerCase()}, ${detail}`}
       accessibilityHint={onPress ? (isDonation ? 'Opens donation history' : 'Opens blood requests') : undefined}
       onPress={onPress}
-      style={({ pressed }) => [styles.homeMetric, stacked && styles.homeMetricStacked, pressed && styles.metricPressed]}
+      style={({ pressed }) => [
+        styles.homeMetric,
+        { backgroundColor: surface, borderColor, shadowColor: surface },
+        stacked && styles.homeMetricStacked,
+        pressed && styles.metricPressed,
+      ]}
     >
-      <View style={[styles.metricHeading, { backgroundColor: surface }]}>
-        <Text style={styles.metricTitle}>{title}</Text>
-      </View>
-      {onPress && (
-        <View style={[styles.metricShortcut, { backgroundColor: surface }]}>
-          <Feather name="arrow-up-right" size={16} color={colors.textWhite} />
+      <View pointerEvents="none" style={styles.metricGlowTopRight} />
+      <View pointerEvents="none" style={[styles.metricGlowBottomLeft, { backgroundColor: glowColor }]} />
+
+      <View style={styles.metricBody}>
+        <View style={styles.metricHeaderRow}>
+          <Text style={styles.metricTitle} numberOfLines={2}>{title}</Text>
+          {onPress && (
+            <View style={styles.metricShortcut}>
+              <Feather name="arrow-up-right" size={14} color="#FFFFFF" />
+            </View>
+          )}
         </View>
-      )}
-      <View style={[styles.metricBody, { backgroundColor: surface }]}>
+
         <View style={styles.metricReadout}>
           <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
             {value.toLocaleString()}
           </Text>
           <View style={styles.metricEmblem} aria-hidden>
-            <Ionicons name={icon} size={27} color={accent} />
+            <Ionicons name={icon} size={22} color={accent} />
           </View>
         </View>
-        <View style={styles.metricStrip}>
-          <Text style={styles.metricDetail}>{detail}</Text>
-          {share !== undefined && (
-            <View style={styles.metricTrack} aria-hidden>
-              <View style={[styles.metricFill, { backgroundColor: accent, width: `${share * 100}%` }]} />
-            </View>
-          )}
-        </View>
+      </View>
+
+      <View style={[styles.metricStrip, { backgroundColor: footerBg, borderTopColor: borderColor }]}>
+        <Text style={styles.metricDetail}>{detail}</Text>
+        {share !== undefined && (
+          <View style={styles.metricTrack} aria-hidden>
+            <View style={[styles.metricFill, { backgroundColor: accent, width: `${share * 100}%` }]} />
+          </View>
+        )}
       </View>
     </Pressable>
   );
@@ -260,7 +274,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#B91C1C" />
+          <ActivityIndicator size="large" color="#961426" />
           <Text style={styles.loadingText}>Connecting to BloodLink network...</Text>
         </View>
         <DonorBottomNav activeTab={activeTab} onSelect={handleTabPress} />
@@ -270,7 +284,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   if (!donor && loadError) {
     return <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <View style={styles.loadingContainer}><Text accessibilityRole="alert" style={{ color: '#B42332', padding: 20, textAlign: 'center' }}>{loadError}</Text><TouchableOpacity accessibilityRole="button" onPress={() => loadDashboardData(true)}><Text style={{ color: '#C5162E', padding: 16 }}>Try again</Text></TouchableOpacity></View>
+      <View style={styles.loadingContainer}><Text accessibilityRole="alert" style={{ color: '#961426', padding: 20, textAlign: 'center' }}>{loadError}</Text><TouchableOpacity accessibilityRole="button" onPress={() => loadDashboardData(true)}><Text style={{ color: '#961426', padding: 16 }}>Try again</Text></TouchableOpacity></View>
       <DonorBottomNav activeTab={activeTab} onSelect={handleTabPress} />
     </SafeAreaView>;
   }
@@ -332,47 +346,75 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadDashboardData(true)}
-            colors={['#B91C1C']}
-            tintColor="#B91C1C"
+            colors={['#961426']}
+            tintColor="#961426"
           />
         }
       >
         {/* 1. EMERGENCY MATCH ALERT CARD */}
-        {loadError ? <View style={{ padding: 16 }}><Text accessibilityRole="alert" style={{ color: '#B42332' }}>{loadError}</Text><TouchableOpacity accessibilityRole="button" onPress={() => loadDashboardData(true)}><Text style={{ color: '#C5162E', paddingVertical: 12 }}>Try again</Text></TouchableOpacity></View> : null}
-        {!emergencyMatch && activity?.emptyState?.action && activity.emptyState.title !== 'Recorded donation interval has not passed' ? <View style={{ padding: 16, marginBottom: 16, backgroundColor: '#FFFFFF', borderRadius: 12 }}><Text style={{ fontWeight: '600', fontSize: 16 }}>{activity.emptyState.title}</Text><Text style={{ color: '#667085', lineHeight: 21, marginTop: 6 }}>{activity.emptyState.message}</Text>{activity.emptyState.action ? <TouchableOpacity accessibilityRole="button" onPress={activity.emptyState.action === 'active' ? onNavigateToRequests : onNavigateToProfile}><Text style={{ color: '#C5162E', paddingTop: 12 }}>{activity.emptyState.action === 'active' ? 'View active request' : 'Open profile'}</Text></TouchableOpacity> : null}</View> : null}
+        {loadError ? (
+          <View style={styles.noticeCard}>
+            <Text accessibilityRole="alert" style={styles.noticeErrorText}>{loadError}</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.noticeActionBtn}
+              onPress={() => loadDashboardData(true)}
+            >
+              <Text style={styles.noticeActionText}>Try again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        {!emergencyMatch && activity?.emptyState?.action && activity.emptyState.title !== 'Recorded donation interval has not passed' ? (
+          <View style={styles.noticeCard}>
+            <Text style={styles.noticeCardTitle}>{activity.emptyState.title}</Text>
+            <Text style={styles.noticeCardDesc}>{activity.emptyState.message}</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.noticeActionBtn}
+              onPress={activity.emptyState.action === 'active' ? onNavigateToRequests : onNavigateToProfile}
+            >
+              <Text style={styles.noticeActionText}>
+                {activity.emptyState.action === 'active' ? 'View active request' : 'Open profile'}
+              </Text>
+              <Ionicons name="chevron-forward" size={14} color="#961426" />
+            </TouchableOpacity>
+          </View>
+        ) : null}
         {showEmergencyCard && emergencyMatch != null && (
           <View style={styles.emergencyCard}>
             {/* Decorative Background Circles */}
-            <View style={styles.bgDecorativeCircleOne} />
-            <View style={styles.bgDecorativeCircleTwo} />
+            <View pointerEvents="none" style={styles.bgDecorativeCircleOne} />
+            <View pointerEvents="none" style={styles.bgDecorativeCircleTwo} />
 
-            {/* Top Badges Row */}
-            <View style={styles.emergencyTopRow}>
-              <View style={styles.emergencyPillBadge}>
-                <View style={styles.pulsingWhiteDot} />
-                <Text style={styles.emergencyPillText}>EMERGENCY MATCH</Text>
-                <Ionicons name="location-sharp" size={11} color="#FFFFFF" style={styles.pinIcon} />
-                <Text style={styles.emergencyPillText}>{emergencyMatch.distance}</Text>
+            <View style={styles.emergencyCardBody}>
+              {/* Top Badges Row */}
+              <View style={styles.emergencyTopRow}>
+                <View style={styles.emergencyPillBadge}>
+                  <View style={styles.pulsingWhiteDot} />
+                  <Text style={styles.emergencyPillText}>EMERGENCY MATCH</Text>
+                  <Ionicons name="location-sharp" size={11} color="#FFFFFF" style={styles.pinIcon} />
+                  <Text style={styles.emergencyPillText}>{emergencyMatch.distance}</Text>
+                </View>
+
+                <View style={styles.bloodTypeNeededBadge}>
+                  <Text style={styles.bloodTypeNeededText}>{emergencyMatch.bloodGroup}</Text>
+                  <Text style={styles.neededLabelText}>NEEDED</Text>
+                </View>
               </View>
 
-              <View style={styles.bloodTypeNeededBadge}>
-                <Text style={styles.bloodTypeNeededText}>{emergencyMatch.bloodGroup}</Text>
-                <Text style={styles.neededLabelText}>NEEDED</Text>
-              </View>
-            </View>
-
-            {/* Hospital Name & Urgent Subtitle */}
-            <Text style={styles.emergencyHospitalName}>
-              {emergencyMatch.hospitalName}
-            </Text>
-            <View style={styles.emergencyDetailsRow}>
-              <View style={styles.amberWarningDot} />
-              <Text style={styles.emergencyDetailsText}>
-                {emergencyMatch.details}
+              {/* Hospital Name & Urgent Subtitle */}
+              <Text style={styles.emergencyHospitalName}>
+                {emergencyMatch.hospitalName}
               </Text>
+              <View style={styles.emergencyDetailsRow}>
+                <View style={styles.amberWarningDot} />
+                <Text style={styles.emergencyDetailsText}>
+                  {emergencyMatch.details}
+                </Text>
+              </View>
             </View>
 
-            {/* Actions Row */}
+            {/* Actions Footer Strip */}
             <View style={styles.emergencyActionsRow}>
               <TouchableOpacity
                 style={styles.respondNowButton}
@@ -384,7 +426,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <Text style={styles.respondNowButtonText}>
                   {emergencyMatch.status === 'en_route' ? 'En Route' : emergencyMatch.canAccept===false ? 'View Request' : 'Respond Now'}
                 </Text>
-                <Ionicons name="arrow-forward" size={16} color="#BA1328" style={styles.arrowIcon} />
+                <Ionicons name="arrow-forward" size={16} color="#961426" style={styles.arrowIcon} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -402,58 +444,63 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         {/* 2. DONATION ELIGIBILITY (DARK CARD) */}
         <View style={styles.eligibilityCard}>
-          {/* Top Eligibility Status */}
-          <View style={styles.eligibilityTopRow}>
-            <View style={styles.eligibilityLabelRow}>
-              <Ionicons name="checkmark-circle-outline" size={16} color="#10B981" />
-              <Text style={styles.eligibilityLabelText}>DONATION ELIGIBILITY</Text>
-            </View>
+          <View pointerEvents="none" style={styles.eligibilityGlowTopRight} />
+          <View pointerEvents="none" style={styles.eligibilityGlowBottomLeft} />
 
-            <View style={styles.qualifiedBadge}>
-              <View style={styles.greenQualifiedDot} />
-              <Text style={styles.qualifiedBadgeText}>
-                {currentDonor.qualificationInterval}
-              </Text>
-            </View>
-          </View>
-
-          {/* Heading and Description */}
-          <Text style={styles.eligibleHeading}>{currentDonor.isEligible ? 'Your recorded interval has passed' : 'Check your donation status'}</Text>
-          <Text style={styles.eligibleSubtitle}>
-            {currentDonor.isEligible ? 'Blood bank staff will confirm whether you can donate.' : 'Review your verification, availability and recorded donation interval in Profile.'}
-          </Text>
-
-          {/* Donor Blood Group Box */}
-          <View style={styles.donorGroupBox}>
-            <View style={styles.donorBloodBadgeWrapper}>
-              <View style={styles.donorBloodBadge}>
-                <Text style={styles.donorBloodBadgeText}>{currentDonor.bloodGroup}</Text>
-              </View>
-              {currentDonor.authorityVerified && (
-                <View style={styles.badgeCheckCircle}>
-                  <Ionicons name="checkmark" size={10} color="#FFFFFF" />
-                </View>
-              )}
-            </View>
-
-            <View style={styles.donorGroupInfo}>
-              <View style={styles.donorGroupNameRow}>
-                <Text style={styles.donorGroupNameText}>Universal Donor Group</Text>
-                <View style={styles.rhPillBadge}>
-                  <Text style={styles.rhPillText}>{currentDonor.rhGroup}</Text>
-                </View>
+          <View style={styles.eligibilityCardBody}>
+            {/* Top Eligibility Status */}
+            <View style={styles.eligibilityTopRow}>
+              <View style={styles.eligibilityLabelRow}>
+                <Ionicons name="checkmark-circle-outline" size={16} color="#10B981" />
+                <Text style={styles.eligibilityLabelText}>DONATION ELIGIBILITY</Text>
               </View>
 
-              <View style={styles.authorityVerifiedRow}>
-                <Ionicons name="checkmark-circle" size={13} color="#10B981" />
-                <Text style={styles.authorityVerifiedText}>
-                  Verified by Health Authority
+              <View style={styles.qualifiedBadge}>
+                <View style={styles.greenQualifiedDot} />
+                <Text style={styles.qualifiedBadgeText}>
+                  {currentDonor.qualificationInterval}
                 </Text>
               </View>
             </View>
+
+            {/* Heading and Description */}
+            <Text style={styles.eligibleHeading}>{currentDonor.isEligible ? 'Your recorded interval has passed' : 'Check your donation status'}</Text>
+            <Text style={styles.eligibleSubtitle}>
+              {currentDonor.isEligible ? 'Blood bank staff will confirm whether you can donate.' : 'Review your verification, availability and recorded donation interval in Profile.'}
+            </Text>
+
+            {/* Donor Blood Group Box */}
+            <View style={styles.donorGroupBox}>
+              <View style={styles.donorBloodBadgeWrapper}>
+                <View style={styles.donorBloodBadge}>
+                  <Text style={styles.donorBloodBadgeText}>{currentDonor.bloodGroup}</Text>
+                </View>
+                {currentDonor.authorityVerified && (
+                  <View style={styles.badgeCheckCircle}>
+                    <Ionicons name="checkmark" size={10} color="#FFFFFF" />
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.donorGroupInfo}>
+                <View style={styles.donorGroupNameRow}>
+                  <Text style={styles.donorGroupNameText}>Universal Donor Group</Text>
+                  <View style={styles.rhPillBadge}>
+                    <Text style={styles.rhPillText}>{currentDonor.rhGroup}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.authorityVerifiedRow}>
+                  <Ionicons name="checkmark-circle" size={13} color="#10B981" />
+                  <Text style={styles.authorityVerifiedText}>
+                    Verified by Health Authority
+                  </Text>
+                </View>
+              </View>
+            </View>
           </View>
 
-          {/* Date Information Grid */}
+          {/* Date Information Footer Strip */}
           <View style={styles.eligibilityDateRow}>
             <View style={styles.lastDonationBox}>
               <Text style={styles.dateLabelMuted}>LAST DONATION</Text>
@@ -573,7 +620,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         onPress={() => handleRespondToRequest(item)}
                       >
                         <Text style={styles.respondLinkText}>{item.canAccept===false?'View':'Respond'}</Text>
-                        <Ionicons name="chevron-forward" size={14} color="#C5162E" />
+                        <Ionicons name="chevron-forward" size={14} color="#961426" />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -619,11 +666,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
             <View style={styles.modalInfoBox}>
               <View style={styles.modalInfoItem}>
-                <Ionicons name="location" size={16} color="#C5162E" />
+                <Ionicons name="location" size={16} color="#961426" />
                 <Text style={styles.modalInfoText}>Distance: {emergencyMatch?.distance || 'Nearby'}</Text>
               </View>
               <View style={styles.modalInfoItem}>
-                <Ionicons name="water" size={16} color="#C5162E" />
+                <Ionicons name="water" size={16} color="#961426" />
                 <Text style={styles.modalInfoText}>Target Group: {emergencyMatch?.bloodGroup} ({currentDonor.bloodGroup === 'O-' ? 'Universal Donor' : 'Matching Group'})</Text>
               </View>
               <View style={styles.modalInfoItem}>
@@ -634,7 +681,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
             <View style={styles.modalActionButtons}>
               {emergencyMatch?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{emergencyMatch.acceptanceBlockedReason}</Text> : null}
-              {responseError ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginBottom: 12 }}>{responseError}</Text> : null}
+              {responseError ? <Text accessibilityRole="alert" style={{ color: '#961426', marginBottom: 12 }}>{responseError}</Text> : null}
               <TouchableOpacity
                 style={[styles.modalConfirmBtn,emergencyMatch?.canAccept===false && {opacity:0.5}]}
                 accessibilityRole="button"
@@ -706,11 +753,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
             <View style={styles.modalInfoBox}>
               <View style={styles.modalInfoItem}>
-                <Ionicons name="location" size={16} color="#C5162E" />
+                <Ionicons name="location" size={16} color="#961426" />
                 <Text style={styles.modalInfoText}>Distance: {selectedRequest?.distance}</Text>
               </View>
               <View style={styles.modalInfoItem}>
-                <Ionicons name="water" size={16} color="#C5162E" />
+                <Ionicons name="water" size={16} color="#961426" />
                 <Text style={styles.modalInfoText}>Blood Type: {selectedRequest?.bloodGroup}</Text>
               </View>
             </View>
@@ -727,7 +774,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : selectedRequest?.canAccept===false ? 'Recorded interval has not passed' : 'Accept & mark as en route'}</Text>
               </TouchableOpacity>
 
-              {responseError ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginTop: 12 }}>{responseError}</Text> : null}
+              {responseError ? <Text accessibilityRole="alert" style={{ color: '#961426', marginTop: 12 }}>{responseError}</Text> : null}
 
               <TouchableOpacity
                 style={styles.modalCancelBtn}
@@ -774,10 +821,10 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   userNameText: {
-    fontSize: 21,
-    fontWeight: '600',
+    ...typography.pageTitle,
+    fontSize: 22,
+    lineHeight: 28,
     color: '#0F172A',
-    letterSpacing: -0.3,
     flexShrink: 1,
   },
   verifiedBadgeContainer: {
@@ -809,7 +856,7 @@ const styles = StyleSheet.create({
     width: 9,
     height: 9,
     borderRadius: 4.5,
-    backgroundColor: '#EF4444',
+    backgroundColor: '#961426',
     borderWidth: 1.5,
     borderColor: '#FFFFFF',
   },
@@ -817,7 +864,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#961426',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -840,28 +887,39 @@ const styles = StyleSheet.create({
     marginHorizontal: 18,
     marginTop: 4,
     borderRadius: 24,
-    backgroundColor: '#B91C1C',
-    padding: 20,
+    backgroundColor: '#961426',
     position: 'relative',
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    shadowColor: '#961426',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.24,
+    shadowRadius: 18,
+    elevation: 6,
+  },
+  emergencyCardBody: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 18,
   },
   bgDecorativeCircleOne: {
     position: 'absolute',
-    top: -40,
-    right: -20,
+    top: -54,
+    right: -36,
     width: 170,
     height: 170,
     borderRadius: 85,
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   bgDecorativeCircleTwo: {
     position: 'absolute',
-    bottom: -60,
-    right: 40,
+    bottom: -70,
+    left: -40,
     width: 190,
     height: 190,
     borderRadius: 95,
-    backgroundColor: 'rgba(0, 0, 0, 0.12)',
+    backgroundColor: 'rgba(64, 6, 16, 0.24)',
   },
   emergencyTopRow: {
     flexDirection: 'row',
@@ -870,16 +928,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emergencyPillBadge: {
-    backgroundColor: 'rgba(0, 0, 0, 0.24)',
-    paddingHorizontal: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     flexShrink: 1,
     flexWrap: 'wrap',
     rowGap: 4,
-    maxWidth: '77%',
+    maxWidth: '75%',
   },
   pulsingWhiteDot: {
     width: 6,
@@ -893,31 +953,33 @@ const styles = StyleSheet.create({
     marginRight: 2,
   },
   emergencyPillText: {
+    ...typography.eyebrow,
     color: '#FFFFFF',
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.4,
   },
   bloodTypeNeededBadge: {
-    width: 58,
-    height: 58,
+    minWidth: 64,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.13)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   bloodTypeNeededText: {
-    color: '#B91C1C',
-    fontSize: 20,
+    color: '#FFFFFF',
+    fontSize: 22,
+    lineHeight: 26,
     fontWeight: '700',
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
   },
   neededLabelText: {
-    color: '#0F172A',
-    fontSize: 8.5,
+    color: '#FCE7EA',
+    fontSize: 9,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
     marginTop: 1,
   },
   emergencyHospitalName: {
@@ -941,7 +1003,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   emergencyDetailsText: {
-    color: 'rgba(255, 255, 255, 0.95)',
+    color: '#FCE7EA',
     fontSize: 13,
     fontWeight: '500',
     flex: 1,
@@ -950,11 +1012,15 @@ const styles = StyleSheet.create({
   emergencyActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 18,
+    backgroundColor: 'rgba(64, 6, 16, 0.28)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.14)',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
   },
   respondNowButton: {
     flex: 1,
-    height: 48,
+    height: 46,
     borderRadius: 14,
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
@@ -963,7 +1029,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   respondNowButtonText: {
-    color: '#B91C1C',
+    color: '#961426',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -971,10 +1037,12 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   dismissEmergencyBtn: {
-    width: 48,
-    height: 48,
+    width: 46,
+    height: 46,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -985,9 +1053,38 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderRadius: 24,
     backgroundColor: '#09111E',
-    padding: 20,
+    overflow: 'hidden',
+    position: 'relative',
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+    shadowColor: '#09111E',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    elevation: 5,
+  },
+  eligibilityGlowTopRight: {
+    position: 'absolute',
+    top: -54,
+    right: -36,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+  },
+  eligibilityGlowBottomLeft: {
+    position: 'absolute',
+    bottom: -70,
+    left: -40,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  },
+  eligibilityCardBody: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 18,
   },
   eligibilityTopRow: {
     flexDirection: 'row',
@@ -1061,12 +1158,12 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#FFF1F2',
+    backgroundColor: '#FDF2F4',
     alignItems: 'center',
     justifyContent: 'center',
   },
   donorBloodBadgeText: {
-    color: '#E11D48',
+    color: '#961426',
     fontSize: 18,
     fontWeight: '700',
   },
@@ -1106,7 +1203,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   rhPillText: {
-    color: '#C5162E',
+    color: '#961426',
     fontSize: 10,
     fontWeight: '700',
   },
@@ -1124,7 +1221,11 @@ const styles = StyleSheet.create({
   eligibilityDateRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 14,
+    backgroundColor: 'rgba(0, 0, 0, 0.26)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
   },
   lastDonationBox: {
     flex: 1,
@@ -1200,101 +1301,162 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: 0,
     minWidth: 0,
+    borderRadius: 24,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 5,
+    justifyContent: 'space-between',
   },
   homeMetricStacked: {
     flexBasis: 'auto',
   },
   metricPressed: {
-    opacity: 0.85,
+    opacity: 0.88,
   },
-  metricHeading: {
-    marginRight: 36,
-    paddingTop: 12,
-    paddingBottom: 6,
-    paddingHorizontal: 12,
-    minHeight: 48,
-    borderTopLeftRadius: 19,
-    borderTopRightRadius: 20,
-    justifyContent: 'center',
-  },
-  metricShortcut: {
+  metricGlowTopRight: {
     position: 'absolute',
-    top: 0,
-    right: 1,
-    width: 29,
-    height: 29,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
+    top: -44,
+    right: -32,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  metricTitle: {
-    color: colors.textWhite,
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: '700',
+  metricGlowBottomLeft: {
+    position: 'absolute',
+    bottom: -48,
+    left: -36,
+    width: 130,
+    height: 130,
+    borderRadius: 65,
   },
   metricBody: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 14,
+    gap: 12,
+  },
+  metricHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  metricShortcut: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  metricTitle: {
+    ...typography.supporting,
+    fontWeight: '600',
+    color: '#FCE7EA',
     flex: 1,
-    marginTop: -1,
-    paddingHorizontal: 11,
-    paddingTop: 2,
-    paddingBottom: 11,
-    borderTopRightRadius: 19,
-    borderBottomLeftRadius: 19,
-    borderBottomRightRadius: 19,
-    gap: 10,
   },
   metricReadout: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 5,
-    minHeight: 62,
+    gap: 8,
+    minHeight: 52,
   },
   metricValue: {
     flex: 1,
     color: colors.textWhite,
-    fontSize: 51,
+    fontSize: 42,
+    lineHeight: 48,
     fontWeight: '700',
-    letterSpacing: -2,
+    letterSpacing: -1.5,
     fontVariant: ['tabular-nums'],
   },
   metricEmblem: {
-    width: 41,
-    height: 41,
-    borderRadius: 13,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#FFFFFF35',
-    backgroundColor: '#FFFFFF12',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: 'rgba(255, 255, 255, 0.13)',
     alignItems: 'center',
     justifyContent: 'center',
-    transform: [{ rotate: '-8deg' }],
   },
   metricStrip: {
     marginTop: 'auto',
-    paddingHorizontal: 9,
-    paddingVertical: 8,
-    gap: 4,
-    minHeight: 46,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    gap: 6,
+    minHeight: 42,
     justifyContent: 'center',
-    borderRadius: 9,
-    borderTopRightRadius: 15,
-    backgroundColor: '#FFFFFF14',
+    borderTopWidth: 1,
   },
   metricDetail: {
-    color: colors.textWhite,
-    fontSize: 11,
-    fontWeight: '700',
+    ...typography.timestamp,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   metricTrack: {
     height: 4,
     borderRadius: 2,
     overflow: 'hidden',
-    backgroundColor: '#FFFFFF38',
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
   },
   metricFill: {
     height: '100%',
     borderRadius: 2,
+  },
+  noticeCard: {
+    marginHorizontal: 18,
+    marginBottom: 14,
+    padding: 18,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E8ECF2',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  noticeCardTitle: {
+    ...typography.cardTitle,
+    color: '#0F172A',
+  },
+  noticeCardDesc: {
+    ...typography.description,
+    color: '#64748B',
+    marginTop: 6,
+  },
+  noticeErrorText: {
+    ...typography.description,
+    color: '#961426',
+  },
+  noticeActionBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#FDF2F4',
+    borderWidth: 1,
+    borderColor: '#F2C2CB',
+  },
+  noticeActionText: {
+    ...typography.label,
+    fontSize: 13,
+    color: '#961426',
   },
 
   /* 4. ACTIVE BLOOD REQUESTS SECTION */
@@ -1308,17 +1470,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionTitleText: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.sectionHeading,
     color: '#0F172A',
-    letterSpacing: -0.2,
-    lineHeight: 22,
     flex: 1,
   },
   seeAllLinkText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#C5162E',
+    ...typography.label,
+    color: '#961426',
   },
   requestsListContainer: {
     marginHorizontal: 18,
@@ -1326,23 +1484,30 @@ const styles = StyleSheet.create({
   requestCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
-    padding: 12,
+    padding: 13,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: '#E8ECF2',
     marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
   requestBloodBadge: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: '#FFF1F2',
+    borderRadius: 13,
+    backgroundColor: '#FDF2F4',
+    borderWidth: 1,
+    borderColor: '#F2C2CB',
     alignItems: 'center',
     justifyContent: 'center',
   },
   requestBloodText: {
-    color: '#E11D48',
+    color: '#961426',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -1371,17 +1536,16 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   priorityPillEmergency: {
-    backgroundColor: '#FFE4E6',
+    backgroundColor: '#F9E4E8',
   },
   priorityPillCritical: {
     backgroundColor: '#FEF3C7',
   },
   priorityText: {
-    fontSize: 10.5,
-    fontWeight: '700',
+    ...typography.badge,
   },
   priorityTextEmergency: {
-    color: '#E11D48',
+    color: '#961426',
   },
   priorityTextCritical: {
     color: '#92400E',
@@ -1403,9 +1567,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   respondLinkText: {
-    color: '#C5162E',
-    fontSize: 13.5,
-    fontWeight: '700',
+    ...typography.label,
+    color: '#961426',
     marginRight: 2,
   },
   enRouteBadge: {
@@ -1451,13 +1614,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalEmergencyBadge: {
-    backgroundColor: '#FFE4E6',
+    backgroundColor: '#F9E4E8',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
   },
   modalEmergencyBadgeText: {
-    color: '#E11D48',
+    color: '#961426',
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.4,
@@ -1477,10 +1640,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   modalDescription: {
-    fontSize: 13.5,
+    ...typography.description,
     color: '#64748B',
     marginTop: 6,
-    lineHeight: 20,
   },
   modalInfoBox: {
     backgroundColor: '#F8FAFC',
@@ -1504,7 +1666,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   modalConfirmBtn: {
-    backgroundColor: '#C5162E',
+    backgroundColor: '#961426',
     height: 50,
     borderRadius: 25,
     alignItems: 'center',
@@ -1541,27 +1703,29 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   emptyRequestsBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E8ECF2',
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: 18,
-    marginTop: 8,
+    marginTop: 4,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
   emptyRequestsTitle: {
-    fontSize: 16,
-    fontWeight: '600',
+    ...typography.cardTitle,
     color: '#0F172A',
     marginTop: 10,
   },
   emptyRequestsSubtitle: {
-    fontSize: 13,
+    ...typography.supporting,
     color: '#64748B',
     textAlign: 'center',
     marginTop: 6,
-    lineHeight: 18,
   },
 });

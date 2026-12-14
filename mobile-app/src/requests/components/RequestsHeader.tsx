@@ -1,6 +1,7 @@
 // src/requests/components/RequestsHeader.tsx
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { typography } from '../../theme/tokens';
 
 interface RequestsHeaderProps {
   initials?: string;
@@ -38,27 +39,24 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   title: {
-    fontSize: 28,
-    fontWeight: '800',
+    ...typography.pageTitle,
     color: '#0F172A',
-    letterSpacing: -0.5,
   },
   avatarButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#C5162E',
+    backgroundColor: '#961426',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#C5162E',
+    shadowColor: '#961426',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,
     elevation: 2,
   },
   avatarText: {
+    ...typography.label,
     color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 16,
   },
 });

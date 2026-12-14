@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
+import { typography } from '../../theme/tokens';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { AlertRequestItem } from '../types/requests';
 
@@ -42,7 +43,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
               <Ionicons
                 name={isUrgent ? 'alarm-outline' : 'navigate-outline'}
                 size={13}
-                color={isUrgent ? '#BA1328' : '#475569'}
+                color={isUrgent ? '#961426' : '#475569'}
                 style={styles.badgeIcon}
               />
               <Text style={[styles.badgeText, isUrgent ? styles.urgentBadgeText : styles.standardBadgeText]}>
@@ -70,7 +71,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
               <View style={styles.summaryItem}>
                 <Text style={styles.summaryLabel}>YOUR MATCHING GROUP</Text>
                 <View style={styles.bloodRow}>
-                  <Ionicons name="water" size={16} color="#BA1328" />
+                  <Ionicons name="water" size={16} color="#961426" />
                   <Text style={styles.bloodValue}>{request.bloodGroup}</Text>
                 </View>
               </View>
@@ -116,7 +117,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
 
           {/* Action Buttons */}
           <View style={styles.actionsContainer}>
-            {error ? <Text accessibilityRole="alert" style={{ color: '#B42332', marginBottom: 12 }}>{error}</Text> : null}
+            {error ? <Text accessibilityRole="alert" style={{ color: '#961426', marginBottom: 12 }}>{error}</Text> : null}
             <TouchableOpacity
               disabled={responding || request.canAccept===false}
               accessibilityState={{disabled:responding || request.canAccept===false}}
@@ -174,7 +175,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   urgentBadge: {
-    backgroundColor: '#FEECEF',
+    backgroundColor: '#F9E4E8',
   },
   standardBadge: {
     backgroundColor: '#F1F5F9',
@@ -183,11 +184,12 @@ const styles = StyleSheet.create({
     marginRight: 5,
   },
   badgeText: {
+    ...typography.badge,
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
   },
   urgentBadgeText: {
-    color: '#BA1328',
+    color: '#961426',
   },
   standardBadgeText: {
     color: '#475569',
@@ -201,15 +203,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   hospitalTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    ...typography.section,
     color: '#0F172A',
-    letterSpacing: -0.3,
   },
   timePosted: {
-    fontSize: 13,
+    ...typography.timestamp,
     color: '#94A3B8',
-    fontWeight: '500',
     marginTop: 2,
     marginBottom: 16,
   },
@@ -231,10 +230,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
   },
   summaryLabel: {
-    fontSize: 10,
-    fontWeight: '800',
+    ...typography.eyebrow,
     color: '#64748B',
-    letterSpacing: 0.5,
     marginBottom: 4,
   },
   bloodRow: {
@@ -243,31 +240,27 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   bloodValue: {
-    fontSize: 15,
-    fontWeight: '800',
+    ...typography.button,
+    fontWeight: '700',
     color: '#0F172A',
   },
   unitsValue: {
-    fontSize: 15,
-    fontWeight: '800',
+    ...typography.button,
+    fontWeight: '700',
     color: '#0F172A',
   },
   infoSection: {
     marginBottom: 14,
   },
   infoSectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
+    ...typography.eyebrow,
     color: '#475569',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
     marginBottom: 4,
   },
   infoSectionBody: {
-    fontSize: 13.5,
+    ...typography.description,
     color: '#334155',
-    lineHeight: 20,
-    fontWeight: '400',
   },
   infoRow: {
     flexDirection: 'row',
@@ -279,7 +272,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   infoText: {
-    fontSize: 13,
+    ...typography.supporting,
     color: '#475569',
     fontWeight: '500',
     flex: 1,
@@ -295,7 +288,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   eligibilityText: {
-    fontSize: 12.5,
+    ...typography.supporting,
     color: '#065F46',
     fontWeight: '600',
     flex: 1,
@@ -307,20 +300,19 @@ const styles = StyleSheet.create({
   respondButton: {
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#BA1328',
+    backgroundColor: '#961426',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#BA1328',
+    shadowColor: '#961426',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,
     elevation: 2,
   },
   respondButtonText: {
+    ...typography.button,
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
   },
   arrowIcon: {
     marginLeft: 6,
@@ -333,8 +325,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cancelButtonText: {
+    ...typography.button,
+    fontSize: 14,
     color: '#64748B',
-    fontSize: 13.5,
-    fontWeight: '700',
   },
 });

@@ -48,7 +48,7 @@ export const EyeOffIcon: React.FC<IconProps> = ({ size = 20, color = '#94A3B8', 
   );
 };
 
-export const LockIcon: React.FC<IconProps> = ({ size = 18, color = '#C5162E', style }) => {
+export const LockIcon: React.FC<IconProps> = ({ size = 18, color = '#961426', style }) => {
   return (
     <View style={[{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }, style]}>
       <FA5 name="lock" size={size * 0.9} color={color} />
@@ -56,7 +56,7 @@ export const LockIcon: React.FC<IconProps> = ({ size = 18, color = '#C5162E', st
   );
 };
 
-export const ShieldIcon: React.FC<IconProps> = ({ size = 22, color = '#C5162E', style }) => {
+export const ShieldIcon: React.FC<IconProps> = ({ size = 22, color = '#961426', style }) => {
   return (
     <View style={[{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }, style]}>
       <FA5 name="shield-alt" size={size * 0.95} color={color} />
@@ -64,7 +64,7 @@ export const ShieldIcon: React.FC<IconProps> = ({ size = 22, color = '#C5162E', 
   );
 };
 
-export const MailIcon: React.FC<IconProps> = ({ size = 20, color = '#C5162E', style }) => {
+export const MailIcon: React.FC<IconProps> = ({ size = 20, color = '#961426', style }) => {
   return (
     <View style={[{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }, style]}>
       <FA5 name="envelope" size={size * 0.9} color={color} />
@@ -80,7 +80,7 @@ export const CalendarIcon: React.FC<IconProps> = ({ size = 20, color = '#64748B'
   );
 };
 
-export const UploadIcon: React.FC<IconProps> = ({ size = 24, color = '#C5162E', style }) => {
+export const UploadIcon: React.FC<IconProps> = ({ size = 24, color = '#961426', style }) => {
   return (
     <View style={[{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }, style]}>
       <FA5 name="cloud-upload-alt" size={size} color={color} />
@@ -88,7 +88,7 @@ export const UploadIcon: React.FC<IconProps> = ({ size = 24, color = '#C5162E', 
   );
 };
 
-export const FingerprintIcon: React.FC<IconProps> = ({ size = 20, color = '#C5162E', style }) => {
+export const FingerprintIcon: React.FC<IconProps> = ({ size = 20, color = '#961426', style }) => {
   return (
     <View style={[{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }, style]}>
       <FA5 name="fingerprint" size={size * 0.95} color={color} />
@@ -104,7 +104,7 @@ export const WaterDropIcon: React.FC<IconProps> = ({ size = 20, color = '#2563EB
   );
 };
 
-export const AlertBellIcon: React.FC<IconProps> = ({ size = 20, color = '#EF4444', style }) => {
+export const AlertBellIcon: React.FC<IconProps> = ({ size = 20, color = '#961426', style }) => {
   return (
     <View style={[{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }, style]}>
       <FA5 name="bell" size={size * 0.95} color={color} />
