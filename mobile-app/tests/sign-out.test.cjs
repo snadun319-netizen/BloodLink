@@ -49,6 +49,7 @@ async function harness(logout) {
       if (name === 'expo-secure-store') return {};
       if (name === '../services/api') return { configureApiClient: value => { config = value; } };
       if (name === '../services/authService') return auth;
+      if (name === '../services/pushNotifications') return { registerPushDeviceForDonor: async () => ({ status: 'unavailable' }), unregisterPushDeviceOnLogout: async () => {} };
       throw new Error('Unexpected import: ' + name);
     },
   });

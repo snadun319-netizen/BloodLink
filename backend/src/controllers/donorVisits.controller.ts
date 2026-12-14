@@ -5,7 +5,8 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { positiveId } from '../middleware/validation.middleware';
 import { transaction, HttpError } from '../transaction';
 import { donationIntervalEnforced } from '../config/donationInterval';
-import { audit, lockDonor, lockRequest, donationIntervalDays, requestBloodGroups, queueNotificationPush } from '../services/coordination.service';
+import { audit, lockDonor, lockRequest, donationInterval, requestBloodGroups, queueNotificationPush } from '../services/coordination.service';
+import { isValidCalendarDate, SQL_COLOMBO_TODAY } from '../utils/colomboDate';
 
 function uuid(value: unknown): string {
   if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) throw new HttpError(400, 'Refresh the donor details and try again.');
@@ -28,11 +29,11 @@ async function detail(client: PoolClient, req: AuthRequest, id: number) {
     CASE WHEN dp.nic IS NOT NULL THEN LEFT(dp.nic,2)||'••••••'||RIGHT(dp.nic,2) END AS masked_nic,
     (SELECT COUNT(*)::integer FROM donations WHERE donor_id=u.id) AS total_donations,
     GREATEST(dp.last_donation_date,(SELECT MAX(donation_date) FROM donations WHERE donor_id=u.id)) AS last_donation_date,
-    GREATEST(dp.next_eligible_date,dp.last_donation_date+$3::integer,
-      (SELECT MAX(donation_date)+$3::integer FROM donations WHERE donor_id=u.id)) AS next_eligible_date
+    GREATEST(dp.next_eligible_date,dp.last_donation_date+$3::interval,
+      (SELECT MAX(donation_date)+$3::interval FROM donations WHERE donor_id=u.id)) ::date AS next_eligible_date
     FROM users u JOIN donor_profiles dp ON dp.user_id=u.id WHERE u.id=$1 AND u.role='donor'
     AND ($4::boolean OR EXISTS(SELECT 1 FROM donations WHERE donor_id=u.id AND organization_id=$2)
-      OR EXISTS(SELECT 1 FROM notifications n JOIN blood_requests r ON r.id=n.request_id WHERE n.donor_id=u.id AND r.organization_id=$2 AND n.response_status='accepted'))`, [id,org.id,donationIntervalDays(),org.type==='bloodbank'])).rows[0];
+      OR EXISTS(SELECT 1 FROM notifications n JOIN blood_requests r ON r.id=n.request_id WHERE n.donor_id=u.id AND r.organization_id=$2 AND n.response_status='accepted'))`, [id,org.id,donationInterval(),org.type==='bloodbank'])).rows[0];
   if (!donor) throw new HttpError(404, 'Donor not found. Check the exact Donor ID or NIC.');
   const visits = (await client.query(`SELECT v.*,r.status AS request_status,r.required_units,
     (SELECT json_agg(e ORDER BY e.id) FROM (SELECT id,status,created_at FROM donor_visit_events WHERE visit_id=v.id) e) AS events
@@ -111,7 +112,7 @@ export async function recordVisitOutcome(req: AuthRequest, res: Response) {
   const {outcome,expectedVersion,collectionDate}=req.body;
   if (!['arrived','not_collected','no_show','collected'].includes(outcome) || !Number.isInteger(expectedVersion)) throw new HttpError(400,'Select a valid visit outcome and refresh the donor details.');
   if (req.body.identityConfirmed!==true) throw new HttpError(400,'Check the donor and selected outcome before saving.');
-  if (outcome==='collected' && (typeof collectionDate!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(collectionDate) || !Number.isFinite(Date.parse(collectionDate)) || new Date(collectionDate).toISOString().slice(0,10)!==collectionDate)) throw new HttpError(400,'Enter a valid collection date.');
+  if (outcome==='collected' && !isValidCalendarDate(collectionDate)) throw new HttpError(400,'Enter a valid collection date.');
   const result=await transaction(async client=>{
     const org=await institution(client,req);
     // Request -> donor -> visit lock order also applies to confirmation and cancellation.
@@ -129,18 +130,18 @@ export async function recordVisitOutcome(req: AuthRequest, res: Response) {
     if (!((visit.status==='confirmed' && ['arrived','no_show'].includes(outcome)) || (visit.status==='arrived' && ['collected','not_collected'].includes(outcome)))) throw new HttpError(409,'This outcome is not available for the current visit. Refresh the donor details.');
     if (outcome==='collected') {
       if (!donor.blood_group_verified || (request && !requestBloodGroups(request).includes(donor.blood_group))) throw new HttpError(409,'A verified matching blood group is required before recording collection.');
-      const dates=(await client.query(`SELECT $1::date <= (NOW() AT TIME ZONE 'Asia/Colombo')::date AND $1::date >= ($2::timestamptz AT TIME ZONE 'Asia/Colombo')::date AS valid`,[collectionDate,visit.arrived_at])).rows[0];
+      const dates=(await client.query(`SELECT $1::date <= ${SQL_COLOMBO_TODAY} AND $1::date >= ($2::timestamptz AT TIME ZONE 'Asia/Colombo')::date AS valid`,[collectionDate,visit.arrived_at])).rows[0];
       if (!dates.valid) throw new HttpError(400,'Collection date must be between arrival and today.');
       // Temporarily bypass interval enforcement in local testing, without changing
       // donation dates, profile calculations, duplicate protection or production rules.
       if (donationIntervalEnforced()) {
-        const recent=await client.query(`SELECT id FROM donations WHERE donor_id=$1 AND ABS(donation_date-$2::date)<$3::integer
-          UNION ALL SELECT user_id FROM donor_profiles WHERE user_id=$1 AND (last_donation_date+$3::integer>$2::date OR next_eligible_date>$2::date)`,[donorId,collectionDate,donationIntervalDays()]);
+        const recent=await client.query(`SELECT id FROM donations WHERE donor_id=$1 AND donation_date + $3::interval > $2::date AND $2::date + $3::interval > donation_date
+          UNION ALL SELECT user_id FROM donor_profiles WHERE user_id=$1 AND (last_donation_date+$3::interval>$2::date OR next_eligible_date>$2::date)`,[donorId,collectionDate,donationInterval()]);
         if (recent.rowCount) throw new HttpError(409,'The recorded donation interval has not passed. Check the donor history.');
       }
       const donation=(await client.query(`INSERT INTO donations(donor_id,organization_id,request_id,confirmed_by,is_simulated,visit_id,blood_group,donation_date)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,[donorId,org.id,visit.request_id,req.user!.id,donor.is_simulated || !!request?.is_simulated,visitId,donor.blood_group,collectionDate])).rows[0];
-      await client.query('UPDATE donor_profiles SET last_donation_date=$1::date,next_eligible_date=$1::date+$2::integer,updated_at=NOW() WHERE user_id=$3',[collectionDate,donationIntervalDays(),donorId]);
+      await client.query('UPDATE donor_profiles SET last_donation_date=$1::date,next_eligible_date=($1::date+$2::interval)::date,updated_at=NOW() WHERE user_id=$3',[collectionDate,donationInterval(),donorId]);
       await client.query("UPDATE notifications SET closed_at=NOW() WHERE donor_id=$1 AND response_status='accepted' AND closed_at IS NULL",[donorId]);
       // No inventory mutation: available stock is recorded independently in Inventory.
       if (request?.status==='Active' && request.approval_status==='Approved') {

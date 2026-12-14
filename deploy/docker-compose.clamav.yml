@@ -1,0 +1,39 @@
+# Production ClamAV daemon for BloodLink verification-document scanning.
+# Bind only to an internal Docker network or localhost; never expose port 3310 publicly.
+services:
+  clamav:
+    image: clamav/clamav:stable
+    container_name: bloodlink-clamav
+    restart: unless-stopped
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "false"
+      CLAMAV_NO_CLAMD: "false"
+      FRESHCLAM_CHECKS: "12"
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav_db:/var/lib/clamav
+    networks:
+      - bloodlink_internal
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 2G
+        reservations:
+          memory: 1G
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  clamav_db:
+
+networks:
+  bloodlink_internal:
+    internal: true

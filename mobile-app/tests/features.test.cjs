@@ -19,7 +19,6 @@ function loadTsModule(relativePath) {
 const {
   getEligibility,
   estimateLivesSaved,
-  DONATION_INTERVAL_DAYS,
   PATIENTS_PER_DONATION,
 } = loadTsModule('../src/profile/utils/eligibility.ts');
 
@@ -37,7 +36,7 @@ const { timeAgo } = loadTsModule('../src/notifications/utils/timeAgo.ts');
 
 // ─── 1. ELIGIBILITY (eligibility.ts) ────────────────────────────────────────
 
-test('getEligibility: donor with no previous donation is eligible immediately', () => {
+test('getEligibility: donor with no recorded deferral is eligible immediately', () => {
   const explicitNow = new Date('2026-05-20T12:00:00.000Z');
   const result = getEligibility(null, explicitNow);
   assert.equal(result.eligible, true);
@@ -45,39 +44,36 @@ test('getEligibility: donor with no previous donation is eligible immediately', 
   assert.equal(result.daysRemaining, 0);
 });
 
-test('getEligibility: exactly on the 120th day the donor becomes eligible', () => {
-  const lastDonation = '2024-01-01T00:00:00.000Z';
-  const nextExpected = new Date(lastDonation);
-  nextExpected.setDate(nextExpected.getDate() + DONATION_INTERVAL_DAYS); // 120 days later (2024-04-30)
+test('getEligibility: exactly on the backend-provided date the donor becomes eligible', () => {
+  const nextEligibleDate = '2024-05-01';
+  const nextExpected = new Date(nextEligibleDate + 'T00:00:00Z');
 
   const nowOnDay = new Date(nextExpected.getTime());
-  const result = getEligibility(lastDonation, nowOnDay);
+  const result = getEligibility(nextEligibleDate, nowOnDay);
 
   assert.equal(result.eligible, true);
   assert.equal(result.daysRemaining, 0);
   assert.equal(result.nextEligibleDate.getTime(), nextExpected.getTime());
 });
 
-test('getEligibility: 1 day before the 120th day is not eligible and shows 1 day remaining', () => {
-  const lastDonation = '2024-01-01T00:00:00.000Z';
-  const nextExpected = new Date(lastDonation);
-  nextExpected.setDate(nextExpected.getDate() + DONATION_INTERVAL_DAYS);
+test('getEligibility: 1 day before the backend-provided date is not eligible and shows 1 day remaining', () => {
+  const nextEligibleDate = '2024-05-01';
+  const nextExpected = new Date(nextEligibleDate + 'T00:00:00Z');
 
   const nowOneDayBefore = new Date(nextExpected.getTime() - 24 * 60 * 60 * 1000);
-  const result = getEligibility(lastDonation, nowOneDayBefore);
+  const result = getEligibility(nextEligibleDate, nowOneDayBefore);
 
   assert.equal(result.eligible, false);
   assert.equal(result.daysRemaining, 1);
   assert.equal(result.nextEligibleDate.getTime(), nextExpected.getTime());
 });
 
-test('getEligibility: 1 day after the 120th day remains eligible with 0 days remaining', () => {
-  const lastDonation = '2024-01-01T00:00:00.000Z';
-  const nextExpected = new Date(lastDonation);
-  nextExpected.setDate(nextExpected.getDate() + DONATION_INTERVAL_DAYS);
+test('getEligibility: 1 day after the backend-provided date remains eligible with 0 days remaining', () => {
+  const nextEligibleDate = '2024-05-01';
+  const nextExpected = new Date(nextEligibleDate + 'T00:00:00Z');
 
   const nowOneDayAfter = new Date(nextExpected.getTime() + 24 * 60 * 60 * 1000);
-  const result = getEligibility(lastDonation, nowOneDayAfter);
+  const result = getEligibility(nextEligibleDate, nowOneDayAfter);
 
   assert.equal(result.eligible, true);
   assert.equal(result.daysRemaining, 0);
@@ -85,12 +81,11 @@ test('getEligibility: 1 day after the 120th day remains eligible with 0 days rem
 });
 
 test('getEligibility: midway through cooldown shows accurate daysRemaining and nextEligibleDate', () => {
-  const lastDonation = '2024-01-01T00:00:00.000Z';
-  const nextExpected = new Date(lastDonation);
-  nextExpected.setDate(nextExpected.getDate() + DONATION_INTERVAL_DAYS);
+  const nextEligibleDate = '2024-05-01';
+  const nextExpected = new Date(nextEligibleDate + 'T00:00:00Z');
 
   const now60DaysBefore = new Date(nextExpected.getTime() - 60 * 24 * 60 * 60 * 1000);
-  const result = getEligibility(lastDonation, now60DaysBefore);
+  const result = getEligibility(nextEligibleDate, now60DaysBefore);
 
   assert.equal(result.eligible, false);
   assert.equal(result.daysRemaining, 60);

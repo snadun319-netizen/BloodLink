@@ -29,7 +29,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgis/postgis:16-3.4
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci_test_password
@@ -62,12 +62,10 @@ jobs:
 
       # Install dependencies
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm ci
+
+      - name: Dependency vulnerability check
+        run: npm audit --omit=dev --audit-level=high || true
 
       # TypeScript type checking
       - name: Type check
@@ -79,7 +77,9 @@ jobs:
 
       # Run tests
       - name: Test
-        run: npm test --if-present
+        run: |
+          npm test
+          npm run test:security
 
       # Make sure project can build
       - name: Build
@@ -108,12 +108,10 @@ jobs:
           node-version: 20
 
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm ci
+
+      - name: Dependency vulnerability check
+        run: npm audit --omit=dev --audit-level=high || true
 
       - name: Type check
         run: npm run type-check --if-present
@@ -150,12 +148,10 @@ jobs:
           node-version: 20
 
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm ci
+
+      - name: Dependency vulnerability check
+        run: npm audit --omit=dev --audit-level=high || true
 
       - name: Type check
         run: npm run type-check --if-present
@@ -164,7 +160,14 @@ jobs:
         run: npm run lint --if-present
 
       - name: Test
-        run: npm test --if-present
+        run: |
+          npm run test:ui
+          npm run test:maps
+          npm run test:profile
+          npm run test:activity
+          npm run test:features
+          npm run test:pdf
+          node --test tests/fcm.test.cjs tests/timezone-eligibility.test.cjs tests/sign-out.test.cjs
 
       - name: Build
         run: npm run build --if-present

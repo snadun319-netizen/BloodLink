@@ -4,15 +4,16 @@ dotenv.config();
 async function start() {
   const port = Number(process.env.PORT || 4000);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT');
-  const { donationIntervalDays } = await import('./services/coordination.service');
-  donationIntervalDays();
+  const { donationInterval } = await import('./services/coordination.service');
+  donationInterval();
   const { pool } = await import('./db');
   const { createApp } = await import('./app');
   const { startPasswordResetWorker } = await import('./services/passwordResetDelivery.service');
   const { startNotificationWorker } = await import('./services/notifications.service');
   // Check the current schema before opening the listener or starting workers.
   await pool.query('SELECT token_version FROM users LIMIT 0');
-  await pool.query('SELECT distance_km FROM donor_bank_distances LIMIT 0');
+  await pool.query('SELECT location FROM donor_profiles LIMIT 0');
+  await pool.query('SELECT location FROM organizations LIMIT 0');
   await pool.query('SELECT district FROM donor_profiles LIMIT 0');
   await pool.query('SELECT home_location_confirmed_at FROM donor_profiles LIMIT 0');
   await pool.query('SELECT read_at, closed_at, dismissed_at FROM notifications LIMIT 0');
@@ -24,6 +25,9 @@ async function start() {
   await pool.query('SELECT visit_id,blood_group FROM donations LIMIT 0');
   await pool.query('SELECT consent_status,availability_updated_at FROM donor_profiles LIMIT 0');
   await pool.query('SELECT expires_at,outreach_target FROM blood_requests LIMIT 0');
+  await pool.query('SELECT mfa_enabled FROM users LIMIT 0');
+  await pool.query('SELECT scan_status FROM verification_documents LIMIT 0');
+  await pool.query('SELECT id FROM donor_deletion_requests LIMIT 0');
   const app = createApp();
   const server = app.listen(port);
   await new Promise<void>((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });

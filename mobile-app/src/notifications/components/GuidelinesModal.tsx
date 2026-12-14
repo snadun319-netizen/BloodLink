@@ -10,7 +10,6 @@ import {
     View,
 } from 'react-native';
 import { ColorPalette, radius, useTheme } from '../../profile/theme';
-import { DONATION_INTERVAL_DAYS } from '../../profile/utils/eligibility';
 
 interface Props {
     visible: boolean;
@@ -104,7 +103,7 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
                         <View style={styles.intervalBox}>
                             <MaterialCommunityIcons name="calendar-clock" size={20} color={colors.primary} style={styles.boxIcon} />
                             <Text style={styles.intervalText} maxFontSizeMultiplier={1.2}>
-                                Donations need a minimum gap. In this app the reminder uses {DONATION_INTERVAL_DAYS} days; the blood bank has the final say.
+                                NBTS states a minimum of four months between whole-blood donations. Follow the next eligible date in your profile.
                             </Text>
                         </View>
 
@@ -112,7 +111,7 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
                         <View style={styles.disclaimerBox}>
                             <MaterialCommunityIcons name="shield-alert-outline" size={18} color={colors.textMuted} style={styles.boxIcon} />
                             <Text style={styles.disclaimerText} maxFontSizeMultiplier={1.2}>
-                                General information only. Final eligibility is decided by qualified blood-bank staff.
+                                Eligibility reminders are informational only. Final donation eligibility is determined by qualified blood-bank personnel.
                             </Text>
                         </View>
                     </ScrollView>

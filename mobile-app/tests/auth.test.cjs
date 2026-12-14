@@ -59,6 +59,8 @@ function screenHarness(initialState = [], auth = {}) {
       if (name.includes('components/ui')) return Object.fromEntries(['AppButton', 'AppTextInput', 'AppPasswordInput', 'AppStatusBadge'].map(name => [name, name]));
       if (name.includes('AuthLayout')) return { AuthLayout: 'AuthLayout', AuthError: 'AuthError', authStyles: {} };
       if (name.includes('PasswordRequirements')) return { PasswordRequirements: 'PasswordRequirements' };
+      if (name === '../location/HomeLocationFields') return { default: 'HomeLocationFields' };
+      if (name === '../location/homeLocation') return { isConfirmedHome: value => value.confirmed === true };
       if (name.includes('utils/')) return load(name.split('/').at(-1) + '.ts');
       if (name.includes('theme/tokens')) {
         const output = {}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/theme/tokens.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: output }); return output;

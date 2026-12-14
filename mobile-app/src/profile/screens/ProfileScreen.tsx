@@ -20,7 +20,7 @@ import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import { ProfileHeaderCard, VerificationSection } from '../components';
 import { ProfileState } from '../hooks/useProfile';
 import { profileColors as colors } from '../components/profilePresentation';
-import { formatDate } from '../utils/format';
+import { daysUntilCalendarDate, formatDate } from '../utils/format';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -259,15 +259,13 @@ function InformationRow({ label, value }: { label: string; value: string }) {
 }
 
 function EligibilitySection({ nextEligibleDate }: { nextEligibleDate?: string }) {
-    const next = nextEligibleDate ? new Date(nextEligibleDate) : null;
-    const known = next !== null && Number.isFinite(next.getTime());
-    // Retain the existing countdown derived exclusively from the server date.
-    const days = known ? Math.max(0, Math.ceil((next.getTime() - new Date(new Date().toISOString().slice(0, 10)).getTime()) / 86400000)) : 0;
+    const days = nextEligibleDate ? daysUntilCalendarDate(nextEligibleDate) : null;
+    const known = days !== null;
     return <View style={styles.interval}>
         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Recorded interval</Text><Ionicons name="calendar-outline" size={20} color={colors.primary} /></View>
         <Text style={styles.intervalValue}>{!known ? 'Not recorded' : days === 0 ? 'Interval passed' : `In ${days} day${days === 1 ? '' : 's'}`}</Text>
-        {known && <Text style={styles.secondary}>Next eligible date: {formatDate(next!)}</Text>}
-        <Text style={styles.caption}>Eligibility is a reminder only. Final eligibility is decided by qualified blood bank staff.</Text>
+        {known && nextEligibleDate && <Text style={styles.secondary}>Next eligible date: {formatDate(nextEligibleDate)}</Text>}
+        <Text style={styles.caption}>Eligibility reminders are informational only. Final donation eligibility is determined by qualified blood-bank personnel.</Text>
     </View>;
 }
 
