@@ -2,17 +2,17 @@ import { PoolClient } from 'pg';
 import { pool } from '../db';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { HttpError } from '../transaction';
-import { donationIntervalEnforced } from '../config/donationInterval';
+import { donationInterval, donationIntervalEnforced } from '../config/donationInterval';
+import { SQL_COLOMBO_TODAY } from '../utils/colomboDate';
 
-export function donationIntervalDays(): number {
-  const days = Number(process.env.DONATION_INTERVAL_DAYS || 90);
-  if (!Number.isInteger(days) || days < 1 || days > 730) throw new Error('Invalid DONATION_INTERVAL_DAYS');
-  return days;
-}
+export { donationInterval };
 
 export function distanceSQL(a: string, b: string): string {
-  return `(SELECT dbd.distance_km FROM donor_bank_distances dbd
-    WHERE dbd.donor_id = ${a}.user_id AND dbd.organization_id = ${b}.id)`;
+  return `(ST_Distance(${a}.location, ${b}.location) / 1000.0)`;
+}
+
+export function withinRadiusSQL(a: string, b: string, radiusKmSql: string): string {
+  return `(${a}.location IS NOT NULL AND ${b}.location IS NOT NULL AND ST_DWithin(${a}.location, ${b}.location, (${radiusKmSql}) * 1000.0))`;
 }
 
 export const requestOpenSQL = `r.status = 'Active' AND r.approval_status = 'Approved'
@@ -27,13 +27,15 @@ export function requestBloodGroupLabel(request: { blood_group: string; blood_gro
 }
 
 // The recorded interval affects acceptance, never whether a donor can browse requests.
-export const donorIntervalPassedSQL = `COALESCE(dp.next_eligible_date, CURRENT_DATE) <= CURRENT_DATE
-  AND (dp.last_donation_date IS NULL OR dp.last_donation_date + $2::integer <= CURRENT_DATE)
-  AND NOT EXISTS (SELECT 1 FROM donations d WHERE d.donor_id = dp.user_id AND d.donation_date + $2::integer > CURRENT_DATE)`;
+export const donorIntervalPassedSQL = `COALESCE(dp.next_eligible_date, ${SQL_COLOMBO_TODAY}) <= ${SQL_COLOMBO_TODAY}
+  AND (dp.last_donation_date IS NULL OR dp.last_donation_date + $2::interval <= ${SQL_COLOMBO_TODAY})
+  AND NOT EXISTS (SELECT 1 FROM donations d WHERE d.donor_id = dp.user_id AND d.donation_date + $2::interval > ${SQL_COLOMBO_TODAY})`;
 export const donorVisibilitySQL = `dp.blood_group_verified AND dp.is_available
+  AND dp.deleted_at IS NULL
   AND dp.consent_status = 'granted' AND dp.consent_recorded_at IS NOT NULL AND dp.consent_recorded_at <= NOW()
+  AND dp.location_consent AND dp.matching_consent AND dp.data_processing_consent
   AND dp.availability_updated_at BETWEEN NOW() - INTERVAL '30 days' AND NOW()
-  AND dp.latitude IS NOT NULL AND dp.longitude IS NOT NULL
+  AND dp.location IS NOT NULL AND dp.latitude IS NOT NULL AND dp.longitude IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM notifications busy JOIN blood_requests other ON other.id=busy.request_id
     JOIN organizations site ON site.id=other.organization_id
     WHERE busy.donor_id=dp.user_id AND busy.request_id<>r.id AND busy.response_status='accepted' AND busy.closed_at IS NULL
@@ -52,8 +54,8 @@ export function requestAcceptance(row: {interval_passed:boolean;next_eligible_da
 export async function matchedRequests(donorId: string, limit = 100) {
   return (await pool.query(`SELECT r.*, dp.blood_group AS donor_blood_group, o.name AS hospital_name, o.address, o.contact_phone,
     (${donorIntervalPassedSQL}) AS interval_passed,
-    GREATEST(dp.next_eligible_date,dp.last_donation_date+$2::integer,
-      (SELECT MAX(donation_date)+$2::integer FROM donations WHERE donor_id=dp.user_id)) AS next_eligible_date,
+    GREATEST(dp.next_eligible_date,dp.last_donation_date+$2::interval,
+      (SELECT MAX(donation_date)+$2::interval FROM donations WHERE donor_id=dp.user_id)) ::date AS next_eligible_date,
     o.department, o.district, ${distanceSQL('dp', 'o')} AS distance_km,
     n.response_status, n.responded_at, n.closed_at,
     (SELECT COUNT(*)::integer FROM notifications a WHERE a.request_id = r.id AND a.response_status = 'accepted' AND a.closed_at IS NULL) AS accepted_donors
@@ -64,9 +66,9 @@ export async function matchedRequests(donorId: string, limit = 100) {
       AND u.status = 'active' AND u.role = 'donor' AND ${donorVisibilitySQL}
       AND ${requestGroupMatchSQL}
       AND o.latitude IS NOT NULL AND o.longitude IS NOT NULL
-      AND ${distanceSQL('dp', 'o')} <= r.radius_km
+      AND ${withinRadiusSQL('dp', 'o', 'r.radius_km')}
     ORDER BY CASE r.priority WHEN 'Emergency' THEN 0 WHEN 'Urgent' THEN 1 ELSE 2 END,
-      r.created_at DESC, r.id DESC LIMIT $3`, [donorId, donationIntervalDays(), limit])).rows;
+      r.created_at DESC, r.id DESC LIMIT $3`, [donorId, donationInterval(), limit])).rows;
 }
 
 export async function lockRequest(client: PoolClient, requestId: number) {
@@ -97,7 +99,7 @@ export async function assertRequestMatch(client: PoolClient, donorId: string, re
       AND o.is_active AND o.verification_status = 'approved'
       AND ${donorEligibilitySQL()} AND ${requestGroupMatchSQL}
       AND o.latitude IS NOT NULL AND o.longitude IS NOT NULL
-      AND ${distanceSQL('dp', 'o')} <= r.radius_km`, [requestId, donationIntervalDays(), donorId]);
+      AND ${withinRadiusSQL('dp', 'o', 'r.radius_km')}`, [requestId, donationInterval(), donorId]);
   if (!result.rowCount) throw new HttpError(409, 'A verified, available donor with a matching blood group, location and donation interval is required');
 }
 
@@ -112,6 +114,7 @@ export async function queueNotificationPush(client: PoolClient, notificationIds:
     SELECT n.id, d.id FROM notifications n JOIN push_devices d ON d.user_id = n.donor_id
     LEFT JOIN donor_profiles dp ON dp.user_id=n.donor_id LEFT JOIN blood_requests r ON r.id=n.request_id
     WHERE n.id = ANY($1::integer[]) AND n.dismissed_at IS NULL AND NOT COALESCE(dp.is_simulated,false) AND NOT COALESCE(r.is_simulated,false)
+      AND (n.request_id IS NULL OR COALESCE(dp.emergency_notifications_consent, true))
     ON CONFLICT DO NOTHING`, [notificationIds]);
 }
 
@@ -123,9 +126,9 @@ export async function dispatchMatches(client: PoolClient, requestId: number) {
     WHERE r.id = $1 AND ${requestOpenSQL} AND o.is_active AND o.verification_status = 'approved'
       AND u.role = 'donor' AND u.status = 'active' AND ${donorEligibilitySQL()}
       AND o.latitude IS NOT NULL AND o.longitude IS NOT NULL
-      AND ${distanceSQL('dp', 'o')} <= r.radius_km
+      AND ${withinRadiusSQL('dp', 'o', 'r.radius_km')}
     ON CONFLICT (request_id, donor_id) DO UPDATE SET closed_at = NULL, sent_at = NOW(), read_at = NULL
-      WHERE notifications.closed_at IS NOT NULL AND notifications.response_status = 'pending' AND notifications.dismissed_at IS NULL RETURNING id`, [requestId, donationIntervalDays()]);
+      WHERE notifications.closed_at IS NOT NULL AND notifications.response_status = 'pending' AND notifications.dismissed_at IS NULL RETURNING id`, [requestId, donationInterval()]);
   await queueNotificationPush(client, matches.rows.map(row => row.id));
   return matches.rowCount || 0;
 }
@@ -136,16 +139,16 @@ export async function requestCoverage(requestId: number) {
   if (!request) throw new HttpError(404, 'Blood request not found');
   const bands = (await pool.query(`SELECT band.radius_km,
     COUNT(dp.user_id) FILTER (WHERE ${requestOpenSQL} AND o.is_active AND o.verification_status='approved'
-      AND ${donorEligibilitySQL()} AND ${distanceSQL('dp','o')} <= band.radius_km
+      AND ${donorEligibilitySQL()} AND ${withinRadiusSQL('dp', 'o', 'band.radius_km')}
       AND NOT EXISTS(SELECT 1 FROM notifications declined WHERE declined.request_id=r.id
         AND declined.donor_id=dp.user_id AND declined.response_status='declined'))::integer AS candidates,
     COUNT(dp.user_id) FILTER (WHERE dp.is_available AND (dp.availability_updated_at IS NULL
       OR dp.availability_updated_at < NOW()-INTERVAL '30 days' OR dp.availability_updated_at>NOW())
-      AND ${distanceSQL('dp','o')}<=band.radius_km)::integer AS stale_profiles
+      AND ${withinRadiusSQL('dp', 'o', 'band.radius_km')})::integer AS stale_profiles
     FROM blood_requests r JOIN organizations o ON o.id=r.organization_id
     CROSS JOIN (VALUES(10),(25),(50)) band(radius_km)
     LEFT JOIN (donor_profiles dp JOIN users u ON u.id=dp.user_id AND u.status='active' AND u.role='donor') ON ${requestGroupMatchSQL}
-    WHERE r.id=$1 GROUP BY band.radius_km ORDER BY band.radius_km`, [requestId, donationIntervalDays()])).rows;
+    WHERE r.id=$1 GROUP BY band.radius_km ORDER BY band.radius_km`, [requestId, donationInterval()])).rows;
   const responses = (await pool.query(`SELECT count(*)::integer AS notified,
     count(*) FILTER(WHERE response_status='accepted' AND closed_at IS NULL)::integer AS accepted,
     count(*) FILTER(WHERE response_status='declined')::integer AS declined,

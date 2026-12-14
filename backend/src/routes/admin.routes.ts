@@ -13,6 +13,7 @@ import { onboardBloodBank, createBankAccount, assignBankAccount, listBankAccount
 import { validateBankAccount, validateBankOnboarding, validateBankAccountSelection } from "../middleware/validation.middleware";
 import { listRequestReviews, reviewBloodRequest } from '../controllers/requestReview.controller';
 import { listDonorSuspensionRequests, reviewDonorSuspension } from '../controllers/donorSuspension.controller';
+import { triggerRetentionCleanup } from '../controllers/privacy.controller';
 
 const router = Router();
 
@@ -24,6 +25,7 @@ router.get("/users", listUsers);
 router.patch("/users/:id/status", updateUserStatus);
 router.get("/stats", getDashboardStats);
 router.get("/audit-logs", listAuditLogs);
+router.post("/retention/cleanup", triggerRetentionCleanup);
 router.get('/delivery-status', deliveryStatus);
 router.get('/blood-requests', listRequestReviews);
 router.get('/donor-suspensions', listDonorSuspensionRequests);
