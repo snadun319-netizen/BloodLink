@@ -10,6 +10,7 @@ import React, {
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { configureApiClient } from "../services/api";
+import { registerPushDeviceForDonor, unregisterPushDeviceOnLogout } from "../services/pushNotifications";
 import {
   User,
   loginWithEmail,
@@ -252,9 +253,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
+  // Register native FCM token whenever a donor session becomes active.
+  useEffect(() => {
+    if (!user?.id) return;
+    void registerPushDeviceForDonor().catch(() => {});
+  }, [user?.id]);
+
   // ─── Sign Out ───────────────────────────────────────────────────────────
   const handleSignOut = useCallback(async () => {
-    const refreshToken = await storage.get(REFRESH_TOKEN_KEY);
+    const [accessToken, refreshToken] = await Promise.all([
+      storage.get(ACCESS_TOKEN_KEY),
+      storage.get(REFRESH_TOKEN_KEY),
+    ]);
     signedOut.current = true;
     sessionVersion.current += 1;
     // Clear the device session before navigating, independently of network health.
@@ -264,6 +274,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     ]);
     setUser(null);
     setError(null);
+    void unregisterPushDeviceOnLogout(accessToken).catch(() => {});
     if (refreshToken) void logoutApi(refreshToken).catch(() => {});
   }, []);
 

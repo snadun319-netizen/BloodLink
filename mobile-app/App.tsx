@@ -29,6 +29,7 @@ import HistoryFlow from './src/history/HistoryFlow';
 import RequestsFlow from './src/requests/RequestsFlow';
 import NotificationsFlow from './src/notifications/NotificationsFlow';
 import BanksFlow from './src/banks/BanksFlow';
+import { PushTargetScreen, startPushNotificationListeners } from './src/services/pushNotifications';
 
 export default function App() {
   return (
@@ -50,6 +51,26 @@ function AppContent() {
   const [isNewAccount, setIsNewAccount] = useState(true);
   const [resetEmail, setResetEmail] = useState('');
   const [resetToken, setResetToken] = useState<string | undefined>(undefined);
+  const [pendingPushScreen, setPendingPushScreen] = useState<PushTargetScreen | null>(null);
+
+  useEffect(() => {
+    return startPushNotificationListeners((target) => {
+      if (isAuthenticated) {
+        if (target === 'Requests') setHomeTab('Requests');
+        setCurrentScreen(target);
+      } else {
+        setPendingPushScreen(target);
+      }
+    });
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (isAuthenticated && splashFinished && pendingPushScreen) {
+      if (pendingPushScreen === 'Requests') setHomeTab('Requests');
+      setCurrentScreen(pendingPushScreen);
+      setPendingPushScreen(null);
+    }
+  }, [isAuthenticated, splashFinished, pendingPushScreen]);
 
   const [registrationData, setRegistrationData] = useState<RegistrationData>({
     fullName: '',
