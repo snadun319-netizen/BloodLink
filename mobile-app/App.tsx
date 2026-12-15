@@ -27,6 +27,7 @@ import { AppLoadingState } from './src/components/ui';
 import { DonorActivityProvider } from './src/context/DonorActivityContext';
 import HistoryFlow from './src/history/HistoryFlow';
 import RequestsFlow from './src/requests/RequestsFlow';
+import type { RequestTabType } from './src/requests/types/requests';
 import NotificationsFlow from './src/notifications/NotificationsFlow';
 import BanksFlow from './src/banks/BanksFlow';
 import { PushTargetScreen, startPushNotificationListeners } from './src/services/pushNotifications';
@@ -48,6 +49,7 @@ function AppContent() {
   const [splashFinished, setSplashFinished] = useState(false);
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('Splash');
   const [homeTab, setHomeTab] = useState<DonorTab>('Home');
+  const [requestsInitialTab, setRequestsInitialTab] = useState<RequestTabType>('alerts');
   const [isNewAccount, setIsNewAccount] = useState(true);
   const [resetEmail, setResetEmail] = useState('');
   const [resetToken, setResetToken] = useState<string | undefined>(undefined);
@@ -221,7 +223,11 @@ function AppContent() {
         return (
           <HomeScreen
             initialTab={homeTab}
-            onNavigateToRequests={() => setCurrentScreen('Requests')}
+            onNavigateToRequests={(tab = 'alerts') => {
+              setRequestsInitialTab(tab === 'active' ? 'active' : 'alerts');
+              setHomeTab('Requests');
+              setCurrentScreen('Requests');
+            }}
             onNavigateToBanks={() => { setHomeTab('Banks'); setCurrentScreen('Banks'); }}
             onNavigateToHistory={() => { setHomeTab('History'); setCurrentScreen('History'); }}
             onNavigateToProfile={() => setCurrentScreen('Profile')}
@@ -233,13 +239,14 @@ function AppContent() {
       case 'Requests':
         return (
           <RequestsFlow
-            onBack={() => { setHomeTab('Home'); setCurrentScreen('Home'); }}
+            initialTab={requestsInitialTab}
+            onBack={() => { setRequestsInitialTab('alerts'); setHomeTab('Home'); setCurrentScreen('Home'); }}
             onNavigateTab={(tab) => {
               setHomeTab(tab);
-              if (tab === 'Home') setCurrentScreen('Home');
-              else if (tab === 'Banks') setCurrentScreen('Banks');
-              else if (tab === 'Profile') setCurrentScreen('Profile');
-              else if (tab === 'History') setCurrentScreen('History');
+              if (tab === 'Home') { setRequestsInitialTab('alerts'); setCurrentScreen('Home'); }
+              else if (tab === 'Banks') { setRequestsInitialTab('alerts'); setCurrentScreen('Banks'); }
+              else if (tab === 'Profile') { setRequestsInitialTab('alerts'); setCurrentScreen('Profile'); }
+              else if (tab === 'History') { setRequestsInitialTab('alerts'); setCurrentScreen('History'); }
               else if (tab === 'Requests') setCurrentScreen('Requests');
             }}
             onNavigateToProfile={() => setCurrentScreen('Profile')}
