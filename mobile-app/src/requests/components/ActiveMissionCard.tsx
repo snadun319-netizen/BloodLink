@@ -7,12 +7,14 @@ import { ActiveMission } from '../types/requests';
 
 interface ActiveMissionCardProps {
   mission: ActiveMission;
+  locating: boolean;
   onDirectionsPress: () => void;
   onCoordinatorPress: () => void;
 }
 
 export const ActiveMissionCard: React.FC<ActiveMissionCardProps> = ({
   mission,
+  locating,
   onDirectionsPress,
   onCoordinatorPress,
 }) => {
@@ -59,11 +61,12 @@ export const ActiveMissionCard: React.FC<ActiveMissionCardProps> = ({
           style={styles.directionsButton}
           activeOpacity={0.85}
           onPress={onDirectionsPress}
+          disabled={locating}
           accessibilityRole="button"
           accessibilityLabel="Get directions to hospital"
         >
           <Feather name="navigation" size={15} color="#FFFFFF" style={styles.btnIcon} />
-          <Text style={styles.directionsButtonText}>Directions</Text>
+          <Text style={styles.directionsButtonText}>{locating ? 'Locating…' : 'Directions'}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

@@ -144,6 +144,9 @@ try {
   ] });
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 1000, deviceScaleFactor: 1, mobile: false });
   let setup = `window.qaDirections = null; window.open = url => { window.qaDirections = url; return null; };`;
+  setup += `Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition(success) {
+    success({ coords: { latitude: 6.72, longitude: 80.41, accuracy: 12 }, timestamp: Date.now() });
+  } } });`;
   if (!live) setup += `
     window.qaMaps = { markers: [], maps: [] };
     window.google = { maps: {
@@ -177,6 +180,7 @@ try {
   await wait('document.querySelector(\'[aria-label="Get directions to Jaffna Blood Bank"]\')');
   await click('Get directions to Jaffna Blood Bank');
   const directions = new URL(await evaluate('window.qaDirections'));
+  assert.equal(directions.searchParams.get('origin'), '6.72,80.41');
   assert.equal(directions.searchParams.get('destination'), '9.668,80.008');
   await click('Choose blood bank'); await click('Select Ratnapura Blood Bank');
   await wait('document.querySelector(\'[data-testid="selected-bank-name"]\')?.textContent === "Ratnapura Blood Bank"');
@@ -248,6 +252,7 @@ try {
     await evaluate('window.qaDirections = null');
     await click('Get directions to hospital');
     const activeDirections = new URL(await evaluate('window.qaDirections'));
+    assert.equal(activeDirections.searchParams.get('origin'), '6.72,80.41');
     assert.equal(activeDirections.hostname, 'www.google.com');
     assert.equal(activeDirections.searchParams.get('destination'), '6.6879008,80.3922472', 'Active request Directions opens the saved bank pin directly');
     extraNotices.push({id:'11',kind:'community_impact',category:'system',title:'Attendance confirmed',body:'Synthetic attendance notice',createdAt:'2026-12-10T09:00:00Z',isRead:false});

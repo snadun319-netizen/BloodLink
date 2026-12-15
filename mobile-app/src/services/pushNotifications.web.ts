@@ -20,4 +20,8 @@ export function startPushNotificationListeners(
   return () => {};
 }
 
-export type { PushTargetScreen, PushNotificationPayload, PushRegistrationState } from './pushNotificationManager';
+export type {
+  PushTargetScreen,
+  PushNotificationPayload,
+  PushRegistrationState,
+} from './pushNotificationManager';

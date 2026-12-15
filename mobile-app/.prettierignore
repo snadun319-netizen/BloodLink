@@ -1,0 +1,8 @@
+node_modules/
+.expo/
+dist/
+build/
+.qa-private/
+package-lock.json
+preview/.expo/
+preview/dist/

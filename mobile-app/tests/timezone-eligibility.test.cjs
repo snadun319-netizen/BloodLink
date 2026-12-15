@@ -15,7 +15,7 @@ function loadModule(relPath, extraRequires = {}) {
   vm.runInNewContext(compiled, {
     exports,
     module: { exports },
-    require: id => (id in extraRequires ? extraRequires[id] : require(id)),
+    require: (id) => (id in extraRequires ? extraRequires[id] : require(id)),
   });
   return exports;
 }
@@ -25,7 +25,7 @@ const eligibility = loadModule('src/profile/utils/eligibility.ts', { './format':
 
 test('Asia/Colombo calendar boundary at 18:30 UTC rolls over at Sri Lankan midnight', () => {
   const beforeMidnightLk = new Date('2026-11-05T18:29:59.000Z'); // 23:59:59 LK Nov 5
-  const atMidnightLk = new Date('2026-11-05T18:30:00.000Z');     // 00:00:00 LK Nov 6
+  const atMidnightLk = new Date('2026-11-05T18:30:00.000Z'); // 00:00:00 LK Nov 6
 
   assert.equal(format.colomboTodayString(beforeMidnightLk), '2026-11-05');
   assert.equal(format.colomboTodayString(atMidnightLk), '2026-11-06');
@@ -49,6 +49,9 @@ test('eligibility uses the server date across Sri Lankan midnight', () => {
   const before = eligibility.getEligibility('2026-03-02', new Date('2026-03-01T18:29:00Z'));
   assert.equal(before.eligible, false);
   assert.equal(before.daysRemaining, 1);
-  assert.equal(eligibility.getEligibility('2026-03-02', new Date('2026-03-01T18:30:00Z')).eligible, true);
+  assert.equal(
+    eligibility.getEligibility('2026-03-02', new Date('2026-03-01T18:30:00Z')).eligible,
+    true,
+  );
   assert.equal(eligibility.getEligibility('2026-02-30').eligible, false);
 });

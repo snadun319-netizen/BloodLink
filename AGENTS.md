@@ -234,10 +234,10 @@ Run commands from the relevant application directory, not repository root.
   interval polling. The parent workspace must suspend its timer on `/bank/donors`
   so directory and open donor records do not refetch every 30 seconds. Search,
   filters, pagination and completed staff actions can load updated records.
-- The active request Directions action opens the saved coordinate URL directly
-  from the user's tap. Do not hide navigation inside `Alert.alert`: that native
-  dialog is not implemented by the browser preview. Show missing-location and
-  launch failures inline so they are visible on web too.
+- Both Directions buttons use `useDirections` to request a fresh foreground fix
+  only on tap. Pass it to Google Maps as origin, with the saved bank pin as
+  destination. Never store the live origin or use the profile pin as a fallback.
+  Use HTTPS or localhost for browser geolocation and show errors inline.
 - Make focused changes, preserve uncommitted user work, run relevant checks, and
   do not commit/push/deploy unless requested. See `docs/CONTRIBUTING.md` for branch
   and review conventions. No sub-agents are required by this guide.

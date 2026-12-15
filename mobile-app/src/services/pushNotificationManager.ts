@@ -34,7 +34,9 @@ export interface PushBackendAdapter {
   unregisterDevice(deviceId: string, accessTokenOverride?: string | null): Promise<void>;
 }
 
-export function resolveNotificationTarget(payload?: PushNotificationPayload | null): PushTargetScreen {
+export function resolveNotificationTarget(
+  payload?: PushNotificationPayload | null,
+): PushTargetScreen {
   if (payload?.requestId) return 'Requests';
   return 'Notifications';
 }
@@ -42,7 +44,10 @@ export function resolveNotificationTarget(payload?: PushNotificationPayload | nu
 export function extractPushPayload(data?: Record<string, unknown> | null): PushNotificationPayload {
   if (!data || typeof data !== 'object') return {};
   return {
-    notificationId: typeof data.notificationId === 'string' && data.notificationId ? data.notificationId : undefined,
+    notificationId:
+      typeof data.notificationId === 'string' && data.notificationId
+        ? data.notificationId
+        : undefined,
     requestId: typeof data.requestId === 'string' && data.requestId ? data.requestId : undefined,
   };
 }
@@ -55,7 +60,8 @@ export function createPushNotificationManager(deps: {
   let stopRefreshListener: (() => void) | null = null;
   let stopForegroundListener: (() => void) | null = null;
   let stopOpenedListener: (() => void) | null = null;
-  let tapHandler: ((target: PushTargetScreen, payload: PushNotificationPayload) => void) | null = null;
+  let tapHandler: ((target: PushTargetScreen, payload: PushNotificationPayload) => void) | null =
+    null;
   let listenerGeneration = 0;
   let lastOpenedKey = '';
   function navigate(payload: PushNotificationPayload) {
@@ -70,12 +76,18 @@ export function createPushNotificationManager(deps: {
   let registration: Promise<PushRegistrationState> | null = null;
   let tokenWork: Promise<unknown> = Promise.resolve();
 
-  function syncToken(token: string, expectedGeneration = generation): Promise<PushRegistrationState> {
+  function syncToken(
+    token: string,
+    expectedGeneration = generation,
+  ): Promise<PushRegistrationState> {
     const work = tokenWork.then(() => syncTokenNow(token, expectedGeneration));
     tokenWork = work.catch(() => {});
     return work;
   }
-  async function syncTokenNow(token: string, expectedGeneration: number): Promise<PushRegistrationState> {
+  async function syncTokenNow(
+    token: string,
+    expectedGeneration: number,
+  ): Promise<PushRegistrationState> {
     if (!token || token.length < 20) {
       return { status: 'failed', reason: 'Invalid FCM registration token' };
     }
@@ -92,7 +104,7 @@ export function createPushNotificationManager(deps: {
     }
     await deps.storage.setDeviceId(deviceId);
     if (expectedGeneration !== generation) {
-      if (await deps.storage.getDeviceId() === deviceId) await deps.storage.clearDeviceId();
+      if ((await deps.storage.getDeviceId()) === deviceId) await deps.storage.clearDeviceId();
       await deps.backend.unregisterDevice(deviceId, logoutToken).catch(() => {});
       return { status: 'unavailable' };
     }
@@ -105,14 +117,19 @@ export function createPushNotificationManager(deps: {
   function registerForDonor(): Promise<PushRegistrationState> {
     if (registration) return registration;
     const expectedGeneration = generation;
-    const work = registerSession(expectedGeneration).finally(() => { if (registration === work) registration = null; });
+    const work = registerSession(expectedGeneration).finally(() => {
+      if (registration === work) registration = null;
+    });
     registration = work;
     return work;
   }
 
   async function registerSession(expectedGeneration: number): Promise<PushRegistrationState> {
     if (!deps.messaging.isSupported()) {
-      return { status: 'unavailable', reason: 'Native push messaging is unavailable on this platform' };
+      return {
+        status: 'unavailable',
+        reason: 'Native push messaging is unavailable on this platform',
+      };
     }
     try {
       await deps.messaging.ensureAndroidChannel();
@@ -127,7 +144,7 @@ export function createPushNotificationManager(deps: {
       const result = await syncToken(token, expectedGeneration);
       if (expectedGeneration !== generation) return result;
       if (!stopRefreshListener) {
-        stopRefreshListener = deps.messaging.onTokenRefresh(nextToken => {
+        stopRefreshListener = deps.messaging.onTokenRefresh((nextToken) => {
           void syncToken(nextToken, expectedGeneration).catch(() => {});
         });
       }
@@ -168,20 +185,22 @@ export function createPushNotificationManager(deps: {
     }
 
     try {
-    stopForegroundListener?.();
-    stopForegroundListener = deps.messaging.onForegroundMessage(payload => {
-      void deps.messaging.presentLocalNotification(payload).catch(() => {});
-    });
+      stopForegroundListener?.();
+      stopForegroundListener = deps.messaging.onForegroundMessage((payload) => {
+        void deps.messaging.presentLocalNotification(payload).catch(() => {});
+      });
 
-    stopOpenedListener?.();
-    stopOpenedListener = deps.messaging.onNotificationOpened(payload => {
-      navigate(payload);
-    });
+      stopOpenedListener?.();
+      stopOpenedListener = deps.messaging.onNotificationOpened((payload) => {
+        navigate(payload);
+      });
 
-    void deps.messaging.getInitialNotification().then(payload => {
-      if (payload && expectedListener === listenerGeneration) navigate(payload);
-    }).catch(() => {});
-
+      void deps.messaging
+        .getInitialNotification()
+        .then((payload) => {
+          if (payload && expectedListener === listenerGeneration) navigate(payload);
+        })
+        .catch(() => {});
     } catch {
       stopForegroundListener?.();
       stopOpenedListener?.();

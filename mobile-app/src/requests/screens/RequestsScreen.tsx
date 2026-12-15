@@ -50,6 +50,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
     selectedRequest,
     responseError,
     responding,
+    locating,
     directionsError,
     isDetailModalOpen,
     isCoordinatorModalOpen,
@@ -134,6 +135,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                   {/* Top Dispatch Mission Card */}
                   <ActiveMissionCard
                     mission={data.activeMission}
+                    locating={locating}
                     onDirectionsPress={handleOpenDirections}
                     onCoordinatorPress={() => setIsCoordinatorModalOpen(true)}
                   />

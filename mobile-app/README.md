@@ -5,9 +5,22 @@ on port 4000. There is no npm application at the repository root.
 
 ```sh
 npm ci
+npm run lint
+npm run format:check
 npm run type-check
+npm test
+npm run build:check
 npm start
 ```
+
+Available quality and test scripts:
+- `npm run lint` / `npm run lint:fix` — ESLint (`eslint-config-expo/flat`) across TypeScript, TSX, and test scripts.
+- `npm run format:check` / `npm run format` — Prettier formatting verification.
+- `npm run type-check` — TypeScript `tsc --noEmit` validation.
+- `npm test` / `npm run test:watch` / `npm run test:coverage` — Node built-in test runner executing all automated suites (`auth`, `requests`, `fcm`, `timezone-eligibility`, `features`, `profile`, `activity`, `maps`, `pdf`, `ui`, `sign-out`).
+- `npm run build:check` — Expo web export validation (ensures Metro bundles cleanly without native-only import leaks).
+
+Native push notifications (FCM) require a custom native build (`expo prebuild` / EAS Build) with `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) excluded from Git. Browser previews and Expo Go use safe stubs or synthetic adapter tests; real device push delivery requires physical device testing.
 
 Scan the QR code with a compatible Expo Go app on a phone connected to the same
 network as your computer. The API client uses the Expo development host on port
