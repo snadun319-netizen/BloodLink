@@ -22,7 +22,7 @@ import DonorBottomNav, { DonorTab } from '../components/DonorBottomNav';
 import { api } from '../services/api';
 import { useForegroundRefresh } from '../hooks/useForegroundRefresh';
 import { useDonorActivity } from '../context/DonorActivityContext';
-import type { RequestAcceptance } from '../requests/types/requests';
+import type { RequestAcceptance, RequestTabType } from '../requests/types/requests';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/tokens';
 
@@ -65,7 +65,7 @@ export interface DonorProfileData {
 
 interface HomeScreenProps {
   initialTab?: DonorTab;
-  onNavigateToRequests?: () => void;
+  onNavigateToRequests?: (tab?: RequestTabType) => void;
   onNavigateToBanks?: () => void;
   onNavigateToHistory?: () => void;
   onNavigateToProfile?: () => void;
@@ -199,6 +199,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       setRefreshing(false);
     }
   }, []);
+  const isEmergencyEnRoute =
+    emergencyMatch?.status === 'en_route' ||
+    (!!emergencyMatch?.requestId && emergencyMatch.requestId === activity?.activeMission?.id);
+
   useForegroundRefresh(() => loadDashboardData(false, true));
   useEffect(() => { setShowEmergencyCard(true); }, [emergencyMatch?.requestId]);
 
@@ -371,7 +375,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <TouchableOpacity
               accessibilityRole="button"
               style={styles.noticeActionBtn}
-              onPress={activity.emptyState.action === 'active' ? onNavigateToRequests : onNavigateToProfile}
+              onPress={activity.emptyState.action === 'active' ? () => onNavigateToRequests?.('active') : onNavigateToProfile}
             >
               <Text style={styles.noticeActionText}>
                 {activity.emptyState.action === 'active' ? 'View active request' : 'Open profile'}
@@ -380,67 +384,87 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </TouchableOpacity>
           </View>
         ) : null}
-        {showEmergencyCard && emergencyMatch != null && (
-          <View style={styles.emergencyCard}>
-            {/* Decorative Background Circles */}
-            <View pointerEvents="none" style={styles.bgDecorativeCircleOne} />
-            <View pointerEvents="none" style={styles.bgDecorativeCircleTwo} />
+        {showEmergencyCard && emergencyMatch != null && (() => {
+          const cardContent = (
+            <>
+              {/* Decorative Background Circles */}
+              <View pointerEvents="none" style={styles.bgDecorativeCircleOne} />
+              <View pointerEvents="none" style={styles.bgDecorativeCircleTwo} />
 
-            <View style={styles.emergencyCardBody}>
-              {/* Top Badges Row */}
-              <View style={styles.emergencyTopRow}>
-                <View style={styles.emergencyPillBadge}>
-                  <View style={styles.pulsingWhiteDot} />
-                  <Text style={styles.emergencyPillText}>EMERGENCY MATCH</Text>
-                  <Ionicons name="location-sharp" size={11} color="#FFFFFF" style={styles.pinIcon} />
-                  <Text style={styles.emergencyPillText}>{emergencyMatch.distance}</Text>
+              <View style={styles.emergencyCardBody}>
+                {/* Top Badges Row */}
+                <View style={styles.emergencyTopRow}>
+                  <View style={styles.emergencyPillBadge}>
+                    <View style={styles.pulsingWhiteDot} />
+                    <Text style={styles.emergencyPillText}>EMERGENCY MATCH</Text>
+                    <Ionicons name="location-sharp" size={11} color="#FFFFFF" style={styles.pinIcon} />
+                    <Text style={styles.emergencyPillText}>{emergencyMatch.distance}</Text>
+                  </View>
+
+                  <View style={styles.bloodTypeNeededBadge}>
+                    <Text style={styles.bloodTypeNeededText}>{emergencyMatch.bloodGroup}</Text>
+                    <Text style={styles.neededLabelText}>NEEDED</Text>
+                  </View>
                 </View>
 
-                <View style={styles.bloodTypeNeededBadge}>
-                  <Text style={styles.bloodTypeNeededText}>{emergencyMatch.bloodGroup}</Text>
-                  <Text style={styles.neededLabelText}>NEEDED</Text>
+                {/* Hospital Name & Urgent Subtitle */}
+                <Text style={styles.emergencyHospitalName}>
+                  {emergencyMatch.hospitalName}
+                </Text>
+                <View style={styles.emergencyDetailsRow}>
+                  <View style={styles.amberWarningDot} />
+                  <Text style={styles.emergencyDetailsText}>
+                    {emergencyMatch.details}
+                  </Text>
                 </View>
               </View>
 
-              {/* Hospital Name & Urgent Subtitle */}
-              <Text style={styles.emergencyHospitalName}>
-                {emergencyMatch.hospitalName}
-              </Text>
-              <View style={styles.emergencyDetailsRow}>
-                <View style={styles.amberWarningDot} />
-                <Text style={styles.emergencyDetailsText}>
-                  {emergencyMatch.details}
-                </Text>
-              </View>
-            </View>
+              {/* Actions Footer Strip — hidden once the donor has accepted / gone en route */}
+              {!isEmergencyEnRoute && (
+                <View style={styles.emergencyActionsRow}>
+                  <TouchableOpacity
+                    style={styles.respondNowButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={emergencyMatch.canAccept===false?'View Request':'Respond Now'}
+                    activeOpacity={0.9}
+                    onPress={() => onNavigateToRequests ? onNavigateToRequests('alerts') : setEmergencyModalVisible(true)}
+                  >
+                    <Text style={styles.respondNowButtonText}>
+                      {emergencyMatch.canAccept===false ? 'View Request' : 'Respond Now'}
+                    </Text>
+                    <Ionicons name="arrow-forward" size={16} color="#961426" style={styles.arrowIcon} />
+                  </TouchableOpacity>
 
-            {/* Actions Footer Strip */}
-            <View style={styles.emergencyActionsRow}>
-              <TouchableOpacity
-                style={styles.respondNowButton}
-                accessibilityRole="button"
-                accessibilityLabel={emergencyMatch.status==='en_route'?'En Route':emergencyMatch.canAccept===false?'View Request':'Respond Now'}
-                activeOpacity={0.9}
-                onPress={() => setEmergencyModalVisible(true)}
-              >
-                <Text style={styles.respondNowButtonText}>
-                  {emergencyMatch.status === 'en_route' ? 'En Route' : emergencyMatch.canAccept===false ? 'View Request' : 'Respond Now'}
-                </Text>
-                <Ionicons name="arrow-forward" size={16} color="#961426" style={styles.arrowIcon} />
-              </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.dismissEmergencyBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Dismiss emergency request"
+                    activeOpacity={0.7}
+                    onPress={() => setShowEmergencyCard(false)}
+                  >
+                    <Ionicons name="close" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </>
+          );
 
-              <TouchableOpacity
-                style={styles.dismissEmergencyBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss emergency request"
-                activeOpacity={0.7}
-                onPress={() => setShowEmergencyCard(false)}
-              >
-                <Ionicons name="close" size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
+          return isEmergencyEnRoute ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`View active request at ${emergencyMatch.hospitalName}`}
+              onPress={() => onNavigateToRequests?.('active')}
+              style={({ pressed }) => [
+                styles.emergencyCard,
+                pressed && styles.metricPressed,
+              ]}
+            >
+              {cardContent}
+            </Pressable>
+          ) : (
+            <View style={styles.emergencyCard}>{cardContent}</View>
+          );
+        })()}
 
         {/* 2. DONATION ELIGIBILITY (DARK CARD) */}
         <View style={styles.eligibilityCard}>
@@ -463,11 +487,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </View>
             </View>
 
-            {/* Heading and Description */}
-            <Text style={styles.eligibleHeading}>{currentDonor.isEligible ? 'Your recorded interval has passed' : 'Check your donation status'}</Text>
-            <Text style={styles.eligibleSubtitle}>
-              {currentDonor.isEligible ? 'Blood bank staff will confirm whether you can donate.' : 'Review your verification, availability and recorded donation interval in Profile.'}
-            </Text>
+            {/* Check Donation Status Button */}
+            <TouchableOpacity
+              style={styles.checkStatusButton}
+              accessibilityRole="button"
+              accessibilityLabel="Check Your Donation Status"
+              accessibilityHint="Opens your profile to review donation status"
+              activeOpacity={0.85}
+              onPress={() => handleTabPress('Profile')}
+            >
+              <Text style={styles.checkStatusButtonText}>Check Your Donation Status</Text>
+              <Ionicons name="arrow-forward" size={16} color="#34D399" />
+            </TouchableOpacity>
 
             {/* Donor Blood Group Box */}
             <View style={styles.donorGroupBox}>
@@ -542,7 +573,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             tone="requests"
             stacked={stackMetrics}
             icon="pulse-outline"
-            onPress={onNavigateToRequests}
+            onPress={() => onNavigateToRequests?.()}
           />
         </View>
 
@@ -1127,19 +1158,26 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  eligibleHeading: {
-    color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: '600',
+  checkStatusButton: {
     marginTop: 14,
-    letterSpacing: -0.2,
-    lineHeight: 26,
+    minHeight: 46,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  eligibleSubtitle: {
-    color: '#94A3B8',
-    fontSize: 13,
-    marginTop: 4,
-    lineHeight: 18,
+  checkStatusButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    flexShrink: 1,
   },
   donorGroupBox: {
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
