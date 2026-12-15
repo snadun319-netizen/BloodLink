@@ -1,5 +1,5 @@
 // src/requests/hooks/useBloodRequests.ts
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDonorActivity } from '../../context/DonorActivityContext';
 import { Alert, Linking } from 'react-native';
 import { bankDirectionsUrl } from '../utils/directions';
@@ -11,6 +11,7 @@ import {
 
 export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
   const [activeTab, setActiveTab] = useState<RequestTabType>(initialTab);
+  useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
   const { data, loading, error, refresh: reloadFeed } = useDonorActivity();
   const [refreshing, setRefreshing] = useState(false);
   const [responseError, setResponseError] = useState<string | null>(null);
