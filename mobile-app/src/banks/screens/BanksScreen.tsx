@@ -8,7 +8,7 @@ import { BloodBanksState } from '../hooks/useBloodBanks';
 import { BloodBank, BloodGroup, StockDisplayStatus } from '../types/banks';
 import BloodBanksMap from '../maps/BloodBanksMap';
 import { mappableBanks } from '../maps/mapModel';
-import { bankDirectionsUrl } from '../../requests/utils/directions';
+import { useDirections } from '../../requests/hooks/useDirections';
 import { filterBanks, formatStockUpdated, getDistinctDistricts, getNewestStockDate, getSelectedBank, getStockStatusLabel } from '../utils/banksFormat';
 
 interface Props { state: BloodBanksState; onBack?: () => void; onNavigateTab?: (tab: DonorTab) => void; onNavigateToProfile?: () => void }
@@ -40,12 +40,7 @@ export default function BanksScreen({ state, onNavigateTab, onNavigateToProfile 
   const viewBank = (bank: BloodBank, map = false) => {
     chooseBank(bank.id, map ? 'map' : 'details');
   };
-  const directions = (bank: BloodBank) => {
-    const url = bankDirectionsUrl(mappableBanks([bank])[0]);
-    if (!url) { setActionError('This bank has not provided a map location. Please call the bank for directions.'); return; }
-    setActionError('');
-    Linking.openURL(url).catch(() => setActionError('We could not open directions. Please try again or call the bank.'));
-  };
+  const { locating, directionsError, handleOpenDirections } = useDirections(selected ? mappableBanks([selected])[0] : null);
   const callBank = (bank: BloodBank) => {
     if (bank.phone) Linking.openURL(`tel:${bank.phone.replace(/[^\d+]/g, '')}`).catch(() => setActionError(`Please dial ${bank.phone} to contact this bank.`));
   };
@@ -70,7 +65,8 @@ export default function BanksScreen({ state, onNavigateTab, onNavigateToProfile 
             <View style={s.detailHeading}><Text style={s.fieldLabel}>Selected bank</Text><Pressable accessibilityRole="button" accessibilityLabel="Show all blood banks" style={s.textButton} onPress={clearFilters}><Text style={s.textAction}>All blood banks</Text></Pressable></View>
             <View style={s.institutionHeading}><View style={s.institutionIcon}><Ionicons name={selected.type === 'hospital' ? 'medical-outline' : 'business-outline'} size={21} color={colors.primary} /></View><View style={s.grow}><Text style={s.institutionType}>{selected.type === 'hospital' ? 'Hospital' : selected.type === 'bloodbank' ? 'Blood bank' : selected.type}</Text><Text testID="selected-bank-name" style={s.bankName}>{selected.name}</Text></View></View><Text style={s.detailLocation}>{selected.district || 'District not provided'}{selected.distanceKm != null ? ` / ${selected.distanceKm} km away` : ''}</Text>
             <Text style={s.address}>{selected.address || 'Address not provided'}</Text>{selected.department ? <Text style={s.muted}>{selected.department}</Text> : null}{selected.phone ? <Text style={s.contactNumber}>{selected.phone}</Text> : null}
-            <View style={s.actions}><Pressable style={s.primaryAction} accessibilityRole="button" accessibilityLabel={`Get directions to ${selected.name}`} onPress={() => directions(selected)}><Ionicons name="navigate-outline" size={16} color="#FFFFFF" /><Text style={s.primaryText}>Directions</Text></Pressable>{selected.phone ? <Pressable style={s.secondaryAction} accessibilityRole="button" accessibilityLabel={`Call ${selected.name} at ${selected.phone}`} onPress={() => callBank(selected)}><Ionicons name="call-outline" size={16} color={colors.primary} /><Text style={s.secondaryText}>Call bank</Text></Pressable> : <Text style={s.muted}>Phone not provided</Text>}</View>
+            <View style={s.actions}><Pressable style={s.primaryAction} accessibilityRole="button" accessibilityLabel={`Get directions to ${selected.name}`} disabled={locating} onPress={handleOpenDirections}><Ionicons name="navigate-outline" size={16} color="#FFFFFF" /><Text style={s.primaryText}>{locating ? 'Locating…' : 'Directions'}</Text></Pressable>{selected.phone ? <Pressable style={s.secondaryAction} accessibilityRole="button" accessibilityLabel={`Call ${selected.name} at ${selected.phone}`} onPress={() => callBank(selected)}><Ionicons name="call-outline" size={16} color={colors.primary} /><Text style={s.secondaryText}>Call bank</Text></Pressable> : <Text style={s.muted}>Phone not provided</Text>}</View>
+            {directionsError ? <Text accessibilityRole="alert" style={s.errorText}>{directionsError}</Text> : null}
             {mapLink(selected)}
             <View style={s.stockHeading}><Text style={s.sectionTitle}>Reported blood stock</Text><Text style={s.muted}>{newest ? formatStockUpdated(newest) : 'No update recorded'}</Text></View><Text style={s.stockOwner}>At {selected.name}</Text>
             <View testID="selected-bank-stock" style={s.stockGrid}>{GROUPS.map(bloodGroup => {

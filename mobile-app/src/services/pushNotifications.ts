@@ -17,9 +17,9 @@ let firebaseMessagingCache: typeof FirebaseMessagingModule | null | undefined;
 function hasNativeFirebaseModule(): boolean {
   try {
     return Boolean(
-      TurboModuleRegistry.get?.('NativeRNFBTurboApp')
-      || NativeModules?.RNFBAppModule
-      || NativeModules?.RNFBMessagingModule
+      TurboModuleRegistry.get?.('NativeRNFBTurboApp') ||
+      NativeModules?.RNFBAppModule ||
+      NativeModules?.RNFBMessagingModule,
     );
   } catch {
     return false;
@@ -34,7 +34,8 @@ function loadFirebaseMessaging(): typeof FirebaseMessagingModule | null {
   }
   try {
     // Load Firebase lazily so Expo Go (which does not bundle NativeRNFBTurboApp) never crashes on startup.
-    firebaseMessagingCache = require('@react-native-firebase/messaging') as typeof FirebaseMessagingModule;
+    firebaseMessagingCache =
+      require('@react-native-firebase/messaging') as typeof FirebaseMessagingModule;
   } catch {
     firebaseMessagingCache = null;
   }
@@ -88,22 +89,30 @@ async function requestPermission(): Promise<boolean> {
   const fcm = loadFirebaseMessaging();
   if (!fcm) return false;
   if (Platform.OS === 'android' && typeof Platform.Version === 'number' && Platform.Version >= 33) {
-    const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+    const granted = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+    );
     if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
       return false;
     }
   }
   const authStatus = await fcm.requestPermission(fcm.getMessaging());
-  const fcmAuthorized = authStatus === fcm.AuthorizationStatus.AUTHORIZED
-    || authStatus === fcm.AuthorizationStatus.PROVISIONAL;
+  const fcmAuthorized =
+    authStatus === fcm.AuthorizationStatus.AUTHORIZED ||
+    authStatus === fcm.AuthorizationStatus.PROVISIONAL;
   if (!fcmAuthorized) return false;
   const localPerms = await Notifications.requestPermissionsAsync();
-  return localPerms.granted || localPerms.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL || Platform.OS === 'android';
+  return (
+    localPerms.granted ||
+    localPerms.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL ||
+    Platform.OS === 'android'
+  );
 }
 
 const manager = createPushNotificationManager({
   messaging: {
-    isSupported: () => (Platform.OS === 'android' || Platform.OS === 'ios') && loadFirebaseMessaging() !== null,
+    isSupported: () =>
+      (Platform.OS === 'android' || Platform.OS === 'ios') && loadFirebaseMessaging() !== null,
     ensureAndroidChannel,
     requestPermission,
     async getFcmToken() {
@@ -124,19 +133,22 @@ const manager = createPushNotificationManager({
     onForegroundMessage(listener) {
       const fcm = loadFirebaseMessaging();
       if (!fcm) return () => {};
-      return fcm.onMessage(fcm.getMessaging(), async remoteMessage => {
+      return fcm.onMessage(fcm.getMessaging(), async (remoteMessage) => {
         listener(extractPushPayload(remoteMessage?.data as Record<string, unknown> | undefined));
       });
     },
     onNotificationOpened(listener) {
       const fcm = loadFirebaseMessaging();
       const unsubFcm = fcm
-        ? fcm.onNotificationOpenedApp(fcm.getMessaging(), remoteMessage => {
-            listener(extractPushPayload(remoteMessage?.data as Record<string, unknown> | undefined));
+        ? fcm.onNotificationOpenedApp(fcm.getMessaging(), (remoteMessage) => {
+            listener(
+              extractPushPayload(remoteMessage?.data as Record<string, unknown> | undefined),
+            );
           })
         : () => {};
-      const subLocal = Notifications.addNotificationResponseReceivedListener(response => {
-        const data = response.notification.request.content.data as Record<string, unknown> | undefined;
+      const subLocal = Notifications.addNotificationResponseReceivedListener((response) => {
+        const data = response.notification.request.content.data as
+          Record<string, unknown> | undefined;
         listener(extractPushPayload(data));
       });
       return () => {
@@ -152,7 +164,9 @@ const manager = createPushNotificationManager({
       }
       const local = await Notifications.getLastNotificationResponseAsync();
       if (local) {
-        return extractPushPayload(local.notification.request.content.data as Record<string, unknown> | undefined);
+        return extractPushPayload(
+          local.notification.request.content.data as Record<string, unknown> | undefined,
+        );
       }
       return null;
     },
@@ -165,18 +179,27 @@ const manager = createPushNotificationManager({
           data: payload as Record<string, unknown>,
           sound: 'default',
         },
-        trigger: Platform.OS === 'android' ? { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: ANDROID_CHANNEL_ID } : null,
+        trigger:
+          Platform.OS === 'android'
+            ? {
+                type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+                seconds: 1,
+                channelId: ANDROID_CHANNEL_ID,
+              }
+            : null,
       });
     },
   },
   storage: {
     getDeviceId: () => SecureStore.getItemAsync(PUSH_DEVICE_ID_KEY),
-    setDeviceId: id => SecureStore.setItemAsync(PUSH_DEVICE_ID_KEY, id),
+    setDeviceId: (id) => SecureStore.setItemAsync(PUSH_DEVICE_ID_KEY, id),
     clearDeviceId: () => SecureStore.deleteItemAsync(PUSH_DEVICE_ID_KEY),
   },
   backend: {
-    registerDevice: async token => {
-      const res = await api.authPost<{ device: { id: string } }>('/notifications/devices', { token });
+    registerDevice: async (token) => {
+      const res = await api.authPost<{ device: { id: string } }>('/notifications/devices', {
+        token,
+      });
       return res.data;
     },
     async unregisterDevice(deviceId: string, accessTokenOverride?: string | null) {
@@ -184,13 +207,18 @@ const manager = createPushNotificationManager({
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 10000);
         try {
-        const response = await fetch(getApiUrl(`/notifications/devices/${encodeURIComponent(deviceId)}`), {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${accessTokenOverride}` },
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('Device unregistration failed');
-        } finally { clearTimeout(timeout); }
+          const response = await fetch(
+            getApiUrl(`/notifications/devices/${encodeURIComponent(deviceId)}`),
+            {
+              method: 'DELETE',
+              headers: { Authorization: `Bearer ${accessTokenOverride}` },
+              signal: controller.signal,
+            },
+          );
+          if (!response.ok) throw new Error('Device unregistration failed');
+        } finally {
+          clearTimeout(timeout);
+        }
         return;
       }
       await api.authDelete(`/notifications/devices/${encodeURIComponent(deviceId)}`);
@@ -201,4 +229,8 @@ const manager = createPushNotificationManager({
 export const registerPushDeviceForDonor = manager.registerForDonor;
 export const unregisterPushDeviceOnLogout = manager.unregisterOnLogout;
 export const startPushNotificationListeners = manager.startNotificationListeners;
-export type { PushTargetScreen, PushNotificationPayload, PushRegistrationState } from './pushNotificationManager';
+export type {
+  PushTargetScreen,
+  PushNotificationPayload,
+  PushRegistrationState,
+} from './pushNotificationManager';
