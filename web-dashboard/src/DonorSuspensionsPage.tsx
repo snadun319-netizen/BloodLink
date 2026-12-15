@@ -1,3 +1,4 @@
+import { DataTable } from './components';
 import { useEffect, useState } from 'react';
 import { Check, LoaderCircle, RefreshCw, X } from 'lucide-react';
 import { Badge, Empty, Modal, PageHeading, Pagination, SearchBox, formatDate } from './components';
@@ -35,13 +36,13 @@ export function DonorSuspensionsPage() {
     <section className="card"><div className="tabs directory-tabs" role="group" aria-label="Filter donor suspension approval status">{['Pending', 'Approved', 'Rejected', 'All'].map(value => <button key={value} className={tab === value ? 'tab-active' : ''} onClick={() => { setTab(value); setPage(1); }}>{value}</button>)}</div>
       <div className="table-toolbar"><SearchBox value={search} onChange={setSearch} placeholder="Search by donor, bank, district or donor ID" /><span className="muted">{error ? 'Unable to load requests' : queue ? `${queue.total} requests` : 'Loading…'}</span></div>
       {error ? <div className="error-message" role="alert">{error}<button className="text-button" onClick={() => setRevision(n => n + 1)}>Retry</button></div> : !queue ? <div className="workspace-empty" role="status"><LoaderCircle className="spin" size={26} /><p>Loading suspension requests…</p></div> : <>
-        <div className="table-scroll"><table><thead><tr><th>Donor</th><th>Blood bank / district</th><th>Reason</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>{queue.requests.map(request => <tr key={request.id}>
+        <div className="table-scroll"><DataTable><thead><tr><th>Donor</th><th>Blood bank / district</th><th>Reason</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>{queue.requests.map(request => <tr key={request.id}>
           <td><strong>{request.full_name || `Donor #${request.donor_id}`}</strong><small>#{request.donor_id} · {request.donor_email}</small></td>
           <td><strong>{request.organization_name}</strong><small>{request.donor_district}</small></td>
           <td><span className="suspension-reason">{request.reason}</span></td>
           <td>{formatDate(request.created_at, true)}</td><td><Badge status={request.approval_status} /></td>
           <td><button className="text-button" onClick={() => setSelected(request)}>Review suspension</button></td>
-        </tr>)}</tbody></table>{!queue.requests.length && <Empty title="No suspension requests">No requests match this queue.</Empty>}</div>
+        </tr>)}</tbody></DataTable>{!queue.requests.length && <Empty title="No suspension requests">No requests match this queue.</Empty>}</div>
         <Pagination page={queue.page} total={queue.total} size={20} onChange={setPage} />
       </>}
     </section>

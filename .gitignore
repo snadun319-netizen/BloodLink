@@ -40,6 +40,11 @@ uploads/
 *.pem
 *.key
 
+# Firebase native configs & service-account keys (never commit private credentials)
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+
 # Local dependency audit cache
 .npm-cache/
 .qa-private/

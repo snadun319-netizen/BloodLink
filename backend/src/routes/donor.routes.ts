@@ -12,6 +12,7 @@ import { authenticate, requireRole, optionalAuthenticate } from "../middleware/a
 import { validateRouteIds } from "../middleware/validation.middleware";
 import { documentUpload, uploadVerificationDocument, getDonationRecordLink } from "../controllers/documents.controller";
 import { uploadLimiter } from "../middleware/rateLimiter.middleware";
+import { deleteMyAccount, getMyConsent, patchMyConsent } from "../controllers/privacy.controller";
 
 const router = Router();
 
@@ -23,6 +24,9 @@ router.use(authenticate, requireRole('donor'));
 router.get('/me', getMyProfile);
 router.patch('/me', updateMyProfile);
 router.patch('/me/availability', setAvailability);
+router.get('/me/consent', getMyConsent);
+router.patch('/me/consent', patchMyConsent);
+router.post('/me/delete-account', deleteMyAccount);
 router.post('/me/verification-documents', uploadLimiter, documentUpload, uploadVerificationDocument);
 router.get('/me/donation-record', getDonationRecordLink);
 

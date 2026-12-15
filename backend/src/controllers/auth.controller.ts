@@ -1,3 +1,4 @@
+import { donationInterval } from '../config/donationInterval';
 import { Request, Response } from "express";
 import { pool } from "../db";
 import { transaction, HttpError } from "../transaction";
@@ -7,14 +8,18 @@ import { createRegistrationOtp, verifyRegistrationOtp, consumeRegistrationProof,
 import { sendRegistrationOtpEmail, assertEmailConfigured } from "../services/email.service";
 import { enqueuePasswordReset } from "../services/passwordResetDelivery.service";
 import { logAudit } from "../services/audit.service";
+import { createMfaChallenge, generateTotpEnrollment } from "../services/mfa.service";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { rateLimitsEnabled } from '../config/rateLimits';
+
+import { confirmedHomeLocation } from '../services/homeLocation';
 
 const MAX_FAILED_ATTEMPTS = 5;
 
 export async function register(req: Request, res: Response) {
   const { email, password, fullName, phone, nic, bloodGroup, dob, district, documentUrl, registrationToken } = req.body;
   if (documentUrl) throw new HttpError(400, 'Upload a private document from your profile after registering');
+  const home = confirmedHomeLocation(req.body);
   const passwordHash = await hashPassword(password);
   const result = await transaction(async client => {
     const duplicate = await client.query("SELECT id FROM users WHERE LOWER(email) = $1", [email]);
@@ -25,8 +30,8 @@ export async function register(req: Request, res: Response) {
       [email, passwordHash]
     )).rows[0];
     await client.query(
-      "INSERT INTO donor_profiles (user_id, full_name, nic, phone, date_of_birth, blood_group, district) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-      [user.id, fullName, nic, phone, dob || null, bloodGroup, district]
+      "INSERT INTO donor_profiles (user_id, full_name, nic, phone, date_of_birth, blood_group, district, address, latitude, longitude, home_location_confirmed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())",
+      [user.id, fullName, nic, phone, dob || null, bloodGroup, district, home.address, home.latitude, home.longitude]
     );
     // A medical verification request must reference a supplied document, not a fabricated file.
     if (documentUrl) await client.query(
@@ -76,6 +81,20 @@ export async function login(req: Request, res: Response) {
       }
     }
     await client.query("UPDATE users SET failed_login_attempts = 0, locked_until = NULL, updated_at = NOW() WHERE id = $1", [user.id]);
+    if (user.role === "admin") {
+      if (user.mfa_enabled && user.mfa_secret) {
+        const challengeToken = await createMfaChallenge(client, user.id, "login");
+        return { status: 200, mfa: { mfaRequired: true, mfaEnrollmentRequired: false, challengeToken, expiresInSeconds: 300 }, userId: String(user.id) };
+      }
+      const setup = await generateTotpEnrollment(user.email);
+      await client.query("UPDATE users SET mfa_secret = $1, updated_at = NOW() WHERE id = $2", [setup.secret, user.id]);
+      const challengeToken = await createMfaChallenge(client, user.id, "enroll");
+      return {
+        status: 200,
+        mfa: { mfaRequired: true, mfaEnrollmentRequired: true, challengeToken, qrDataUrl: setup.qrDataUrl, manualKey: setup.secret, expiresInSeconds: 300 },
+        userId: String(user.id),
+      };
+    }
     const tokens = await issueTokenPair({ id: String(user.id), role: user.role, orgId: user.organization_id ? String(user.organization_id) : null }, undefined, client);
     const profile = user.role === "donor" ? (await client.query("SELECT full_name, blood_group, phone FROM donor_profiles WHERE user_id = $1", [user.id])).rows[0] : null;
     return { status: 200, tokens, user: {
@@ -84,6 +103,10 @@ export async function login(req: Request, res: Response) {
       ...(profile && { fullName: profile.full_name, bloodGroup: profile.blood_group, phone: profile.phone }),
     } };
   });
+  if ('mfa' in outcome && outcome.mfa) {
+    await logAudit({ actorUserId: outcome.userId, action: "ADMIN_MFA_CHALLENGE_ISSUED", targetType: "user", targetId: outcome.userId, ipAddress: req.ip });
+    return res.json(outcome.mfa);
+  }
   if (!outcome.tokens || !outcome.user) return res.status(outcome.status).json({ error: outcome.error });
   await logAudit({ actorUserId: String(outcome.user.id), action: "USER_LOGIN", targetType: "user", targetId: String(outcome.user.id), ipAddress: req.ip });
   return res.json({ accessToken: outcome.tokens.accessToken, refreshToken: outcome.tokens.refreshToken, user: outcome.user });
@@ -93,7 +116,7 @@ export async function getMe(req: AuthRequest, res: Response) {
   const user = (await pool.query("SELECT id, email, role, organization_id, status, created_at, must_change_password FROM users WHERE id = $1", [req.user!.id])).rows[0];
   if (!user) return res.status(401).json({ error: "Session expired" });
   const profile = user.role === "donor" ? (await pool.query(
-    "SELECT full_name, blood_group, phone, nic, date_of_birth, is_available, last_donation_date, next_eligible_date FROM donor_profiles WHERE user_id = $1", [user.id]
+    "SELECT full_name, blood_group, phone, nic, date_of_birth, is_available, last_donation_date, GREATEST(next_eligible_date,(last_donation_date+$2::interval)::date,(SELECT (MAX(donation_date)+$2::interval)::date FROM donations WHERE donor_id=$1)) AS next_eligible_date FROM donor_profiles WHERE user_id = $1", [user.id, donationInterval()]
   )).rows[0] : null;
   const verification = user.role === "donor" ? (await pool.query("SELECT status FROM donor_verifications WHERE donor_id = $1 ORDER BY id DESC LIMIT 1", [user.id])).rows[0] : null;
   return res.json({ user: {

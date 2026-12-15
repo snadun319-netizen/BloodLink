@@ -12,7 +12,15 @@ import {
   resetPassword,
   changePassword,
 } from "../controllers/auth.controller";
-import { authenticate } from "../middleware/auth.middleware";
+import { authenticate, requireRole } from "../middleware/auth.middleware";
+import {
+  disableAdminMfa,
+  getMfaStatus,
+  regenerateRecoveryCodes,
+  resetAdminMfa,
+  verifyMfaEnrollment,
+  verifyMfaLogin,
+} from "../controllers/mfa.controller";
 import {
   validateLoginInput,
   validateRegistrationInput,
@@ -38,6 +46,12 @@ router.post("/register", registerLimiter, validateRegistrationInput, register);
 
 // ─── Login ──────────────────────────────────────────────────────────────────
 router.post("/login", loginLimiter, validateLoginInput, login);
+router.post("/mfa/verify-login", loginLimiter, verifyMfaLogin);
+router.post("/mfa/verify-enrollment", loginLimiter, verifyMfaEnrollment);
+router.post("/mfa/reset", loginLimiter, resetAdminMfa);
+router.get("/mfa/status", authenticate, requireRole("admin"), getMfaStatus);
+router.post("/mfa/recovery-codes", loginLimiter, authenticate, requireRole("admin"), regenerateRecoveryCodes);
+router.post("/mfa/disable", loginLimiter, authenticate, requireRole("admin"), disableAdminMfa);
 router.post("/change-password", loginLimiter, authenticate, validateChangePassword, changePassword);
 
 // ─── Token Management ───────────────────────────────────────────────────────

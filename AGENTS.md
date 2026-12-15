@@ -39,10 +39,13 @@ It is not a public directory of donor locations or medical records.
   maps in `src/location`. Address/pin changes require explicit confirmation and
   save together with `homeLocationConfirmed: true`; unrelated edits leave them
   unchanged. Migration 017 adds `home_location_confirmed_at`, without confirming
-  existing coordinates. Web address search uses Geocoding with Places fallback
+  existing coordinates. Web address search uses Places with Geocoding fallback
   and the existing mobile Maps key; native users tap or drag the pin. Neither
   picker requests device location. Coordinates are returned only to the donor's
   authenticated profile, never the public bank directory.
+  Browser home search uses the typed address without appending the registered
+  district, shows the first result on the map immediately, and still requires
+  explicit pin confirmation before saving. Empty Places results also try Geocoding.
 - `backend/`: Express/TypeScript/PostgreSQL. `src/index.ts` checks schema readiness
   before listening on port 4000; `src/app.ts` mounts the REST routes.
 - `database/`: baseline schema and ordered `migration_NNN_*.sql` migrations.
@@ -84,9 +87,10 @@ It is not a public directory of donor locations or medical records.
 
 The map does not request device location automatically. Backend distance/matching
 uses the donor's saved matching location. Only public institution positions belong
-in the donor map response. Current matching uses great-circle SQL in
-`backend/src/services/coordination.service.ts`, not the proposal's planned PostGIS
-queries. Distance is not road travel time. Eligibility/consent/availability rules
+in the donor map response. Migration 019 adds PostGIS geography points and GiST
+indexes. Matching uses ST_DWithin in metres and ST_Distance / 1000 for kilometres
+in `backend/src/services/coordination.service.ts`. Migration 018 distances remain
+for compatibility; runtime matching no longer reads that table. Distance is not road travel time. Eligibility/consent/availability rules
 remain server-side; use the configured donation interval from the backend.
 
 ## Google Maps configuration
@@ -155,10 +159,10 @@ Run commands from the relevant application directory, not repository root.
   requests. Neither test should contact live donor APIs or expose the key.
 - Keep verification artifacts in ignored `.qa-private/`. State honestly which
   checks were simulated, which used real services, and which platforms were not run.
-- Known unrelated test debt: `mobile-app/tests/requests.test.cjs` still expects the
-  former mock request service and lacks a VM import stub. A full mobile test glob
-  currently fails there; do not restore mock production behavior to satisfy it.
-  `backend/tests/requests-api.test.cjs` tests the current API-backed request service.
+- Run the complete mobile regression suite with `npm test`. Registration VM tests
+  include the home-location imports, and request tests exercise the API service.
+  Native FCM adapter tests use synthetic tokens and do not establish real delivery.
+  Backend `npm test` includes actual disposable PostGIS and push-worker/API tests.
 
 ## Permissions and change discipline
 
@@ -249,8 +253,23 @@ development temporarily bypasses interval enforcement so the same account can
 complete repeated test donations. The original checks remain in code behind
 `donationIntervalEnforced()`; `ENFORCE_DONATION_INTERVAL=true` restores them for
 local checks. `NODE_ENV=production` and `NODE_ENV=test` always enforce them.
-Donation dates, totals and next eligible dates still use `DONATION_INTERVAL_DAYS`
-(default 90) in every mode. Do not replace dates or reset real accounts for tests.
+Donation dates and next eligible dates use the backend calendar-month policy
+(`DONATION_INTERVAL_MONTHS=4` by default). PostgreSQL clamps to the last valid day
+of shorter target months. `DONATION_INTERVAL_DAYS`, when explicitly set, selects
+a fixed-day override. Four calendar months must never be described as exactly
+120 days. NBTS source and clinical sign-off requirements are in
+`docs/release-integration.md`. Evaluate business dates in `Asia/Colombo`. Do not replace dates or reset real
+accounts for tests.
+
+## Native Push Notifications (FCM)
+
+- `mobile-app/app.config.js` configures `@react-native-firebase/app` and
+  `expo-notifications` (using `google-services.json` / `GoogleService-Info.plist`
+  when present; never commit credential files).
+- `mobile-app/src/services/pushNotifications.ts` handles permissions, Android
+  notification channels, genuine FCM token registration (`POST /api/notifications/devices`),
+  token refresh, foreground/background tap navigation, and logout cleanup;
+  `pushNotifications.web.ts` provides a safe no-op stub for browser preview.
 
 ## Official references (checked 2026-12-10)
 
@@ -260,3 +279,14 @@ Donation dates, totals and next eligible dates still use `DONATION_INTERVAL_DAYS
 - [Google Maps JavaScript error codes](https://developers.google.com/maps/documentation/javascript/error-messages)
 - [Google Maps URLs: coordinate-based directions](https://developers.google.com/maps/documentation/urls/guide)
 - [Accessible Advanced Markers and gmp-click](https://developers.google.com/maps/documentation/javascript/advanced-markers/accessible-markers)
+
+Registration requires a written home address and explicit confirmation of the map
+pin. Migration 018 stores straight-line distances for each donor and institution
+with saved coordinates. Changes to either pin refresh the stored distances.
+Migration 019 supersedes that cache for matching and coverage with PostGIS. Existing
+pins are backfilled without marking them confirmed or assigning bank membership.
+
+Release integration checks and configuration requirements are documented in
+`docs/release-integration.md`. Before release, run backend/mobile/web suites and
+record any missing physical-device delivery or clinical sign-off explicitly.
+Do not label a release ready solely from synthetic FCM adapter tests.

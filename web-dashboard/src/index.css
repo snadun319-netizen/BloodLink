@@ -1,22 +1,32 @@
+@layer base, legacy;
+@layer base {
 :root {
-  font-family:Inter,'Segoe UI',Arial,sans-serif;
-  color:#202634;
-  background:#f7f8fd;
-  font-synthesis:none;
-  text-rendering:optimizeLegibility;
-  -webkit-font-smoothing:antialiased;
-  -moz-osx-font-smoothing:grayscale;
-  font-size:13px;
-  line-height:1.5;
-  font-weight:400;
-  color-scheme:light;
-  --red:#cb1232;
-  --red-dark:#af0d29;
-  --muted:#758096;
-  --lavender:#f0f3fd;
-  --line:#edf0f7;
-  --green:#278666;
-  --amber:#ad771d;
+  font-family: Inter, 'Segoe UI', Arial, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: light;
+  --red: #C5162E;
+  --red-dark: #A61127;
+  --burgundy: #651B32;
+  --ink: #24313D;
+  --muted: #647180;
+  --canvas: #F5F6F8;
+  --surface: #FFFFFF;
+  --line: #E2E6EB;
+  --lavender: #F1F3F6;
+  --green: #237653;
+  --amber: #94600B;
+  --radius-control: 8px;
+  --radius-panel: 14px;
+  --shadow-panel: 0 2px 6px #24313D04, 0 8px 24px #24313D03;
+  --shadow-dialog: 0 24px 80px #18252F30;
 }
 
 * {
@@ -209,4 +219,6 @@ select {
     transition:none!important;
     scroll-behavior:auto!important;
   }
+}
+
 }

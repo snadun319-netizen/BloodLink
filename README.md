@@ -21,7 +21,7 @@
 * **Document Verification**: Upload medical/official documents to verify blood group authenticity.
 * **Availability Toggle**: Donors can toggle their availability status (`Available` / `Unavailable`).
 * **Blood Request Feed**: View real-time blood requirements posted by nearby hospitals.
-* **Donation History & Eligibility Tracking**: Automatically tracks past donations and calculates the next eligible donation date (e.g. 3-month medical interval).
+* **Donation History & Eligibility Tracking**: Automatically tracks past donations and calculates the next eligible donation date (using the backend calendar-month policy).
 * **Push Notifications**: Receive instant emergency push alerts when matching blood is urgently needed nearby.
 
 ### 2. Hospital & Blood Bank Web Dashboard (React + TypeScript)
@@ -38,7 +38,7 @@
 * **Institution Approval**: Verification workflow for participating hospitals, blood banks, and staff accounts.
 * **Document Review**: Admin interface to inspect and verify uploaded donor blood group proof.
 * **Role-Based Access Control (RBAC)**: Strict permission boundaries for Donors, Hospital Staff, and Administrators.
-* **Privacy & Security**: Built in compliance with Sri Lanka's Personal Data Protection Act (PDPA) No. 9 of 2022. Server-side spatial matching ensures raw donor location coordinates are never publicly exposed.
+* **Privacy & Security**: Includes role-based access, private donor locations and authenticated document access. Deployment still requires a privacy and retention review. Server-side spatial matching ensures raw donor location coordinates are never publicly exposed.
 
 ---
 
@@ -178,3 +178,17 @@ BloodLink processes personal information, including blood groups and location da
 * Donor location coordinates are used exclusively server-side for radius matching and are **never exposed to other users or public APIs**.
 * Verification documents are protected behind authenticated access endpoints.
 * No API keys, credentials, or private verification documents should ever be committed to git.
+
+
+## Integration and release verification
+
+Read [integration setup and policy notes](docs/release-integration.md) and the
+[release readiness report](docs/release-readiness.md) before demonstration or
+controlled deployment. The current implementation requires actual PostGIS for
+matching. Native push requires Firebase HTTP v1 credentials and a custom native
+app build. Browser and synthetic adapter checks do not establish device delivery.
+
+Run `npm test` from backend and mobile-app, and the documented web-dashboard
+checks. Tests use synthetic fixtures and disposable databases. The backend is the
+authoritative source for next eligibility dates and uses Asia/Colombo business
+dates. Four calendar months are distinct from 120 fixed days.

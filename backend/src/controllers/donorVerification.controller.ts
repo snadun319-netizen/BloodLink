@@ -3,6 +3,7 @@ import { Response, NextFunction } from "express";
 import { pool } from "../db";
 import { transaction, HttpError } from "../transaction";
 import { audit, queueNotificationPush } from '../services/coordination.service';
+import { isScanRequired } from '../services/documentScan.service';
 
 export async function submitDonorVerification(req: AuthRequest, res: Response, next: NextFunction) {
   const donorId = req.user!.id;
@@ -94,8 +95,12 @@ async function reviewDistrictDonorVerification(req: AuthRequest, res: Response, 
       WHERE dv.id=$4 AND dv.donor_id=dp.user_id AND dp.district=o.district AND o.id=$5
       AND o.type='bloodbank' AND o.is_active AND o.verification_status='approved' AND dv.status='pending'
       AND EXISTS(SELECT 1 FROM users reviewer WHERE reviewer.id=$2 AND reviewer.is_bank_account AND reviewer.organization_id=o.id)
+      AND ($6::boolean = false OR NOT EXISTS (
+        SELECT 1 FROM verification_documents doc
+        WHERE dv.document_url = '/api/documents/' || doc.id::text AND doc.scan_status <> 'clean'
+      ))
       RETURNING dv.id, dv.donor_id, dv.claimed_blood_group, dv.status, dv.rejection_reason`,
-      [status, adminId, status === 'rejected' ? req.body.reason || null : null, id, orgId]);
+      [status, adminId, status === 'rejected' ? req.body.reason || null : null, id, orgId, status === 'approved' && isScanRequired()]);
     if (!updated.rowCount) throw new HttpError(404, 'Verification not found in your district or already processed');
     const row = updated.rows[0];
     if (status === 'approved') await client.query('UPDATE donor_profiles SET blood_group=$1,blood_group_verified=true,updated_at=NOW() WHERE user_id=$2', [row.claimed_blood_group, row.donor_id]);
@@ -124,8 +129,12 @@ export async function approveDonorVerification(req: AuthRequest, res: Response, 
        WHERE id = $2 AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM donor_profiles dp JOIN organizations o
          ON o.district=dp.district AND o.type='bloodbank' AND o.is_active AND o.verification_status='approved'
          WHERE dp.user_id=donor_verifications.donor_id)
+       AND ($3::boolean = false OR NOT EXISTS (
+         SELECT 1 FROM verification_documents doc
+         WHERE donor_verifications.document_url = '/api/documents/' || doc.id::text AND doc.scan_status <> 'clean'
+       ))
        RETURNING id, donor_id, claimed_blood_group, status`,
-      [adminId, id],
+      [adminId, id, isScanRequired()],
       );
       if (updated.rows.length) await client.query(
         "UPDATE donor_profiles SET blood_group = $1, blood_group_verified = true, updated_at = NOW() WHERE user_id = $2",

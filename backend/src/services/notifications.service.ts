@@ -1,7 +1,9 @@
 import { GoogleAuth } from 'google-auth-library';
 import { pool } from '../db';
 import { transaction } from '../transaction';
-import { queueNotificationPush, donationIntervalDays, donorEligibilitySQL, requestOpenSQL, distanceSQL, dispatchMatches, requestGroupMatchSQL } from './coordination.service';
+import { queueNotificationPush, donationInterval, donorEligibilitySQL, requestOpenSQL, withinRadiusSQL, dispatchMatches, requestGroupMatchSQL } from './coordination.service';
+import { SQL_COLOMBO_TODAY } from '../utils/colomboDate';
+import { runRetentionCleanup } from './privacy.service';
 
 let auth: GoogleAuth | undefined;
 export function assertPushConfigured() {
@@ -10,7 +12,7 @@ export function assertPushConfigured() {
   if (transport === 'fcm' && !/^[a-z][a-z0-9-]{4,61}[a-z0-9]$/.test(process.env.FCM_PROJECT_ID || '')) throw new Error('Configure FCM_PROJECT_ID for push delivery');
 }
 
-async function sendFCM(token: string, notificationId: number): Promise<void> {
+async function sendFCM(token: string, notificationId: number, requestId?: number | null): Promise<void> {
   auth ||= new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
   const accessToken = await auth.getAccessToken();
   if (!accessToken) throw new Error('Firebase credentials unavailable');
@@ -20,7 +22,8 @@ async function sendFCM(token: string, notificationId: number): Promise<void> {
     // Lock-screen notifications contain no health, identity or location details.
     body: JSON.stringify({ message: { token,
       notification: { title: 'BloodLink', body: 'You have a new BloodLink notification. Open the app to view it.' },
-      data: { notificationId: String(notificationId) },
+      data: { notificationId: String(notificationId), ...(requestId && { requestId: String(requestId) }) },
+      android: { priority: 'high', notification: { channel_id: 'bloodlink-requests' } },
     } }),
   });
   if (response.ok) return;
@@ -31,7 +34,7 @@ async function sendFCM(token: string, notificationId: number): Promise<void> {
   throw error;
 }
 
-export async function processPushJobs(send: (token: string, notificationId: number) => Promise<void> = sendFCM) {
+export async function processPushJobs(send: (token: string, notificationId: number, requestId?: number | null) => Promise<void> = sendFCM) {
   if (process.env.PUSH_TRANSPORT !== 'fcm') return;
   await pool.query(`UPDATE push_delivery_jobs SET status = 'failed', lease_until = NULL
     WHERE attempts >= 5 AND (status = 'pending' OR (status = 'processing' AND lease_until < NOW()))`);
@@ -48,15 +51,15 @@ export async function processPushJobs(send: (token: string, notificationId: numb
     WHERE d.id = $1 AND n.donor_id = d.user_id AND u.status = 'active' AND n.closed_at IS NULL AND n.dismissed_at IS NULL
       AND NOT COALESCE(dp.is_simulated,false) AND NOT COALESCE(r.is_simulated,false)
       AND (n.request_id IS NULL OR (${requestOpenSQL} AND u.role='donor' AND o.is_active AND o.verification_status='approved'
-        AND ${donorEligibilitySQL().replaceAll('$2::integer','$3::integer')} AND ${requestGroupMatchSQL}
-        AND ${distanceSQL('dp','o')}<=r.radius_km AND n.response_status='pending'))
-      AND EXISTS(SELECT 1 FROM refresh_tokens t WHERE t.user_id = d.user_id AND t.family_id = d.family_id AND NOT t.is_revoked AND t.expires_at > NOW())`, [job.device_id, job.notification_id,donationIntervalDays()])).rows[0];
+        AND ${donorEligibilitySQL().replaceAll('$2::interval','$3::interval')} AND ${requestGroupMatchSQL}
+        AND ${withinRadiusSQL('dp', 'o', 'r.radius_km')} AND n.response_status='pending'))
+      AND EXISTS(SELECT 1 FROM refresh_tokens t WHERE t.user_id = d.user_id AND t.family_id = d.family_id AND NOT t.is_revoked AND t.expires_at > NOW())`, [job.device_id, job.notification_id,donationInterval()])).rows[0];
   if (!target) {
     await pool.query("UPDATE push_delivery_jobs SET status = 'cancelled', lease_until = NULL WHERE id = $1 AND status = 'processing' AND attempts = $2", [job.id, job.attempts]);
     return;
   }
   try {
-    await send(target.token, job.notification_id);
+    await send(target.token, job.notification_id, target.request_id);
     await pool.query("UPDATE push_delivery_jobs SET status = 'sent', lease_until = NULL WHERE id = $1 AND status = 'processing' AND attempts = $2", [job.id, job.attempts]);
   } catch (error) {
     if ((error as any).invalidDevice) {
@@ -92,9 +95,9 @@ export async function createEligibilityReminders() {
       WHERE u.role = 'donor' AND u.status = 'active' AND dp.blood_group_verified AND dp.is_available
         AND dp.consent_status='granted' AND dp.consent_recorded_at<=NOW()
         AND dp.availability_updated_at BETWEEN NOW()-INTERVAL '30 days' AND NOW()
-        AND dp.next_eligible_date <= CURRENT_DATE AND dp.last_donation_date + $1::integer <= CURRENT_DATE
-        AND NOT EXISTS (SELECT 1 FROM donations d WHERE d.donor_id = dp.user_id AND d.donation_date + $1::integer > CURRENT_DATE)
-      ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`, [donationIntervalDays()]);
+        AND dp.next_eligible_date <= ${SQL_COLOMBO_TODAY} AND dp.last_donation_date + $1::interval <= ${SQL_COLOMBO_TODAY}
+        AND NOT EXISTS (SELECT 1 FROM donations d WHERE d.donor_id = dp.user_id AND d.donation_date + $1::interval > ${SQL_COLOMBO_TODAY})
+      ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`, [donationInterval()]);
     await queueNotificationPush(client, result.rows.map(row => row.id));
   });
   await pool.query('DELETE FROM download_tickets WHERE expires_at <= NOW()');
@@ -103,12 +106,16 @@ export async function createEligibilityReminders() {
 }
 
 export function startNotificationWorker(): () => Promise<void> {
-  let work: Promise<void> | undefined, lastReminder = 0, stopping = false;
+  let work: Promise<void> | undefined, lastReminder = 0, lastCleanup = 0, stopping = false;
   const tick = () => {
     if (stopping || work) return;
     work = (async () => {
       await processPushJobs();
       if (Date.now() - lastReminder >= 60000) { await createEligibilityReminders(); lastReminder = Date.now(); }
+      if (Date.now() - lastCleanup >= 3600000) {
+        await runRetentionCleanup({ dryRun: false }).catch(() => { console.error('Scheduled retention cleanup failed'); });
+        lastCleanup = Date.now();
+      }
     })().catch(() => { console.error('Notification worker failed'); }).finally(() => { work = undefined; });
   };
   tick(); const interval = setInterval(tick, 1000); interval.unref();

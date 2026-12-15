@@ -2,26 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { loadGoogleMaps } from '../banks/maps/googleMaps.web';
 import { HomeMapProps, isHomePoint } from './homeLocation';
+import { HomeSearchResult, HomeSearchSDK, searchHomeAddress } from './searchHomeAddress';
 
 type Point = { lat: number; lng: number };
 type MapEvent = { latLng?: { lat(): number; lng(): number }; stop?: () => void };
 type Listener = { remove(): void };
 type MapInstance = { panTo(point: Point): void; setZoom(zoom: number): void; addListener(name: string, fn: (event: MapEvent) => void): Listener };
 type Marker = { position: Point | null; map: MapInstance | null; addListener(name: string, fn: (event: MapEvent) => void): Listener };
-type Result = { place_id: string; formatted_address: string; geometry: { location: { lat(): number; lng(): number } } };
-type Geocoder = { geocode(request: object): Promise<{ results: Result[] }> };
-type Place = { id: string; formattedAddress?: string; location?: { lat(): number; lng(): number } };
-type HomeSDK = {
+type HomeSDK = HomeSearchSDK & {
   Map: new (host: HTMLElement, options: object) => MapInstance;
   marker: { AdvancedMarkerElement: new (options: object) => Marker };
-  importLibrary(name: string): Promise<{ Geocoder: new () => Geocoder; Place: { searchByText(request: object): Promise<{ places: Place[] }> } }>;
 };
 
 export default function HomeMap({ address, district, latitude, longitude, onChoose, disabled }: HomeMapProps) {
   const host = useRef<HTMLDivElement>(null), map = useRef<MapInstance | null>(null), marker = useRef<Marker | null>(null);
   const sdk = useRef<HomeSDK | null>(null), choose = useRef(onChoose), disabledRef = useRef(disabled);
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [results, setResults] = useState<Result[]>([]), [attempt, setAttempt] = useState(0);
+  const [results, setResults] = useState<HomeSearchResult[]>([]), [attempt, setAttempt] = useState(0);
   const serial = useRef(0), initial = useRef({ latitude, longitude });
   const currentPoint = useRef({ latitude, longitude }); currentPoint.current = { latitude, longitude };
   choose.current = onChoose; disabledRef.current = disabled;
@@ -66,22 +63,13 @@ export default function HomeMap({ address, district, latitude, longitude, onChoo
     if (!sdk.current || !address.trim() || busy || disabled) return;
     const current = ++serial.current; setBusy(true); setError(''); setResults([]);
     try {
-      const query = `${address.trim()}, ${district || ''}, Sri Lanka`;
-      let results: Result[];
-      try {
-        const { Geocoder } = await sdk.current.importLibrary('geocoding');
-        results = (await new Geocoder().geocode({ address: query, componentRestrictions: { country: 'LK' }, region: 'LK' })).results;
-      } catch {
-        // Reuse the Places search supported by the existing bank-location picker
-        // when this project's key does not enable the legacy geocoding service.
-        const { Place } = await sdk.current.importLibrary('places');
-        const response = await Place.searchByText({ textQuery: query, fields: ['id', 'formattedAddress', 'location'],
-          locationRestriction: { south: 5.7, north: 10, west: 79, east: 82.2 }, region: 'LK', language: 'en', maxResultCount: 5 });
-        results = response.places.filter(p => p.location).map(p => ({ place_id: p.id, formatted_address: p.formattedAddress || address.trim(), geometry: { location: p.location! } }));
-      }
-      if (current !== serial.current) return;
-      const found = results.filter(r => isHomePoint(r.geometry.location.lat(), r.geometry.location.lng()));
+      const found = await searchHomeAddress(sdk.current, address);
+      if (current !== serial.current || disabledRef.current) return;
       setResults(found);
+      if (found.length) {
+        const location = found[0].geometry.location;
+        choose.current(location.lat(), location.lng());
+      }
       if (!found.length) setError('No address found. Try your street or nearby town, or select your home directly on the map.');
     } catch { if (current === serial.current) setError('Address search is unavailable. You can still zoom in and place your home pin on the map.'); }
     finally { if (current === serial.current) setBusy(false); }
@@ -91,6 +79,7 @@ export default function HomeMap({ address, district, latitude, longitude, onChoo
       style={{ padding: 12, borderRadius: 10, backgroundColor: '#F1F5F9', opacity: !ready || disabled ? 0.5 : 1 }}>
       <Text style={{ color: '#0F172A', fontWeight: '600' }}>{busy ? 'Finding address…' : 'Find address on map'}</Text>
     </Pressable>
+    {results.length > 0 && <Text accessibilityLiveRegion="polite" style={{ color: '#475569', fontSize: 12 }}>Showing the first result. Choose another result or move the pin before confirming.</Text>}
     {results.map(result => <Pressable key={result.place_id} accessibilityRole="button" accessibilityLabel={`Choose home address: ${result.formatted_address}`} disabled={disabled} onPress={() => {
       setResults([]); setError(''); onChoose(result.geometry.location.lat(), result.geometry.location.lng());
     }} style={{ padding: 12, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10 }}>

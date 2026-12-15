@@ -1,11 +1,13 @@
+import { donationIntervalLabel } from '../config/donationInterval';
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { pool } from '../db';
 import { HttpError, transaction } from '../transaction';
 import { DISTRICTS, text, phoneValue } from '../middleware/validation.middleware';
-import { matchedRequests, donationIntervalDays, lockDonor, audit, requestBloodGroupLabel, requestBloodGroups, requestAcceptance } from '../services/coordination.service';
+import { matchedRequests, donationInterval, lockDonor, audit, requestBloodGroupLabel, requestBloodGroups, requestAcceptance } from '../services/coordination.service';
 import { initials } from './requests.controller';
 import { confirmedHomeLocation } from '../services/homeLocation';
+import { colomboToday, SQL_COLOMBO_MONTH_START, SQL_COLOMBO_TODAY } from '../utils/colomboDate';
 
 export async function profileData(donorId: string) {
   const row = (await pool.query(`SELECT dp.*, u.created_at AS donor_since,
@@ -15,13 +17,13 @@ export async function profileData(donorId: string) {
     v.id AS verification_id, v.status AS verification_status, v.document_url, v.rejection_reason,
     v.created_at AS uploaded_at, v.reviewed_at,
     doc.id AS document_id, doc.file_name, octet_length(doc.content) AS size_bytes,
-    GREATEST(COALESCE(dp.next_eligible_date, CURRENT_DATE),
-      COALESCE(dp.last_donation_date + $2::integer, CURRENT_DATE),
-      COALESCE((SELECT MAX(donation_date) + $2::integer FROM donations d WHERE d.donor_id = u.id), CURRENT_DATE)) AS effective_next_date
+    GREATEST(COALESCE(dp.next_eligible_date, ${SQL_COLOMBO_TODAY}),
+      COALESCE(dp.last_donation_date + $2::interval, ${SQL_COLOMBO_TODAY}),
+      COALESCE((SELECT MAX(donation_date) + $2::interval FROM donations d WHERE d.donor_id = u.id), ${SQL_COLOMBO_TODAY})) ::date AS effective_next_date
     FROM donor_profiles dp JOIN users u ON u.id = dp.user_id
     LEFT JOIN LATERAL (SELECT * FROM donor_verifications WHERE donor_id = u.id ORDER BY id DESC LIMIT 1) v ON true
     LEFT JOIN verification_documents doc ON v.document_url = '/api/documents/' || doc.id::text AND doc.owner_id = u.id
-    WHERE u.id = $1`, [donorId, donationIntervalDays()])).rows[0];
+    WHERE u.id = $1`, [donorId, donationInterval()])).rows[0];
   if (!row) throw new HttpError(404, 'Donor profile not found');
   return {
     id: String(row.user_id), fullName: row.full_name || '', phone: row.phone || '', district: row.district || '',
@@ -113,19 +115,19 @@ export async function getDonorHomeDashboard(req: AuthRequest, res: Response) {
   const requests = rows.filter(row => row.response_status !== 'declined' && !row.closed_at);
   const emergency = requests.find(row => row.priority === 'Emergency');
   const stats = (await pool.query(`SELECT COUNT(*)::integer AS donations,
-    COUNT(*) FILTER (WHERE donation_date >= date_trunc('month', CURRENT_DATE))::integer AS monthly
+    COUNT(*) FILTER (WHERE donation_date >= ${SQL_COLOMBO_MONTH_START})::integer AS monthly
     FROM donations WHERE donor_id = $1`, [req.user!.id])).rows[0];
   const unread = (await pool.query(`SELECT COUNT(*)::integer AS count FROM notifications n
     LEFT JOIN blood_requests r ON r.id = n.request_id WHERE n.donor_id = $1 AND n.read_at IS NULL AND n.dismissed_at IS NULL
     AND (n.request_id IS NULL OR r.approval_status = 'Approved')`, [req.user!.id])).rows[0].count;
-  const intervalPassed = String(profile.nextEligibleDate).slice(0, 10) <= new Date().toISOString().slice(0, 10);
+  const intervalPassed = String(profile.nextEligibleDate).slice(0, 10) <= colomboToday();
   res.json({ donor: {
     name: profile.fullName || 'Donor', initials: initials(profile.fullName), bloodGroup: profile.bloodGroup,
     homeLocationConfirmed: !!profile.homeLocationConfirmedAt,
     rhGroup: profile.bloodGroup || 'Unknown', isVerified: profile.bloodGroupVerified, authorityVerified: profile.bloodGroupVerified,
     lastDonationDate: profile.lastDonationDate || 'No donations yet',
     nextEligibleStatus: intervalPassed ? 'Donation interval passed' : profile.nextEligibleDate,
-    qualificationInterval: `${donationIntervalDays()}-day donation interval`,
+    qualificationInterval: donationIntervalLabel(),
     isEligible: intervalPassed && profile.bloodGroupVerified && profile.isAvailable,
     totalDonations: stats.donations, monthlyGain: stats.monthly,
     urgentRequestsCount: requests.filter(row => row.priority !== 'Normal').length, matchedRequestsCount: requests.length,

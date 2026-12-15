@@ -17,15 +17,27 @@ import { stockRoutes, institutionRoutes } from './routes/operations.routes';
 import { authenticate, requireRole } from './middleware/auth.middleware';
 import { downloadVerificationDocument, downloadDonationRecord } from './controllers/documents.controller';
 import { assertPushConfigured } from './services/notifications.service';
+import { assertScannerConfigured, pingScanner } from './services/documentScan.service';
 
 export function createApp() {
   if (process.env.NODE_ENV === "production") assertEmailConfigured();
   assertPushConfigured();
+  assertScannerConfigured();
   const app = express();
   app.disable("x-powered-by");
   // Only explicitly configured proxy IPs/CIDRs may supply forwarding headers.
   if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY.split(",").map(value => value.trim()));
-  app.use(helmet());
+  app.use(helmet({
+    hsts: process.env.NODE_ENV === "production" && process.env.ENABLE_HSTS === "true"
+      ? { maxAge: 31536000, includeSubDomains: true }
+      : false,
+  }));
+  if (process.env.NODE_ENV === "production" && process.env.ENFORCE_HTTPS === "true") {
+    app.use((req, res, next) => {
+      if (req.secure || req.headers["x-forwarded-proto"] === "https") return next();
+      return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+    });
+  }
   const origins = process.env.CORS_ORIGINS?.split(",").map(value => value.trim()) ||
     (process.env.NODE_ENV === "production" ? [] : ["http://localhost:5173", "http://localhost:3000", "http://localhost:8081", "http://127.0.0.1:5173", "http://localhost:19006"]);
   app.use(cors({ origin: origins, credentials: true }));
@@ -46,7 +58,11 @@ export function createApp() {
   app.get('/api/donation-records/:token', downloadDonationRecord);
   app.get("/", (req, res) => res.json({ name: "BloodLink REST API Server", status: "online", healthCheck: "/api/health" }));
   app.get("/api/health", async (req, res) => {
-    try { await pool.query("SELECT 1"); res.json({ status: "ok" }); }
+    try {
+      await pool.query("SELECT 1");
+      const scanner = await pingScanner();
+      res.json({ status: "ok", scanner: scanner.status });
+    }
     catch { res.status(503).json({ status: "unavailable" }); }
   });
   app.use((req, res) => res.status(404).json({ error: "Endpoint not found" }));

@@ -5,8 +5,8 @@ home address and map pin through Profile. Existing addresses and coordinates are
 preserved and remain unconfirmed. Back up the database and run `npm run migrate`
 before starting the updated API.
 
-The current schema uses PostgreSQL tables and numeric coordinates; the PostGIS matching
-engine and its spatial indexes are not yet implemented.
+Migration 019 adds PostGIS geography(Point,4326) columns synchronized from the
+existing numeric coordinates. Runtime matching uses ST_DWithin and ST_Distance.
 
 For a new empty database, run `npm run db:init` from `backend`. For an existing database,
 back it up and run `npm run migrate`. The runner serializes migrations with an advisory
@@ -90,3 +90,44 @@ does not restore them. Back up the database and run `npm run migrate` before
 starting this version of the API.
 
 `migration_005_account_first_onboarding.sql` allows primary bank accounts to exist before a bank record is created. Unassigned accounts remain unable to authenticate. Registering a bank assigns one pre-created account atomically; the unique primary-account index continues to prevent duplicate bank links. Existing assignments and credentials are preserved.
+
+Registration requires a written home address and explicit confirmation of the map
+pin. Migration 018 stores straight-line distances for each donor and institution
+with saved coordinates. Changes to either pin refresh the stored distances.
+Migration 019 moves runtime matching to indexed PostGIS queries. Existing
+pins are backfilled without marking them confirmed or assigning bank membership.
+
+`migration_019_postgis_matching.sql` enables the PostgreSQL `postgis` extension,
+adds `location geography(Point, 4326)` columns and GiST spatial indexes to
+`donor_profiles` and `organizations`, installs triggers to keep `location`
+synchronized on coordinate updates, and backfills existing coordinates. Matching
+queries use `ST_DWithin()` and `ST_Distance()` (with `donor_bank_distances`
+retained intact for rollback safety). Prerequisites: the PostgreSQL server must
+have the `postgis` extension package installed before running `npm run migrate`.
+
+
+## PostGIS deployment and rollback
+
+Install the official PostGIS package matching the PostgreSQL major version before
+running migration 019. On Windows, use the EnterpriseDB Stack Builder spatial
+extension or the official OSGeo package. Enable the extension with a migration
+owner permitted to run CREATE EXTENSION. The application role needs ordinary
+access to the installed types/functions and tables, not superuser permission.
+
+Run `npm run test:postgis` from backend first. It creates a disposable database,
+checks the migration runner, point triggers, backfill, radius boundaries, invalid
+coordinates, pin changes and a 10,000-donor GiST query plan. Save an application
+backup before `npm run migrate`. Existing coordinate values are preserved. The
+legacy donor_bank_distances table and its migration-018 triggers remain installed.
+No runtime matching query depends on the legacy distance table.
+
+Rollback should restore a pre-migration backup into an isolated database and use
+the corresponding pre-019 application version. Do not drop the extension or
+geography columns while the current API is running, and do not edit recorded
+migration checksums. Verify dependencies before a future legacy-cache removal.
+
+Donation interval parameters are bound as PostgreSQL intervals. The default is
+four calendar months with PostgreSQL month-end clamping, evaluated on Colombo
+business dates. Stored historical donation dates remain unchanged. Read-time
+eligibility takes the greatest stored deferral and policy-derived next date.
+See `docs/release-integration.md` for the NBTS reference and clinical approval gap.
