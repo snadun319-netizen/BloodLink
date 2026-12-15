@@ -1,6 +1,6 @@
 # BloodLink - Smart Blood Donation Coordination System
 
-[![React Native](https://img.shields.io/badge/React_Native-0.74+-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactnative.dev/)
+[![React Native](https://img.shields.io/badge/React_Native-0.86-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactnative.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Express.js](https://img.shields.io/badge/Express.js-4.x-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
@@ -121,7 +121,7 @@ BloodLink/
 * **Expo Go App** (installed on mobile device for testing `mobile-app`)
 
 ### 1. Repository Setup & Branching
-Ensure you follow your team's branching policy in [CONTRIBUTING.md](file:///d:/Programming/Github/BloodLink/BloodLink/docs/CONTRIBUTING.md):
+Ensure you follow your team's branching policy in [CONTRIBUTING.md](docs/CONTRIBUTING.md):
 ```bash
 # Clone the repository
 git clone https://github.com/snadun319-netizen/BloodLink.git
@@ -167,8 +167,10 @@ npm run dev
 
 ## Documentation
 
-* **[Comprehensive Technical Project Overview](file:///d:/Programming/Github/BloodLink/BloodLink/docs/PROJECT_OVERVIEW.md)** — Exhaustive documentation covering problem statement, gap analysis, functional/non-functional requirements, database ER diagram, security & PDPA compliance, and testing plan.
-* **[Contribution Guidelines](file:///d:/Programming/Github/BloodLink/BloodLink/docs/CONTRIBUTING.md)** — Branching rules, PR guidelines, and commit standards.
+* **[Comprehensive Technical Project Overview](docs/PROJECT_OVERVIEW.md)** — Exhaustive documentation covering problem statement, gap analysis, functional/non-functional requirements, database ER diagram, security & PDPA compliance, and testing plan.
+* **[Contribution Guidelines](docs/CONTRIBUTING.md)** — Branching rules, PR guidelines, and commit standards.
+* **[Revised Security Test Report](docs/SECURITY_TEST_REPORT_REVISED.md)** — Current security architecture, verified controls, and remaining external deployment/device requirements.
+* **[Production Security & Infrastructure Runbook](docs/PRODUCTION_SECURITY_RUNBOOK.md)** — ClamAV, Dependabot/GitHub security settings, Admin MFA, PostgreSQL least-privilege roles, TLS, and encrypted backups.
 
 ---
 
@@ -188,7 +190,14 @@ controlled deployment. The current implementation requires actual PostGIS for
 matching. Native push requires Firebase HTTP v1 credentials and a custom native
 app build. Browser and synthetic adapter checks do not establish device delivery.
 
-Run `npm test` from backend and mobile-app, and the documented web-dashboard
-checks. Tests use synthetic fixtures and disposable databases. The backend is the
-authoritative source for next eligibility dates and uses Asia/Colombo business
-dates. Four calendar months are distinct from 120 fixed days.
+Run `npm test` from `backend`, `mobile-app`, and `web-dashboard` (plus `npm run lint`, `npm run format:check`, `npm run type-check`, and `npm run build:check` in `mobile-app`; `npm run type-check`, `npm run test:security`, and `npm run build` in `backend`; `npm run lint` and `npm run build` in `web-dashboard`). Tests use synthetic fixtures and disposable databases. The backend is the authoritative source for next eligibility dates and uses `Asia/Colombo` business dates. Four calendar months are distinct from 120 fixed days.
+
+## CI/CD and Branch Protection
+
+GitHub Actions (`.github/workflows/ci.yml`) runs three jobs (`backend`, `web-dashboard`, `mobile-app`) with `contents: read` least-privilege permissions, npm dependency caching, and a disposable `postgis/postgis:16-3.4` service for backend integration tests.
+
+Recommended `main` branch protection settings (configured by the repository owner in GitHub Settings → Branches):
+* Require a pull request before merging (at least 1 approving review).
+* Require status checks to pass before merging: `Backend Checks`, `Web Dashboard Checks`, and `Mobile App Checks`.
+* Require branches to be up to date before merging.
+* Block force pushes and branch deletions.

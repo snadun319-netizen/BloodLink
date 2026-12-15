@@ -1,4 +1,5 @@
 name: CI
+
 on:
   push:
     branches:
@@ -18,10 +19,6 @@ permissions:
   contents: read
 
 jobs:
-
-  # =====================================================
-  # BACKEND
-  # =====================================================
   backend:
     name: Backend Checks
     runs-on: ubuntu-latest
@@ -50,45 +47,33 @@ jobs:
         working-directory: backend
 
     steps:
-      # Download repository code
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Install Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
 
-      # Install dependencies
       - name: Install dependencies
         run: npm ci
 
-      - name: Dependency vulnerability check
-        run: npm audit --omit=dev --audit-level=high || true
-
-      # TypeScript type checking
       - name: Type check
-        run: npm run type-check --if-present
+        run: npm run type-check
 
-      # Check code quality
-      - name: Lint
-        run: npm run lint --if-present
-
-      # Run tests
       - name: Test
         run: |
           npm test
           npm run test:security
 
-      # Make sure project can build
       - name: Build
-        run: npm run build --if-present
+        run: npm run build
 
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
 
-  # =====================================================
-  # WEB DASHBOARD
-  # =====================================================
   web-dashboard:
     name: Web Dashboard Checks
     runs-on: ubuntu-latest
@@ -106,29 +91,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: web-dashboard/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Dependency vulnerability check
-        run: npm audit --omit=dev --audit-level=high || true
-
-      - name: Type check
-        run: npm run type-check --if-present
-
       - name: Lint
-        run: npm run lint --if-present
+        run: npm run lint
 
       - name: Test
-        run: npm test --if-present
+        run: npm test
 
       - name: Build
-        run: npm run build --if-present
+        run: npm run build
 
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
 
-  # =====================================================
-  # MOBILE APP
-  # =====================================================
   mobile-app:
     name: Mobile App Checks
     runs-on: ubuntu-latest
@@ -146,28 +126,29 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: mobile-app/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Dependency vulnerability check
-        run: npm audit --omit=dev --audit-level=high || true
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
 
       - name: Type check
-        run: npm run type-check --if-present
+        run: npm run type-check
 
-      - name: Lint
-        run: npm run lint --if-present
+      - name: Test with coverage
+        run: npm run test:coverage
 
-      - name: Test
-        run: |
-          npm run test:ui
-          npm run test:maps
-          npm run test:profile
-          npm run test:activity
-          npm run test:features
-          npm run test:pdf
-          node --test tests/fcm.test.cjs tests/timezone-eligibility.test.cjs tests/sign-out.test.cjs
+      - name: Validate Expo web export
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: npm run build:check
 
-      - name: Build
-        run: npm run build --if-present
+      # Fail on critical production vulnerabilities without forcing breaking Expo SDK downgrades
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=critical
