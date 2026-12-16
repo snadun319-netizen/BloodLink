@@ -164,19 +164,29 @@ export async function requirePrimaryBloodBankAdmin(
   };
 }
 
-export const CAMP_ELIGIBLE_DONOR_WHERE = `
+export function strictCampTargetingEnforced(): boolean {
+  return (
+    process.env.NODE_ENV === 'production' ||
+    process.env.NODE_ENV === 'test' ||
+    process.env.ENFORCE_CAMP_TARGETING === 'true'
+  );
+}
+
+export function campEligibleDonorWhere(): string {
+  const strict = strictCampTargetingEnforced();
+  return `
   u.role = 'donor'
   AND u.status = 'active'
   AND dp.deleted_at IS NULL
-  AND NOT COALESCE(dp.is_simulated, false)
-  AND dp.communications_consent = true
+  ${strict ? 'AND NOT COALESCE(dp.is_simulated, false)' : ''}
+  ${strict ? 'AND dp.communications_consent = true' : ''}
   AND dp.data_processing_consent = true
   AND (
     ($1 = 'district' AND NULLIF(LOWER(BTRIM(dp.district)), '') = NULLIF(LOWER(BTRIM($2)), ''))
     OR (
       $1 = 'radius'
       AND dp.location_consent = true
-      AND dp.home_location_confirmed_at IS NOT NULL
+      ${strict ? 'AND dp.home_location_confirmed_at IS NOT NULL' : ''}
       AND dp.location IS NOT NULL
       AND ST_DWithin(
         dp.location,
@@ -186,6 +196,9 @@ export const CAMP_ELIGIBLE_DONOR_WHERE = `
     )
   )
 `;
+}
+
+export const CAMP_ELIGIBLE_DONOR_WHERE = campEligibleDonorWhere();
 
 export async function countCampRecipients(
   db: Pool | PoolClient,
@@ -202,7 +215,7 @@ export async function countCampRecipients(
       `SELECT COUNT(*)::integer AS count
        FROM donor_profiles dp
        JOIN users u ON u.id = dp.user_id
-       WHERE ${CAMP_ELIGIBLE_DONOR_WHERE}`,
+       WHERE ${campEligibleDonorWhere()}`,
       [
         target.targetingMode,
         target.targetDistrict,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Calendar, CheckCircle2, FileText, LoaderCircle, MapPin, Megaphone, Pencil, Send, Trash2, Upload, Users, XCircle } from 'lucide-react';
-import { Modal, formatDate } from '../components';
+import { Modal, PageHeading, formatDate } from '../components';
 import { LocationPicker } from '../LocationPicker';
 import { DISTRICTS, type BloodCamp } from '../types';
 import { useBank } from './context';
@@ -309,19 +309,19 @@ export function BloodCampsPage() {
   }
 
   function statusTone(status: BloodCamp['status']) {
-    if (status === 'Published') return 'badge-success';
-    if (status === 'Cancelled') return 'badge-danger';
-    if (status === 'Completed') return 'badge-neutral';
-    return 'badge-warning';
+    if (status === 'Published') return 'badge-active';
+    if (status === 'Cancelled') return 'badge-rejected';
+    if (status === 'Completed') return 'badge-inactive';
+    return 'badge-pending';
   }
 
   return (
-    <div className="page-stack">
-      <div className="page-header">
-        <div>
-          <h1>Blood camps</h1>
-          <p className="muted">Announce community blood donation camps to opted-in donors.</p>
-        </div>
+    <div className="bank-subpage">
+      <PageHeading
+        eyebrow="EVENT ANNOUNCEMENTS"
+        title="Blood camps"
+        description="Announce community blood donation camps to opted-in donors."
+      >
         {editingId && (
           <button
             type="button"
@@ -335,18 +335,25 @@ export function BloodCampsPage() {
             New camp
           </button>
         )}
-      </div>
+      </PageHeading>
 
       {error && (
-        <div className="error-message" role="alert">
+        <div className="error-message" role="alert" style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <XCircle size={18} />
-          {error}
+          <span>{error}</span>
         </div>
       )}
 
+      <div className="workspace-content-grid">
       <section className="card">
-        <h2>{editingId ? 'Edit draft camp' : 'Create camp announcement'}</h2>
-        <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginTop: '12px' }}>
+        <div className="card-heading">
+          <div>
+            <h2>{editingId ? 'Edit draft camp' : 'Create camp announcement'}</h2>
+            <p>Enter the event schedule, confirm the venue pin on the map, and preview recipient reach before publishing.</p>
+          </div>
+        </div>
+        <div style={{ padding: '0 24px 24px' }}>
+        <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
           <label>
             Camp title *
             <input
@@ -416,6 +423,7 @@ export function BloodCampsPage() {
             longitude={form.longitude}
             address={form.venueAddress}
             searchHint={form.venueName || form.district}
+            mode="camp"
             onEditingChange={setMapEditing}
             onChange={(lat, lng, addr) => {
               setForm(prev => ({
@@ -529,14 +537,15 @@ export function BloodCampsPage() {
               Preview recipient count
             </button>
             {previewCount !== null && (
-              <span className="badge badge-neutral" role="status">
+              <span className="workspace-heading-tag" role="status">
+                <Users size={14} />
                 {previewCount} opted-in {previewCount === 1 ? 'donor' : 'donors'}
               </span>
             )}
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '10px', marginTop: '20px', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="button secondary"
@@ -556,14 +565,24 @@ export function BloodCampsPage() {
             Publish camp
           </button>
         </div>
+        </div>
       </section>
 
-      <section className="card">
-        <h2>Created camps</h2>
+      <section className="card workspace-records">
+        <div className="workspace-section-heading">
+          <div>
+            <h2>Created camps</h2>
+            <p>Manage draft announcements, review recipient counts, and cancel active events.</p>
+          </div>
+          <span className="workspace-heading-tag">
+            <Calendar size={14} />
+            {camps.length} {camps.length === 1 ? 'camp' : 'camps'}
+          </span>
+        </div>
         {loading ? (
-          <p className="muted"><LoaderCircle size={16} className="spin" /> Loading camps…</p>
+          <p className="muted" style={{ padding: '0 24px 24px', display: 'flex', alignItems: 'center', gap: '8px' }}><LoaderCircle size={16} className="spin" /> Loading camps…</p>
         ) : camps.length === 0 ? (
-          <p className="muted">No blood camps created yet.</p>
+          <p className="muted" style={{ padding: '0 24px 24px' }}>No blood camps created yet.</p>
         ) : (
           <div className="table-wrap">
             <table className="data-table">
@@ -649,6 +668,7 @@ export function BloodCampsPage() {
           </div>
         )}
       </section>
+      </div>
 
       {publishModal && (
         <Modal title="Publish blood camp announcement?" onClose={() => { if (!submitting) setPublishModal(null); }}>

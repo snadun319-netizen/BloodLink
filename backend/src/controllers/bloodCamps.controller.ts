@@ -9,12 +9,13 @@ import { audit, queueNotificationPush } from '../services/coordination.service';
 import { scanDocument } from '../services/documentScan.service';
 import {
   assertCampScheduleNotPast,
-  CAMP_ELIGIBLE_DONOR_WHERE,
+  campEligibleDonorWhere,
   CAMP_RADII,
   countCampRecipients,
   isValidUuidV4,
   markCompletedCamps,
   requirePrimaryBloodBankAdmin,
+  strictCampTargetingEnforced,
   validateCampInput,
 } from '../services/bloodCamps.service';
 import { HttpError, transaction } from '../transaction';
@@ -356,7 +357,7 @@ export async function publishCamp(req: AuthRequest, res: Response) {
               'blood_camp', 'system', 'camp:' || $6::text || ':' || dp.user_id::text
        FROM donor_profiles dp
        JOIN users u ON u.id = dp.user_id
-       WHERE ${CAMP_ELIGIBLE_DONOR_WHERE}
+       WHERE ${campEligibleDonorWhere()}
        ON CONFLICT (blood_camp_id, donor_id, kind) WHERE blood_camp_id IS NOT NULL DO NOTHING
        RETURNING id`,
       [
@@ -443,7 +444,7 @@ export async function cancelCamp(req: AuthRequest, res: Response) {
            AND u.role = 'donor'
            AND u.status = 'active'
            AND dp.deleted_at IS NULL
-           AND NOT COALESCE(dp.is_simulated, false)
+           ${strictCampTargetingEnforced() ? 'AND NOT COALESCE(dp.is_simulated, false)' : ''}
          ON CONFLICT (blood_camp_id, donor_id, kind) WHERE blood_camp_id IS NOT NULL DO NOTHING
          RETURNING id`,
         [

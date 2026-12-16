@@ -8,10 +8,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { AppButton, AppCenterModal } from '../../components/ui';
 import { useLanguage } from '../../i18n';
+import { formatDate } from '../../profile/utils/format';
 import { useDirections } from '../../requests/hooks/useDirections';
 import { typography } from '../../theme/tokens';
 import { BloodCampDetails, fetchCampFlyerBlob } from '../services/notificationsService';
@@ -37,7 +39,12 @@ export function CampDetailModal({
   onClose,
   onRetry,
 }: Props) {
-  const { t, td, tDistrict } = useLanguage();
+  const { language, t, td, tDistrict } = useLanguage();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  // Percentage maxHeight does not resolve inside the centered modal wrapper on
+  // web, so the card overflowed the viewport. Use explicit pixel limits instead.
+  const cardMaxHeight = Math.max(320, Math.round(windowHeight - 72));
+  const flyerHeight = Math.min(420, Math.max(220, Math.round(Math.min(windowWidth, 520) * 1.1)));
   const { locating, directionsError, handleOpenDirections } = useDirections(
     camp ? { latitude: camp.latitude, longitude: camp.longitude } : null,
   );
@@ -105,10 +112,15 @@ export function CampDetailModal({
       visible={visible}
       onClose={onClose}
       accessibilityLabel={camp?.title || t('campModal.a11yTitle')}
-      cardStyle={styles.card}
+      cardStyle={[styles.card, { maxHeight: cardMaxHeight }]}
     >
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>{t('campModal.eyebrow')}</Text>
+        <View style={styles.eyebrowWrap}>
+          <View style={styles.eyebrowIcon}>
+            <Ionicons name="calendar" size={16} color={colors.primary} />
+          </View>
+          <Text style={styles.eyebrow} numberOfLines={1}>{t('campModal.eyebrow')}</Text>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('campModal.closeA11y')}
@@ -130,7 +142,12 @@ export function CampDetailModal({
           {onRetry && <AppButton label={t('common.retry')} onPress={onRetry} />}
         </View>
       ) : camp ? (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.body}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           {camp.status === 'Cancelled' && (
             <View style={styles.cancelledBanner}>
               <Ionicons name="alert-circle" size={18} color={colors.danger} />
@@ -148,18 +165,21 @@ export function CampDetailModal({
 
           <View style={styles.metaBox}>
             <View style={styles.metaRow}>
-              <Ionicons name="calendar-outline" size={17} color={colors.primary} />
-              <Text style={styles.metaText}>{camp.eventDate}</Text>
+              <Ionicons name="calendar-outline" size={17} color={colors.primary} style={styles.metaIcon} />
+              <Text style={styles.metaText}>{formatDate(camp.eventDate, language)}</Text>
             </View>
             <View style={styles.metaRow}>
-              <Ionicons name="time-outline" size={17} color={colors.primary} />
+              <Ionicons name="time-outline" size={17} color={colors.primary} style={styles.metaIcon} />
               <Text style={styles.metaText}>
-                {t('campModal.timeRange', { start: camp.startTime, end: camp.endTime })}
+                {t('campModal.timeRange', {
+                  start: camp.startTime.slice(0, 5),
+                  end: camp.endTime.slice(0, 5),
+                })}
               </Text>
             </View>
             <View style={styles.metaRow}>
-              <Ionicons name="location-outline" size={17} color={colors.primary} />
-              <View style={{ flex: 1 }}>
+              <Ionicons name="location-outline" size={17} color={colors.primary} style={styles.metaIcon} />
+              <View style={styles.metaCol}>
                 <Text style={styles.metaText}>{camp.venueName}</Text>
                 <Text style={styles.address}>{camp.venueAddress}</Text>
                 <Text style={styles.district}>
@@ -177,6 +197,7 @@ export function CampDetailModal({
 
           <AppButton
             label={locating ? t('campModal.locating') : t('campModal.directions')}
+            icon={(color) => <Ionicons name="navigate-outline" size={18} color={color} />}
             onPress={() => void handleOpenDirections()}
             loading={locating}
             disabled={locating}
@@ -194,7 +215,14 @@ export function CampDetailModal({
                       ? t('campModal.viewFlyer')
                       : t('campModal.downloadFlyer', { fileName: camp.flyer.fileName })
                 }
-                variant="secondary"
+                icon={(color) => (
+                  <Ionicons
+                    name={camp.flyer?.mimeType.startsWith('image/') ? 'image-outline' : 'download-outline'}
+                    size={18}
+                    color={color}
+                  />
+                )}
+                variant="outlined"
                 onPress={() => void handleOpenFlyer()}
                 loading={flyerBusy}
                 disabled={flyerBusy}
@@ -203,7 +231,7 @@ export function CampDetailModal({
               {flyerPreviewUri && (
                 <Image
                   source={{ uri: flyerPreviewUri }}
-                  style={styles.flyerImage}
+                  style={[styles.flyerImage, { height: flyerHeight }]}
                   resizeMode="contain"
                   accessibilityLabel={camp.flyer.fileName}
                 />
@@ -217,15 +245,54 @@ export function CampDetailModal({
 }
 
 const styles = StyleSheet.create({
-  card: { maxWidth: 460, maxHeight: '88%', padding: 18 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  eyebrow: { fontSize: 12, fontWeight: '700', color: colors.primary, textTransform: 'uppercase', letterSpacing: 0.6 },
-  closeIcon: { padding: 4 },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    padding: 18,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 0,
+    overflow: 'hidden',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingBottom: 10,
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  eyebrowWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  eyebrowIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.dangerSoft,
+  },
+  eyebrow: {
+    ...typography.label,
+    color: colors.primary,
+    flexShrink: 1,
+  },
+  closeIcon: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -8,
+  },
   center: { paddingVertical: 28, alignItems: 'center', gap: 12 },
   muted: { ...typography.body, color: colors.textMuted },
   errorText: { fontSize: 13, color: colors.danger, marginTop: 4 },
-  scroll: { flexGrow: 0 },
-  body: { gap: 12, paddingBottom: 8 },
+  scroll: { width: '100%', flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  body: { gap: 12, paddingHorizontal: 4, paddingTop: 2, paddingBottom: 8 },
   cancelledBanner: {
     flexDirection: 'row',
     gap: 10,
@@ -236,8 +303,8 @@ const styles = StyleSheet.create({
   },
   cancelledTitle: { fontSize: 14, fontWeight: '700', color: colors.danger },
   cancelledReason: { fontSize: 13, color: colors.text, marginTop: 2 },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text },
-  org: { fontSize: 14, color: colors.textMuted },
+  title: { ...typography.section, color: colors.text },
+  org: { ...typography.description, color: colors.textMuted },
   metaBox: {
     backgroundColor: colors.background,
     borderRadius: 12,
@@ -247,11 +314,19 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   metaRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  metaText: { fontSize: 14, fontWeight: '600', color: colors.text },
+  metaIcon: { marginTop: 2 },
+  metaCol: { flex: 1, minWidth: 0 },
+  metaText: { fontSize: 14, fontWeight: '600', color: colors.text, flex: 1, flexShrink: 1 },
   address: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
   district: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.text, marginTop: 4 },
-  description: { fontSize: 14, lineHeight: 20, color: colors.text },
+  sectionLabel: { ...typography.label, color: colors.textMuted, marginTop: 4 },
+  description: { ...typography.body, lineHeight: 21, color: colors.text },
   flyerBox: { gap: 8, marginTop: 4 },
-  flyerImage: { width: '100%', height: 240, borderRadius: 10, backgroundColor: colors.background },
+  flyerImage: {
+    width: '100%',
+    borderRadius: 10,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
 });
