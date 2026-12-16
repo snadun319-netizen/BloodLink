@@ -1,5 +1,9 @@
 # Database (PostgreSQL + PostGIS)
 
+Migration 021 adds private, temporary current positions without changing home
+coordinates. Only confirmed home pins are eligible as fallback. Existing pins are
+not automatically confirmed. Back up and migrate before starting the new API.
+
 `migration_017_home_location.sql` records when a donor explicitly confirms their
 home address and map pin through Profile. Existing addresses and coordinates are
 preserved and remain unconfirmed. Back up the database and run `npm run migrate`
