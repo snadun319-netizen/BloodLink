@@ -42,7 +42,41 @@ export interface Institution {
   id: number; name: string; type: 'bloodbank' | 'hospital'; district: string | null; department: string | null;
   address: string | null; contact_phone: string | null; active_requests: number; pending_requests: number; total_units: number; donations: number;
 }
-export interface HealthAlert { id: number; donor_id: number; full_name: string; phone: string | null; subject: string; message: string; sent_by_email: string; created_at: string }
+export interface HealthAlert {
+  id: number;
+  donor_id: number;
+  donation_id?: number | null;
+  donation_date?: string | null;
+  full_name: string;
+  phone: string | null;
+  subject: string;
+  message: string;
+  severity?: 'Critical' | 'High' | 'Moderate' | 'Informational';
+  finding_category?: string;
+  screening_status?: string;
+  recommended_actions?: string;
+  follow_up_instructions?: string;
+  contact_details?: string;
+  effective_date?: string | null;
+  review_date?: string | null;
+  alert_status?: string;
+  acknowledgement_status?: 'Unacknowledged' | 'Acknowledged';
+  acknowledged_at?: string | null;
+  resolution_notes?: string;
+  resolved_at?: string | null;
+  sent_by_email: string;
+  approved_by_email?: string | null;
+  push_status?: string | null;
+  created_at: string;
+  restriction?: {
+    id: number;
+    restriction_type: 'temporary_deferral' | 'permanent_deferral';
+    reason: string;
+    status: 'active' | 'lifted' | 'expired';
+    effective_date: string;
+    review_date: string | null;
+  } | null;
+}
 export interface Snapshot { organizations: Organization[]; accounts: BankAccount[]; overview: Overview; requests: BloodRequest[] }
 export function bankCode(bank: Pick<Organization, 'id'>) { return `BL-${String(bank.id).padStart(4, '0')}`; }
 export const GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
