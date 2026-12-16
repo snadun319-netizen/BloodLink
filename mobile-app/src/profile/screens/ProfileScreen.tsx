@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { CurrentLocationPreference } from '../../location/CurrentLocationContext';
 import { typography } from '../../theme/tokens';
 import * as DocumentPicker from 'expo-document-picker';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -21,6 +22,12 @@ import { ProfileHeaderCard, VerificationSection } from '../components';
 import { ProfileState } from '../hooks/useProfile';
 import { profileColors as colors } from '../components/profilePresentation';
 import { daysUntilCalendarDate, formatDate } from '../utils/format';
+import { HealthAlertDetailModal } from '../../notifications/components/HealthAlertDetailModal';
+import {
+    ActiveClinicalRestriction,
+    PrivateHealthMessage,
+    fetchDonorHealthAlerts,
+} from '../../notifications/services/notificationsService';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -52,7 +59,28 @@ export default function ProfileScreen({
     const [signOutBusy, setSignOutBusy] = useState(false);
     const [signOutError, setSignOutError] = useState('');
     const signOutInFlight = useRef(false);
+    const [healthAlerts, setHealthAlerts] = useState<PrivateHealthMessage[]>([]);
+    const [restrictions, setRestrictions] = useState<ActiveClinicalRestriction[]>([]);
+    const [healthAlertsLoading, setHealthAlertsLoading] = useState(false);
+    const [selectedAlert, setSelectedAlert] = useState<PrivateHealthMessage | null>(null);
     const { profile, loading, refreshing, uploading, error } = state;
+
+    useEffect(() => {
+        if (!isAuthenticated || !profile) return;
+        let active = true;
+        setHealthAlertsLoading(true);
+        fetchDonorHealthAlerts()
+            .then((res) => {
+                if (!active) return;
+                setHealthAlerts(res.alerts || []);
+                setRestrictions(res.activeRestrictions || []);
+            })
+            .catch(() => {})
+            .finally(() => {
+                if (active) setHealthAlertsLoading(false);
+            });
+        return () => { active = false; };
+    }, [isAuthenticated, profile?.id, refreshing]);
 
     const handleToggleAvailability = async (value: boolean) => {
         if (availabilityInFlight.current) return;
@@ -155,6 +183,7 @@ export default function ProfileScreen({
                 >
                     {error && <Text accessibilityRole="alert" style={styles.inlineError}>{error}</Text>}
                     <ProfileHeaderCard profile={profile} onEdit={onEdit} />
+                    <CurrentLocationPreference />
 
                     <View style={styles.section}>
                         <View style={styles.row}>
@@ -186,6 +215,48 @@ export default function ProfileScreen({
                     </View>
 
                     <EligibilitySection nextEligibleDate={profile.nextEligibleDate} />
+
+                    <View style={styles.section}>
+                        <View style={styles.sectionHeading}>
+                            <Text style={styles.sectionTitle}>Health alerts &amp; follow-up</Text>
+                            <Ionicons name="medkit-outline" size={18} color={colors.primary} />
+                        </View>
+                        {restrictions.map((r) => (
+                            <View key={r.id} style={{ backgroundColor: colors.dangerSoft, borderRadius: 10, padding: 10, marginBottom: 8 }}>
+                                <Text style={[styles.label, { color: colors.danger }]}>
+                                    {r.restriction_type === 'permanent_deferral' ? 'Permanent donation deferral' : 'Temporary donation deferral'} · {r.organization_name}
+                                </Text>
+                                <Text style={styles.secondary}>{r.reason}{r.review_date ? ` (Review: ${formatDate(r.review_date)})` : ''}</Text>
+                            </View>
+                        ))}
+                        {healthAlertsLoading && healthAlerts.length === 0 ? (
+                            <Text style={styles.secondary}>Loading health alerts...</Text>
+                        ) : healthAlerts.length === 0 ? (
+                            <Text style={styles.secondary}>No confidential health alerts have been issued to your account.</Text>
+                        ) : (
+                            healthAlerts.map((item) => (
+                                <Pressable
+                                    key={item.id ?? item.created_at}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Open health alert: ${item.subject}`}
+                                    onPress={() => setSelectedAlert(item)}
+                                    style={({ pressed }) => [styles.locationAction, { marginTop: 8 }, pressed && styles.pressed]}
+                                >
+                                    <View style={{ flex: 1, gap: 2 }}>
+                                        <Text style={styles.value}>{item.subject}</Text>
+                                        <Text style={styles.secondary}>
+                                            {item.severity || 'Informational'} · {item.institution} · {formatDate(item.created_at)}
+                                            {item.donation_date ? ` · Donation ${formatDate(item.donation_date)}` : ''}
+                                        </Text>
+                                        <Text style={styles.caption}>
+                                            {item.alert_status || 'Published'} · {item.acknowledgement_status || 'Unacknowledged'}
+                                        </Text>
+                                    </View>
+                                    <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+                                </Pressable>
+                            ))
+                        )}
+                    </View>
 
                     <View style={styles.section}>
                         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Personal information</Text>
@@ -248,6 +319,25 @@ export default function ProfileScreen({
                 onSelect={(tab) => {
                     if (tab === 'Home') onBack();
                     else if (tab !== 'Profile') onNavigateTab(tab);
+                }}
+            />
+            <HealthAlertDetailModal
+                visible={selectedAlert !== null}
+                alert={selectedAlert}
+                onClose={() => setSelectedAlert(null)}
+                onAcknowledged={(alertId, acknowledgedAt) => {
+                    setHealthAlerts((prev) =>
+                        prev.map((a) =>
+                            a.id === alertId
+                                ? { ...a, acknowledgement_status: 'Acknowledged', acknowledged_at: acknowledgedAt }
+                                : a,
+                        ),
+                    );
+                    setSelectedAlert((prev) =>
+                        prev && prev.id === alertId
+                            ? { ...prev, acknowledgement_status: 'Acknowledged', acknowledged_at: acknowledgedAt }
+                            : prev,
+                    );
                 }}
             />
         </SafeAreaView>

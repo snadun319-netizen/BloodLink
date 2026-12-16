@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CurrentLocationProvider } from './src/location/CurrentLocationContext';
 import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -36,9 +37,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
+        <CurrentLocationProvider>
         <DonorActivityProvider>
           <AppContent />
         </DonorActivityProvider>
+        </CurrentLocationProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

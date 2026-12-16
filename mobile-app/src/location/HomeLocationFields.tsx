@@ -9,7 +9,7 @@ export default function HomeLocationFields({ value, onChange, district, disabled
   const canConfirm = value.address.trim().length >= 5 && isHomePoint(value.latitude, value.longitude);
   return <View style={{ gap: 10, marginVertical: 16 }}>
     <Text style={{ fontSize: 16, fontWeight: '700', color: '#0F172A' }}>Home location</Text>
-    <Text style={{ fontSize: 13, lineHeight: 19, color: '#475569' }}>Enter the address where you usually live, then confirm its pin. Nearby blood requests use this saved location. We do not track your live location.</Text>
+    <Text style={{ fontSize: 13, lineHeight: 19, color: '#475569' }}>Enter the address where you usually live, then confirm its pin. This is your fallback for nearby matching. You can separately choose temporary current-position sharing in Profile.</Text>
     <TextInput value={value.address} onChangeText={address => onChange({ ...value, address, confirmed: false })}
       placeholder="House number, street, village or town" accessibilityLabel="Home address" multiline maxLength={2000} editable={!disabled}
       style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, padding: 12, color: '#0F172A', backgroundColor: '#FFFFFF', minHeight: 64 }} />
