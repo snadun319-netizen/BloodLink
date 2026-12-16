@@ -6,7 +6,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Modal,
     Platform,
     Pressable,
     RefreshControl,
@@ -16,6 +15,7 @@ import {
     Text,
     View,
 } from 'react-native';
+import { AppCenterModal } from '../../components/ui/AppCenterModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import { ProfileHeaderCard, VerificationSection } from '../components';
@@ -294,25 +294,27 @@ export default function ProfileScreen({
                     </Text>
                 </ScrollView>
             ) : null}
-            <Modal visible={signOutVisible} transparent animationType="fade"
-                onRequestClose={() => { if (!signOutBusy) setSignOutVisible(false); }}>
-                <View style={styles.confirmBackdrop}>
-                    <View style={styles.confirmCard} accessibilityViewIsModal>
-                        <Text style={styles.sectionTitle}>Sign out of BloodLink?</Text>
-                        <Text style={styles.secondary}>You can sign in again whenever you need.</Text>
-                        {!!signOutError && <Text accessibilityRole="alert" style={styles.inlineError}>{signOutError}</Text>}
-                        <Pressable accessibilityRole="button" accessibilityLabel="Confirm sign out"
-                            accessibilityState={{ disabled: signOutBusy, busy: signOutBusy }}
-                            disabled={signOutBusy} onPress={confirmSignOut} style={styles.retry}>
-                            <Text style={styles.retryText}>{signOutBusy ? 'Signing out...' : 'Sign out'}</Text>
-                        </Pressable>
-                        <Pressable accessibilityRole="button" accessibilityLabel="Cancel sign out" disabled={signOutBusy}
-                            onPress={() => setSignOutVisible(false)} style={styles.signOut}>
-                            <Text style={styles.signOutText}>Cancel</Text>
-                        </Pressable>
-                    </View>
-                </View>
-            </Modal>
+            <AppCenterModal
+                visible={signOutVisible}
+                onClose={() => { if (!signOutBusy) setSignOutVisible(false); }}
+                busy={signOutBusy}
+                dismissOnBackdropPress={!signOutBusy}
+                accessibilityLabel="Sign out of BloodLink?"
+                cardStyle={styles.confirmCard}
+            >
+                <Text style={styles.sectionTitle} accessibilityRole="header">Sign out of BloodLink?</Text>
+                <Text style={styles.secondary}>You can sign in again whenever you need.</Text>
+                {!!signOutError && <Text accessibilityRole="alert" style={styles.inlineError}>{signOutError}</Text>}
+                <Pressable accessibilityRole="button" accessibilityLabel="Confirm sign out"
+                    accessibilityState={{ disabled: signOutBusy, busy: signOutBusy }}
+                    disabled={signOutBusy} onPress={confirmSignOut} style={styles.retry}>
+                    <Text style={styles.retryText}>{signOutBusy ? 'Signing out...' : 'Sign out'}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Cancel sign out" disabled={signOutBusy}
+                    onPress={() => setSignOutVisible(false)} style={styles.signOut}>
+                    <Text style={styles.signOutText}>Cancel</Text>
+                </Pressable>
+            </AppCenterModal>
             <DonorBottomNav
                 activeTab="Profile"
                 colors={colors}

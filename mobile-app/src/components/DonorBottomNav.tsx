@@ -8,7 +8,7 @@ import { typography } from '../theme/tokens';
 export type DonorTab = 'Home' | 'Requests' | 'Banks' | 'History' | 'Profile';
 
 interface Props {
-  activeTab: DonorTab;
+  activeTab: DonorTab | null;
   onSelect: (tab: DonorTab) => void;
   colors?: { card: string; border: string; textMuted: string; primary: string; primarySoft: string };
 }
@@ -38,6 +38,7 @@ export default function DonorBottomNav({ activeTab, onSelect, colors = defaultCo
             accessibilityRole="tab"
             accessibilityLabel={tab.label}
             accessibilityHint={tab.label === 'Requests' && count ? `${count} available requests` : undefined}
+            aria-selected={selected}
             accessibilityState={{ selected }}
             style={({ pressed }) => [styles.tab, pressed && { opacity: 0.7 }]}
           >

@@ -5,13 +5,13 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { ColorPalette, radius } from '../../profile/theme';
 import { historyColors as colors } from './historyPresentation';
 import { formatDate } from '../../profile/utils/format';
@@ -74,10 +74,7 @@ export default function CertificateModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={styles.sheet} accessibilityViewIsModal>
+    <AppBottomSheet visible={visible} onClose={onClose} busy={busy} accessibilityLabel="Donation certificate" maxHeight="88%" sheetStyle={styles.sheet}>
           <View style={styles.headerRow}>
             <Text style={styles.title} maxFontSizeMultiplier={FONT_CAP} numberOfLines={1}>
               Donation certificate
@@ -166,9 +163,7 @@ export default function CertificateModal({
               </Pressable>
             </ScrollView>
           )}
-        </View>
-      </View>
-    </Modal>
+    </AppBottomSheet>
   );
 }
 

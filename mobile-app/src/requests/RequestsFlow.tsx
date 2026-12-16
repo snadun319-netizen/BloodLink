@@ -9,6 +9,7 @@ import { RequestTabType } from './types/requests';
 
 interface RequestsFlowProps {
   initialTab?: RequestTabType;
+  initialRequestId?: string;
   onBack?: () => void;
   onNavigateTab?: (tab: DonorTab) => void;
   onNavigateToProfile?: () => void;
@@ -16,6 +17,7 @@ interface RequestsFlowProps {
 
 export default function RequestsFlow({
   initialTab = 'alerts',
+  initialRequestId,
   onBack,
   onNavigateTab,
   onNavigateToProfile,
@@ -24,7 +26,9 @@ export default function RequestsFlow({
     <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <StatusBar style="dark" />
       <RequestsScreen
+        key={initialRequestId}
         initialTab={initialTab}
+        initialRequestId={initialRequestId}
         onNavigateTab={(tab) => {
           if (tab === 'Home' && onBack) {
             onBack();

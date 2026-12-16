@@ -30,12 +30,14 @@ import { RequestTabType } from '../types/requests';
 
 interface RequestsScreenProps {
   initialTab?: RequestTabType;
+  initialRequestId?: string;
   onNavigateTab?: (tab: DonorTab) => void;
   onNavigateToProfile?: () => void;
 }
 
 export const RequestsScreen: React.FC<RequestsScreenProps> = ({
   initialTab = 'alerts',
+  initialRequestId,
   onNavigateTab,
   onNavigateToProfile,
 }) => {
@@ -61,13 +63,31 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
     handleOpenDirections,
     handleCallCoordinator,
     handleSendCoordinatorNotification,
-  } = useBloodRequests(initialTab);
+  } = useBloodRequests(initialTab, initialRequestId);
 
   const handleTabPress = (tab: DonorTab) => {
     if (tab !== 'Requests' && onNavigateTab) {
       onNavigateTab(tab);
     }
   };
+
+  if (isDetailModalOpen) {
+    return <RequestDetailModal
+      request={selectedRequest}
+      onClose={handleCloseDetails}
+      onRespond={handleRespondToRequest}
+      error={responseError}
+      responding={responding}
+      feedError={error}
+      refreshing={refreshing || loading}
+      onRefresh={refresh}
+      onNavigate={tab => {
+        if (responding) return;
+        handleCloseDetails();
+        handleTabPress(tab);
+      }}
+    />;
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -184,16 +204,6 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
 
       {/* Bottom Navigation Bar */}
       <DonorBottomNav activeTab="Requests" onSelect={handleTabPress} />
-
-      {/* Detail / Respond Modal */}
-      <RequestDetailModal
-        visible={isDetailModalOpen}
-        request={selectedRequest}
-        onClose={handleCloseDetails}
-        onRespond={handleRespondToRequest}
-        error={responseError}
-        responding={responding}
-      />
 
       {/* Notify Coordinator Modal */}
       <NotifyCoordinatorModal

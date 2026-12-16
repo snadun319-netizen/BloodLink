@@ -1,6 +1,22 @@
 import React, { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
-import { AuthError, AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { brandLogo, entry } from '../components/auth/AuthBrand';
+import { radii, spacing, typography, uiColors as c } from '../theme/tokens';
+import { AuthError, AuthFooterLink } from '../components/auth/AuthLayout';
 import { AppButton, AppPasswordInput, AppTextInput } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { normalizeSriLankanMobile } from '../utils/phone';
@@ -14,83 +30,247 @@ interface LoginScreenProps {
 }
 export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: LoginScreenProps) {
   const { signInWithEmail, signInWithPhone } = useAuth();
+  const compact = useWindowDimensions().height < 700;
   const [method, setMethod] = useState<'email' | 'phone'>('email');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const passwordInput = useRef<TextInput>(null);
+  const [invalid, setInvalid] = useState<'identifier' | 'password'>();
+  function clearError() {
+    setInvalid(undefined);
+    setError(undefined);
+  }
   const pending = useRef(false);
   async function submit() {
     if (pending.current) return;
-    const identifier = method === 'email' ? email.trim().toLowerCase() : normalizeSriLankanMobile(phone);
+    const identifier =
+      method === 'email' ? email.trim().toLowerCase() : normalizeSriLankanMobile(phone);
     if (!identifier || (method === 'email' && !isValidEmail(identifier))) {
-      setError(method === 'email' ? 'Enter a valid email address.' : 'Enter a valid Sri Lankan mobile number, e.g. 077 123 4567.');
+      setInvalid('identifier');
+      setError(
+        method === 'email'
+          ? 'Enter a valid email address.'
+          : 'Enter a valid Sri Lankan mobile number, e.g. 77 123 4567.',
+      );
       return;
     }
     if (!password) {
+      setInvalid('password');
       setError('Enter your password.');
       return;
     }
     pending.current = true;
     setLoading(true);
-    setError(undefined);
+    clearError();
     try {
       if (method === 'email') await signInWithEmail(identifier, password);
       else await signInWithPhone(identifier, password);
       onSignIn(method, { phone, email });
-    } catch (err: any) { setError(err.message || 'Could not sign in. Check your details and try again.'); }
-    finally {
+    } catch (err: any) {
+      setError(err.message || 'Could not sign in. Check your details and try again.');
+    } finally {
       pending.current = false;
       setLoading(false);
     }
   }
-  return <AuthLayout title="Welcome back" description="Sign in to manage your donations and stay connected to requests." onBack={loading ? undefined : onBack}>
-    <View style={s.row}>{(['email', 'phone'] as const).map(type => <AppButton
-      key={type}
-      label={type === 'phone' ? 'Phone' : 'Email'}
-      accessibilityState={{ selected: method === type }}
-      variant={method === type ? 'secondary' : 'text'}
-      disabled={loading}
-      onPress={() => {
-        setMethod(type);
-        setError(undefined);
-      }}
-      style={{ flex: 1 }} />)}</View>
-    {method === 'phone' ? <AppTextInput
-      label="Mobile number"
-      placeholder="077 123 4567"
-      keyboardType="phone-pad"
-      autoComplete="tel"
-      value={phone}
-      onChangeText={setPhone}
-      disabled={loading}
-      helperText="Use your registered Sri Lankan mobile number." />
-      : <AppTextInput
-        label="Email address"
-        placeholder="you@example.com"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        value={email}
-        onChangeText={setEmail}
-        disabled={loading} />}
-    <AppPasswordInput
-      label="Password"
-      placeholder="Enter your password"
-      value={password}
-      onChangeText={setPassword}
-      disabled={loading}
-      onSubmitEditing={submit}
-      returnKeyType="go" />
-    <AppButton
-      label="Forgot password?"
-      variant="text"
-      onPress={onForgotPassword}
-      disabled={loading}
-      style={{ alignSelf: 'flex-end' }} />
-    <AuthError message={error} />
-    <AppButton label="Sign In" loading={loading} onPress={submit} />
-    <AuthFooterLink prompt="New to BloodLink?" actionLabel="Create an account" onPress={onRegister} disabled={loading} />
-  </AuthLayout>;
+
+  return (
+    <KeyboardAvoidingView
+      style={entry.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <StatusBar barStyle="light-content" />
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={entry.scroll}
+      >
+        <SafeAreaView edges={['top', 'left', 'right']} style={s.header}>
+          <View style={[entry.content, s.headerContent, compact && s.compactHeader]}>
+            <Image source={brandLogo} style={s.mark} resizeMode="contain" accessible={false} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              disabled={loading}
+              onPress={onBack}
+              style={({ pressed }) => [
+                s.back,
+                compact && { marginBottom: spacing.xs },
+                pressed && s.pressed,
+              ]}
+            >
+              <Ionicons name="arrow-back" size={23} color={c.surface} />
+            </Pressable>
+            <Text accessibilityRole="header" style={s.title}>
+              Welcome back
+            </Text>
+            <Text style={s.subtitle}>Sign in to your BloodLink account.</Text>
+          </View>
+        </SafeAreaView>
+        <SafeAreaView edges={['bottom', 'left', 'right']} style={[entry.sheet, s.sheet]}>
+          <View style={[entry.content, s.form, compact && s.compactForm]}>
+            <View style={s.methods}>
+              {(['email', 'phone'] as const).map((type) => (
+                <AppButton
+                  key={type}
+                  label={type === 'phone' ? 'Phone' : 'Email'}
+                  icon={(color) => (
+                    <Ionicons
+                      name={type === 'phone' ? 'call-outline' : 'mail-outline'}
+                      size={18}
+                      color={color}
+                    />
+                  )}
+                  accessibilityState={{ selected: method === type }}
+                  variant={method === type ? 'primary' : 'text'}
+                  disabled={loading}
+                  style={s.method}
+                  onPress={() => {
+                    setMethod(type);
+                    clearError();
+                  }}
+                />
+              ))}
+            </View>
+            <AppTextInput
+              key={method}
+              label={method === 'email' ? 'Email address' : 'Mobile number'}
+              placeholder={method === 'email' ? 'you@example.com' : '77 123 4567'}
+              keyboardType={method === 'email' ? 'email-address' : 'phone-pad'}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete={method === 'email' ? 'email' : 'tel'}
+              leadingIcon={
+                method === 'email' ? (
+                  <Ionicons name="mail-outline" size={19} color={c.textSecondary} style={s.icon} />
+                ) : (
+                  <Text style={s.prefix}>+94</Text>
+                )
+              }
+              value={method === 'email' ? email : phone}
+              onChangeText={(value) => {
+                clearError();
+                if (method === 'email') setEmail(value);
+                else {
+                  const normalized = normalizeSriLankanMobile(value);
+                  setPhone(
+                    normalized
+                      ? normalized.slice(3).replace(/(\d{2})(\d{3})(\d{4})/, '$1 $2 $3')
+                      : value,
+                  );
+                }
+              }}
+              returnKeyType="next"
+              onSubmitEditing={() => passwordInput.current?.focus()}
+              error={invalid === 'identifier' ? error : undefined}
+              disabled={loading}
+            />
+            <View>
+              <AppPasswordInput
+                ref={passwordInput}
+                label="Password"
+                placeholder="Enter your password"
+                leadingIcon={
+                  <Ionicons
+                    name="lock-closed-outline"
+                    size={19}
+                    color={c.textSecondary}
+                    style={s.icon}
+                  />
+                }
+                value={password}
+                onChangeText={(value) => {
+                  clearError();
+                  setPassword(value);
+                }}
+                error={invalid === 'password' ? error : undefined}
+                disabled={loading}
+                onSubmitEditing={submit}
+                returnKeyType="go"
+              />
+              <AppButton
+                label="Forgot password?"
+                variant="text"
+                onPress={onForgotPassword}
+                disabled={loading}
+                style={s.forgot}
+              />
+            </View>
+            <AuthError message={invalid ? undefined : error} />
+            <AppButton label="Sign In" style={entry.action} loading={loading} onPress={submit} />
+            <View style={s.privacy}>
+              <Ionicons name="shield-checkmark-outline" size={17} color={c.textSecondary} />
+              <Text style={s.note}>Your donor records are private.</Text>
+            </View>
+            <View style={s.footer}>
+              <AuthFooterLink
+                prompt="New to BloodLink?"
+                actionLabel="Create an account"
+                onPress={onRegister}
+                disabled={loading}
+              />
+            </View>
+          </View>
+        </SafeAreaView>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
 }
+
+const s = StyleSheet.create({
+  header: { overflow: 'hidden' },
+  headerContent: { paddingTop: spacing.lg, paddingBottom: spacing.section },
+  compactHeader: { paddingTop: spacing.sm, paddingBottom: spacing.lg },
+  compactForm: { paddingTop: spacing.lg, gap: spacing.md },
+  mark: {
+    position: 'absolute',
+    right: -32,
+    top: -24,
+    width: 174,
+    height: 210,
+    tintColor: c.surface,
+    opacity: 0.09,
+  },
+  back: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    backgroundColor: '#ffffff24',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  pressed: { backgroundColor: c.pressed },
+  title: { ...typography.display, color: c.surface },
+  subtitle: { ...typography.body, color: c.soft, marginTop: spacing.xs },
+  sheet: { flexGrow: 1 },
+  form: { flexGrow: 1, paddingTop: spacing.section, paddingBottom: spacing.lg, gap: spacing.xl },
+  methods: {
+    flexDirection: 'row',
+    backgroundColor: c.background,
+    padding: spacing.xs,
+    borderRadius: radii.panel,
+  },
+  method: { flex: 1, minHeight: 44, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm },
+  icon: { marginRight: spacing.sm },
+  prefix: {
+    ...typography.label,
+    color: c.text,
+    paddingRight: spacing.md,
+    marginRight: spacing.sm,
+    borderRightWidth: 1,
+    borderColor: c.divider,
+  },
+  forgot: { alignSelf: 'flex-end', paddingHorizontal: spacing.xs },
+  privacy: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  note: { ...typography.caption, color: c.textSecondary, flexShrink: 1 },
+  footer: { marginTop: 'auto' },
+});

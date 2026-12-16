@@ -4,13 +4,12 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
+  ScrollView,
   TouchableOpacity,
   TextInput,
-  TouchableWithoutFeedback,
-  Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { typography } from '../../theme/tokens';
 
 interface NotifyCoordinatorModalProps {
@@ -47,25 +46,32 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            {/* Header */}
-            <View style={styles.headerRow}>
-              <View>
-                <Text style={styles.title}>Notify Coordinator</Text>
-                <Text style={styles.subtitle}>{coordinatorName} ({coordinatorPhone})</Text>
-              </View>
-              <TouchableOpacity
-                onPress={onClose}
-                style={styles.closeBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-              >
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      accessibilityLabel="Notify Coordinator"
+      maxHeight="88%"
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.modalContent}
+      >
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Text style={styles.title} accessibilityRole="header">Notify Coordinator</Text>
+            <Text style={styles.subtitle}>{coordinatorName} ({coordinatorPhone})</Text>
+          </View>
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Close Notify Coordinator"
+          >
+            <Ionicons name="close" size={20} color="#64748B" />
+          </TouchableOpacity>
+        </View>
 
             {/* Quick Reason Options */}
             <Text style={styles.sectionLabel}>Select Status / Reason:</Text>
@@ -121,32 +127,26 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
                 <Text style={styles.sendButtonText}>Send Update</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
-      </TouchableWithoutFeedback>
-    </Modal>
+      </ScrollView>
+    </AppBottomSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-    justifyContent: 'flex-end',
-  },
   modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 32,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     marginBottom: 16,
+  },
+  headerText: {
+    flex: 1,
   },
   title: {
     ...typography.section,
@@ -158,9 +158,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',

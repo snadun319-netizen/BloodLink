@@ -56,29 +56,29 @@ export default function FilterChips({ filters, selected, onSelect }: Props) {
 
 const createStyles = (c: ColorPalette) =>
     StyleSheet.create({
-        section: { paddingTop: 4, paddingBottom: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
+        section: { paddingTop: 0, paddingBottom: 0, width: '100%', maxWidth: 640, alignSelf: 'center' },
         scroll: { flexGrow: 0 },
         row: {
             flexDirection: 'row',
-            paddingHorizontal: 20,
-            paddingBottom: 2,
-            gap: 8,
+            paddingHorizontal: 16,
+            paddingBottom: 0, flexGrow: 1,
+            gap: 4,
         },
         chip: {
             flexShrink: 0,
             minHeight: 44,
-            paddingHorizontal: 12,
+            paddingHorizontal: 6, flexGrow: 1,
             paddingVertical: 7,
-            borderRadius: 12,
+            borderRadius: 0,
             backgroundColor: c.card,
-            borderWidth: 1,
-            borderColor: c.border,
+            borderBottomWidth: 3,
+            borderColor: c.card,
             flexDirection: 'row',
             justifyContent: 'center',
             alignItems: 'center',
             gap: 7,
         },
-        chipActive: { backgroundColor: c.primary, borderColor: c.primary },
+        chipActive: { borderColor: c.primary },
         text: {
             flexShrink: 1,
             fontSize: 13,
@@ -87,7 +87,7 @@ const createStyles = (c: ColorPalette) =>
             color: c.text,
             includeFontPadding: false,
         },
-        textActive: { color: c.onPrimary },
+        textActive: { color: c.primary },
         count: {
             minWidth: 21,
             height: 21,

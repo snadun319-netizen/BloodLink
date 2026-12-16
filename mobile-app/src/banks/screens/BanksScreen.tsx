@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
+import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { typography } from '../../theme/tokens';
 import { BloodBanksState } from '../hooks/useBloodBanks';
 import { BloodBank, BloodGroup, StockDisplayStatus } from '../types/banks';
@@ -86,19 +87,19 @@ export default function BanksScreen({ state, onNavigateTab, onNavigateToProfile 
       </> : null}
     </ScrollView>
     <DonorBottomNav colors={colors} activeTab="Banks" onSelect={tab => onNavigateTab?.(tab)} />
-    <Modal visible={pickerOpen} transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}><Pressable style={s.backdrop} onPress={() => setPickerOpen(false)}><Pressable style={s.sheet} onPress={event => event.stopPropagation()}>
-      <View style={s.sheetHeading}><Text style={s.sheetTitle}>Choose a blood bank</Text><Pressable accessibilityRole="button" accessibilityLabel="Close bank selector" style={s.close} onPress={() => setPickerOpen(false)}><Ionicons name="close" size={22} color={colors.primary} /></Pressable></View><TextInput style={s.pickerSearch} placeholder="Find a blood bank" accessibilityLabel="Find a blood bank" value={pickerQuery} onChangeText={setPickerQuery} />
+    <AppBottomSheet visible={pickerOpen} onClose={() => setPickerOpen(false)} accessibilityLabel="Choose a blood bank" maxHeight="82%" sheetStyle={s.sheet}>
+      <View style={s.sheetHeading}><Text style={s.sheetTitle} accessibilityRole="header">Choose a blood bank</Text><Pressable accessibilityRole="button" accessibilityLabel="Close bank selector" style={s.close} onPress={() => setPickerOpen(false)}><Ionicons name="close" size={22} color={colors.primary} /></Pressable></View><TextInput style={s.pickerSearch} placeholder="Find a blood bank" accessibilityLabel="Find a blood bank" value={pickerQuery} onChangeText={setPickerQuery} />
       <ScrollView keyboardShouldPersistTaps="handled"><Pressable style={s.pickerOption} accessibilityRole="button" accessibilityLabel="Select all blood banks" onPress={() => chooseBank(null)}><View style={s.grow}><Text style={s.optionTitle}>All blood banks</Text><Text style={s.muted}>{banks.length} registered banks</Text></View>{!selectedId ? <Ionicons name="checkmark" size={20} color={colors.primary} /> : null}</Pressable>
         {pickerBanks.map(bank => <Pressable key={bank.id} style={s.pickerOption} accessibilityRole="button" accessibilityLabel={`Select ${bank.name}`} accessibilityState={{ selected: selectedId === bank.id }} onPress={() => chooseBank(bank.id)}><View style={s.grow}><Text style={s.optionTitle}>{bank.name}</Text><Text style={s.muted}>{[bank.district, bank.address].filter(Boolean).join(' / ')}</Text></View>{selectedId === bank.id ? <Ionicons name="checkmark" size={20} color={colors.primary} /> : null}</Pressable>)}{!pickerBanks.length ? <Text style={s.pickerEmpty}>No matching blood banks.</Text> : null}
       </ScrollView>
-    </Pressable></Pressable></Modal>
-    <Modal visible={filtersOpen} transparent animationType="slide" onRequestClose={() => setFiltersOpen(false)}><Pressable style={s.backdrop} onPress={() => setFiltersOpen(false)}><Pressable style={s.sheet} onPress={event => event.stopPropagation()}>
-      <View style={s.sheetHeading}><Text style={s.sheetTitle}>Filter blood banks</Text><Pressable accessibilityRole="button" accessibilityLabel="Close filters" style={s.close} onPress={() => setFiltersOpen(false)}><Ionicons name="close" size={22} color={colors.primary} /></Pressable></View>
+    </AppBottomSheet>
+    <AppBottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} accessibilityLabel="Filter blood banks" maxHeight="85%" sheetStyle={s.sheet}>
+      <View style={s.sheetHeading}><Text style={s.sheetTitle} accessibilityRole="header">Filter blood banks</Text><Pressable accessibilityRole="button" accessibilityLabel="Close filters" style={s.close} onPress={() => setFiltersOpen(false)}><Ionicons name="close" size={22} color={colors.primary} /></Pressable></View>
       <ScrollView><Text style={s.filterLabel}>District</Text><View style={s.chips}>{[null, ...districts].map(value => <Pressable key={value || 'all'} accessibilityRole="button" accessibilityLabel={value ? `District: ${value}` : 'All districts'} accessibilityState={{ selected: draftDistrict === value }} style={[s.chip, draftDistrict === value && s.chipActive]} onPress={() => setDraftDistrict(value)}><Text style={draftDistrict === value ? s.chipTextActive : s.chipText}>{value || 'All districts'}</Text></Pressable>)}</View>
         <Text style={s.filterLabel}>Blood group</Text><View style={s.chips}>{[null, ...GROUPS].map(value => <Pressable key={value || 'all'} accessibilityRole="button" style={[s.chip, draftGroup === value && s.chipActive]} onPress={() => setDraftGroup(value)}><Text style={draftGroup === value ? s.chipTextActive : s.chipText}>{value || 'All groups'}</Text></Pressable>)}</View>
         <Text style={s.filterLabel}>Stock level</Text><View style={s.chips}>{[null, ...LEVELS].map(value => <Pressable key={value || 'all'} accessibilityRole="button" style={[s.chip, draftLevel === value && s.chipActive]} onPress={() => setDraftLevel(value)}><Text style={draftLevel === value ? s.chipTextActive : s.chipText}>{value ? levelName(value) : 'Any level'}</Text></Pressable>)}</View>
       </ScrollView><View style={s.filterActions}><Pressable style={s.secondaryAction} accessibilityRole="button" onPress={() => { clearFilters(); setFiltersOpen(false); }}><Text style={s.secondaryText}>Reset</Text></Pressable><Pressable style={s.primaryAction} accessibilityRole="button" onPress={() => { setDistrict(draftDistrict); setGroup(draftGroup); setLevel(draftLevel); setSelectedId(null); setFiltersOpen(false); }}><Text style={s.primaryText}>Apply filters</Text></Pressable></View>
-    </Pressable></Pressable></Modal>
+    </AppBottomSheet>
   </SafeAreaView>;
 }
 

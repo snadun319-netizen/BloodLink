@@ -2,13 +2,13 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import {
-    Modal,
     Pressable,
     ScrollView,
     StyleSheet,
     Text,
     View,
 } from 'react-native';
+import { AppCenterModal } from '../../components/ui/AppCenterModal';
 import { ColorPalette, radius, useTheme } from '../../profile/theme';
 
 interface Props {
@@ -34,21 +34,12 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
     ];
 
     return (
-        <Modal
+        <AppCenterModal
             visible={visible}
-            transparent
-            animationType="fade"
-            onRequestClose={onClose}
+            onClose={onClose}
+            accessibilityLabel="Donation Guidelines"
+            cardStyle={styles.card}
         >
-            <View style={styles.overlay}>
-                <Pressable
-                    style={StyleSheet.absoluteFill}
-                    onPress={onClose}
-                    accessibilityRole="button"
-                    accessibilityLabel="Close donation guidelines"
-                />
-
-                <View style={styles.card}>
                     {/* Header */}
                     <View style={styles.header}>
                         <View style={styles.headerTitleWrap}>
@@ -129,9 +120,7 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
                             </Text>
                         </Pressable>
                     </View>
-                </View>
-            </View>
-        </Modal>
+        </AppCenterModal>
     );
 }
 

@@ -56,3 +56,16 @@ test('notification clearing uses authenticated writes with a clear-all cutoff an
   const failed=load('notifications/services/notificationsService.ts',{authPatch:async()=>{throw new Error('Please try again');}});
   await assert.rejects(failed.clearNotification('8'),/Please try again/);
 });
+
+test('inbox pages use authenticated ID cursors and health detail requires a separate read', async () => {
+  const calls=[];
+  const service=load('notifications/services/notificationsService.ts',{authGet:async endpoint=>{
+    calls.push(endpoint);
+    return {data:endpoint.includes('health-message')?{alert:{subject:'Private test'}}:[]};
+  }});
+  await service.fetchNotifications(undefined,25);
+  await service.fetchNotifications(70,25);
+  assert.deepEqual(calls,['/notifications?limit=25','/notifications?limit=25&before=70']);
+  assert.equal((await service.fetchPrivateHealthMessage('42')).subject,'Private test');
+  assert.equal(calls.at(-1),'/notifications/42/health-message');
+});

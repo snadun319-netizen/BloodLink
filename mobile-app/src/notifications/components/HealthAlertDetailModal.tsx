@@ -2,20 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppButton, AppCenterModal } from '../../components/ui';
 import { typography } from '../../theme/tokens';
 import { ColorPalette } from '../../profile/theme';
 import { notificationColors as colors } from './notificationPresentation';
-import {
-  PrivateHealthMessage,
-  acknowledgeHealthAlert,
-} from '../services/notificationsService';
+import { PrivateHealthMessage, acknowledgeHealthAlert } from '../services/notificationsService';
 
 interface Props {
   visible: boolean;
@@ -23,6 +20,7 @@ interface Props {
   loading?: boolean;
   error?: string;
   onClose: () => void;
+  onRetry?: () => void;
   onAcknowledged?: (alertId: number, acknowledgedAt: string) => void;
 }
 
@@ -48,6 +46,7 @@ export function HealthAlertDetailModal({
   loading = false,
   error = '',
   onClose,
+  onRetry,
   onAcknowledged,
 }: Props) {
   const styles = createStyles(colors);
@@ -74,13 +73,16 @@ export function HealthAlertDetailModal({
   const isAcknowledged = alert?.acknowledgement_status === 'Acknowledged';
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.card} accessibilityViewIsModal>
-          <View style={styles.header}>
+    <AppCenterModal
+      visible={visible}
+      onClose={onClose}
+      busy={ackBusy}
+      accessibilityLabel={alert?.subject || 'Confidential health alert'}
+      cardStyle={styles.card}
+    >
+      <View style={styles.header}>
             <View style={styles.headerTitleWrap}>
-              <Text style={styles.eyebrow}>CONFIDENTIAL HEALTH ALERT</Text>
-              <Text style={styles.title}>{alert?.subject || 'Private health message'}</Text>
+              <Text style={styles.eyebrow}>Private health alert</Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -98,22 +100,28 @@ export function HealthAlertDetailModal({
               <Text style={styles.muted}>Loading confidential details...</Text>
             </View>
           ) : error ? (
-            <Text accessibilityRole="alert" style={styles.errorText}>
-              {error}
-            </Text>
+            <View>
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {error}
+              </Text>
+              {onRetry && <AppButton label="Try again" onPress={onRetry} />}
+            </View>
           ) : alert ? (
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+              <Text style={styles.title}>{alert.subject}</Text>
               <View style={styles.badgeRow}>
-                <View style={[styles.badge, { backgroundColor: tone.bg }]}>
-                  <Text style={[styles.badgeText, { color: tone.text }]}>
-                    {alert.severity || 'Informational'}
-                  </Text>
-                </View>
-                <View style={[styles.badge, { backgroundColor: colors.background }]}>
-                  <Text style={[styles.badgeText, { color: colors.text }]}>
-                    {alert.alert_status || 'Published'}
-                  </Text>
-                </View>
+                {!!alert.severity && (
+                  <View style={[styles.badge, { backgroundColor: tone.bg }]}>
+                    <Text style={[styles.badgeText, { color: tone.text }]}>{alert.severity}</Text>
+                  </View>
+                )}
+                {!!alert.alert_status && (
+                  <View style={[styles.badge, { backgroundColor: colors.background }]}>
+                    <Text style={[styles.badgeText, { color: colors.text }]}>
+                      {alert.alert_status}
+                    </Text>
+                  </View>
+                )}
               </View>
 
               <View style={styles.metaGrid}>
@@ -145,6 +153,12 @@ export function HealthAlertDetailModal({
                 <Text style={styles.messageText}>{alert.message}</Text>
               </View>
 
+              {!!alert.resolution_notes && (
+                <View style={styles.detailBlock}>
+                  <Text style={styles.blockTitle}>Resolution notes</Text>
+                  <Text style={styles.blockBody}>{alert.resolution_notes}</Text>
+                </View>
+              )}
               {!!alert.recommended_actions && (
                 <View style={styles.detailBlock}>
                   <Text style={styles.blockTitle}>Recommended next steps</Text>
@@ -187,7 +201,7 @@ export function HealthAlertDetailModal({
                     <Text style={styles.ackBannerText}>
                       Receipt acknowledged
                       {alert.acknowledged_at
-                        ? ` on ${new Date(alert.acknowledged_at).toLocaleDateString()}`
+                        ? ` on ${new Date(alert.acknowledged_at).toLocaleDateString('en-GB', { timeZone: 'Asia/Colombo' })}`
                         : ''}
                       . Acknowledgement confirms you viewed this notice and is not a diagnosis.
                     </Text>
@@ -220,27 +234,23 @@ export function HealthAlertDetailModal({
           <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
             <Text style={styles.closeButtonText}>Close</Text>
           </Pressable>
-        </View>
-      </View>
-    </Modal>
+    </AppCenterModal>
   );
 }
 
 const createStyles = (c: ColorPalette) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(15, 23, 42, 0.55)',
-      justifyContent: 'center',
-      padding: 16,
-    },
     card: {
       backgroundColor: c.card,
       borderRadius: 18,
       padding: 18,
+      width: '100%',
+      maxWidth: 520,
+      alignSelf: 'center',
       maxHeight: '88%',
       borderWidth: 1,
       borderColor: c.border,
+      gap: 0,
     },
     header: {
       flexDirection: 'row',
@@ -253,15 +263,15 @@ const createStyles = (c: ColorPalette) =>
     eyebrow: {
       ...typography.label,
       color: c.primary,
-      marginBottom: 4,
+      marginTop: 11,
     },
     title: {
-      ...typography.cardTitle,
+      ...typography.section,
       color: c.text,
     },
     closeIcon: {
-      minWidth: 36,
-      minHeight: 36,
+      minWidth: 44,
+      minHeight: 44,
       alignItems: 'center',
       justifyContent: 'center',
     },

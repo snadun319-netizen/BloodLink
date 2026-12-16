@@ -3,8 +3,8 @@ import { AppNotification } from '../types/notifications';
 
 export const USE_MOCK = false;
 
-export async function fetchNotifications(): Promise<AppNotification[]> {
-  const { data } = await api.authGet<AppNotification[]>('/notifications');
+export async function fetchNotifications(before?: number, limit?: number): Promise<AppNotification[]> {
+  const { data } = await api.authGet<AppNotification[]>('/notifications' + (limit ? '?limit=' + limit + (before ? '&before=' + before : '') : ''));
   return [...data].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );

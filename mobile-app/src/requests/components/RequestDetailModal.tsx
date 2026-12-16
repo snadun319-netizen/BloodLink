@@ -1,332 +1,452 @@
-// src/requests/components/RequestDetailModal.tsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
+  ActivityIndicator,
+  BackHandler,
+  Platform,
+  Pressable,
+  RefreshControl,
   ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { typography } from '../../theme/tokens';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
+import { AppButton, AppConfirmationDialog } from '../../components/ui';
+import { dimensions, radii, typography as t, uiColors as c } from '../../theme/tokens';
 import { AlertRequestItem } from '../types/requests';
+import { useDirections } from '../hooks/useDirections';
+import { validPin } from '../utils/directions';
+import { requestProgress, unavailableReason } from '../utils/requestProgress';
 
-interface RequestDetailModalProps {
-  visible: boolean;
+interface Props {
   request: AlertRequestItem | null;
   onClose: () => void;
-  onRespond: (request: AlertRequestItem) => void;
-  error?: string | null;
-  responding?: boolean;
+  onRespond: (request: AlertRequestItem, status: 'accepted' | 'declined') => void;
+  error: string | null;
+  responding: 'accepted' | 'declined' | null;
+  feedError: string | null;
+  refreshing: boolean;
+  onRefresh: () => void;
+  onNavigate: (tab: DonorTab) => void;
 }
 
-export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
-  visible,
-  request,
+function Fact({
+  icon,
+  label,
+  value,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+}) {
+  return (
+    <View style={s.fact}>
+      <Ionicons name={icon} size={17} color={c.crimson} />
+      <Text style={s.label}>{label}</Text>
+      <Text style={s.value}>{value}</Text>
+    </View>
+  );
+}
+
+export function RequestDetailModal({
+  request: r,
   onClose,
   onRespond,
   error,
   responding,
-}) => {
-  if (!request) return null;
-
-  const isUrgent = request.isUrgent || request.type === 'urgent';
-
+  feedError,
+  refreshing,
+  onRefresh,
+  onNavigate,
+}: Props) {
+  const [confirm, setConfirm] = useState(false);
+  const { locating, directionsError, handleOpenDirections } = useDirections(r?.location);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => listener.remove();
+  }, [onClose]);
+  const deadline = Date.parse(r?.expiresAt ?? '');
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0 || remaining > 2147483647) return;
+    const timer = setTimeout(() => tick((n) => n + 1), remaining + 1);
+    return () => clearTimeout(timer);
+  }, [deadline]);
+  const reason = r
+    ? unavailableReason(r)
+    : 'This request is no longer available to you. Check Requests for updates.';
+  const group = r?.bloodGroup.split(' ')[0];
+  const progress = r && requestProgress(r.unitsNeeded, r.collectedUnits);
+  const validTotal = r && Number.isSafeInteger(r.unitsNeeded) && r.unitsNeeded > 0;
+  const priority = r?.priority ?? (r?.isUrgent || r?.type === 'urgent' ? 'Urgent' : null);
+  const urgent = priority === 'Emergency' || priority === 'Urgent';
+  const busy = !!responding || refreshing;
+  const blocked = !!feedError || !!reason || busy;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
-          {/* Top Bar with Badge & Close */}
-          <View style={styles.topRow}>
-            <View style={[styles.badge, isUrgent ? styles.urgentBadge : styles.standardBadge]}>
-              <Ionicons
-                name={isUrgent ? 'alarm-outline' : 'navigate-outline'}
-                size={13}
-                color={isUrgent ? '#961426' : '#475569'}
-                style={styles.badgeIcon}
-              />
-              <Text style={[styles.badgeText, isUrgent ? styles.urgentBadgeText : styles.standardBadgeText]}>
-                {isUrgent ? `${request.priority === 'Emergency' ? 'Emergency' : 'Urgent'} · ${request.distance}` : request.distance}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              onPress={onClose}
-              style={styles.closeBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-            >
-              <Ionicons name="close" size={20} color="#64748B" />
-            </TouchableOpacity>
+    <View style={s.root}>
+      <StatusBar style="light" />
+      <SafeAreaView edges={['top', 'left', 'right']} style={s.top}>
+        <View style={[s.width, s.toolbar]}>
+          <Pressable
+            accessibilityLabel="Back to requests"
+            accessibilityRole="button"
+            disabled={!!responding}
+            onPress={onClose}
+            style={({ pressed }) => [s.back, pressed && { opacity: 0.6 }]}
+          >
+            <Ionicons name="chevron-back" size={23} color={c.surface} />
+          </Pressable>
+          <View style={s.badge}>
+            <Ionicons name={urgent ? 'pulse' : 'water-outline'} size={17} color={c.surface} />
+            <Text style={s.badgeText}>{urgent ? priority : 'Blood'} request</Text>
           </View>
-
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {/* Title */}
-            <Text style={styles.hospitalTitle}>{request.hospitalName}</Text>
-            <Text style={styles.timePosted}>Posted {request.timeAgo}</Text>
-
-            {/* Requirement Summary Card */}
-            <View style={styles.summaryCard}>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>YOUR MATCHING GROUP</Text>
-                <View style={styles.bloodRow}>
-                  <Ionicons name="water" size={16} color="#961426" />
-                  <Text style={styles.bloodValue}>{request.bloodGroup}</Text>
+          <View style={{ width: 44 }} />
+        </View>
+      </SafeAreaView>
+      <SafeAreaView edges={['left', 'right']} style={s.root}>
+        <ScrollView
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.crimson} />
+          }
+          showsVerticalScrollIndicator={false}
+        >
+          {r && (
+            <View style={s.hero}>
+              <Ionicons name="water" size={118} color="#ffffff0d" style={s.water} />
+              <View style={[s.width, s.summary]}>
+                <View style={s.tile}>
+                  <Text style={s.group}>{group}</Text>
+                </View>
+                <View style={s.flex}>
+                  {!reason && !feedError && <Text style={s.match}>Your blood group matches</Text>}
+                  <Text accessibilityRole="header" style={s.title}>
+                    {reason || feedError
+                      ? 'Request details'
+                      : urgent
+                        ? 'Blood needed now'
+                        : 'Blood donation needed'}
+                  </Text>
+                  <Text style={s.meta}>
+                    #BL-{r.id} · {r.timeAgo}
+                  </Text>
                 </View>
               </View>
-
-              <View style={styles.summaryDivider} />
-
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>TOTAL UNITS NEEDED</Text>
-                <Text style={styles.unitsValue}>
-                  {request.unitsNeeded} {request.unitsNeeded === 1 ? 'Unit' : 'Units'}
+            </View>
+          )}
+          <View style={[s.width, s.body]}>
+            {feedError && (
+              <View style={s.card}>
+                <Text accessibilityRole="alert" style={s.error}>
+                  {feedError}
                 </Text>
+                <AppButton
+                  label="Try again"
+                  variant="outlined"
+                  loading={refreshing}
+                  onPress={onRefresh}
+                />
               </View>
-            </View>
-
-            {/* Case Details */}
-            {request.bloodGroups && request.bloodGroups.length > 1 ? <View style={styles.infoSection}><Text style={styles.infoSectionTitle}>Requested blood groups</Text><Text style={styles.infoSectionBody}>{request.bloodGroups.join(', ')}</Text></View> : null}
-            <View style={styles.infoSection}>
-              <Text style={styles.infoSectionTitle}>Clinical Case Information</Text>
-              <Text style={styles.infoSectionBody}>
-                {request.patientCase || 'Blood donation requested by this institution.'}
-              </Text>
-            </View>
-
-            {/* Location & Contact Info */}
-            <View style={styles.infoRow}>
-              <Ionicons name="location-outline" size={18} color="#64748B" style={styles.infoIcon} />
-              <Text style={styles.infoText}>{request.address || 'Address not provided'}</Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Ionicons name="call-outline" size={18} color="#64748B" style={styles.infoIcon} />
-              <Text style={styles.infoText}>{request.contactNumber || 'Phone not provided'}</Text>
-            </View>
-
-            {/* Eligibility Note */}
-            <View style={[styles.eligibilityCard,request.canAccept===false && {backgroundColor:'#FFFAEB'}]}>
-              <Feather name={request.canAccept===false?'clock':'check-circle'} size={16} color={request.canAccept===false?'#92400E':'#059669'} />
-              <Text style={[styles.eligibilityText,request.canAccept===false && {color:'#92400E'}]}>
-                {request.canAccept===false ? request.acceptanceBlockedReason : 'Your profile matches this request. Blood bank staff confirm donation eligibility.'}
-              </Text>
-            </View>
-          </ScrollView>
-
-          {/* Action Buttons */}
-          <View style={styles.actionsContainer}>
-            {error ? <Text accessibilityRole="alert" style={{ color: '#961426', marginBottom: 12 }}>{error}</Text> : null}
-            <TouchableOpacity
-              disabled={responding || request.canAccept===false}
-              accessibilityState={{disabled:responding || request.canAccept===false}}
-              accessibilityLabel={request.canAccept===false?'Acceptance unavailable during recorded interval':'Accept request & go en route'}
-              style={[styles.respondButton,(responding || request.canAccept===false) && {opacity:0.5}]}
-              onPress={() => onRespond(request)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-            >
-              <Text style={styles.respondButtonText}>{responding ? 'Saving response...' : request.canAccept===false ? 'Recorded interval has not passed' : 'Accept request & go en route'}</Text>
-              <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={styles.arrowIcon} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={onClose}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-            >
-              <Text style={styles.cancelButtonText}>Dismiss for Now</Text>
-            </TouchableOpacity>
+            )}
+            {!r && refreshing ? (
+              <ActivityIndicator color={c.crimson} />
+            ) : (
+              reason && (
+                <View style={s.card}>
+                  <Text accessibilityRole="alert" style={s.heading}>
+                    {reason}
+                  </Text>
+                  <AppButton label="View requests" onPress={onClose} />
+                </View>
+              )
+            )}
+            {r && (
+              <>
+                <View style={s.card}>
+                  <View style={s.row}>
+                    <View style={s.hospital}>
+                      <Ionicons name="business-outline" color={c.crimson} size={24} />
+                    </View>
+                    <View style={s.flex}>
+                      <Text style={s.heading}>{r.hospitalName}</Text>
+                      {!!r.department && <Text style={s.note}>{r.department}</Text>}
+                      {r.verifiedInstitution && (
+                        <View style={s.verified}>
+                          <Ionicons name="shield-checkmark" size={14} color={c.success} />
+                          <Text style={s.verifiedText}>Verified institution</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                  <View style={[s.row, s.divider]}>
+                    <View style={s.flex}>
+                      <Text style={s.address}>{r.address || 'Address unavailable'}</Text>
+                      <Text style={s.note}>{r.distance || 'Distance unavailable'}</Text>
+                      {!!r.contactNumber && (
+                        <Text selectable style={s.note}>
+                          {r.contactNumber}
+                        </Text>
+                      )}
+                    </View>
+                    {validPin(r.location) && (
+                      <AppButton
+                        label="Open Maps"
+                        variant="secondary"
+                        style={s.map}
+                        icon={(color) => (
+                          <Ionicons name="navigate-outline" size={16} color={color} />
+                        )}
+                        loading={locating}
+                        onPress={handleOpenDirections}
+                      />
+                    )}
+                  </View>
+                  {directionsError && (
+                    <Text accessibilityRole="alert" style={s.error}>
+                      {directionsError}
+                    </Text>
+                  )}
+                </View>
+                <View style={s.card}>
+                  <Text style={s.heading}>Clinical requirements</Text>
+                  <Fact
+                    icon="water"
+                    label={
+                      r.bloodGroups && r.bloodGroups.length > 1 ? 'Blood groups' : 'Blood group'
+                    }
+                    value={r.bloodGroups?.join(', ') || r.bloodGroup}
+                  />
+                  <View style={s.divider}>
+                    <Fact
+                      icon="medkit-outline"
+                      label="Units needed"
+                      value={validTotal ? String(r.unitsNeeded) : 'Unavailable'}
+                    />
+                    {progress ? (
+                      <>
+                        <View
+                          style={s.track}
+                          accessibilityRole="progressbar"
+                          accessibilityLabel="Units collected"
+                          accessibilityValue={{
+                            min: 0,
+                            max: r.unitsNeeded,
+                            now: Math.min(r.unitsNeeded, progress.collected),
+                          }}
+                        >
+                          <View
+                            style={[s.fill, { width: (progress.percent + '%') as `${number}%` }]}
+                          />
+                        </View>
+                        <View style={s.stats}>
+                          <Text style={s.note}>{progress.collected} collected</Text>
+                          <Text style={s.remaining}>{progress.remaining} remaining</Text>
+                        </View>
+                      </>
+                    ) : (
+                      <Text style={s.note}>Collection progress unavailable</Text>
+                    )}
+                  </View>
+                  {Number.isFinite(deadline) && (
+                    <View style={s.divider}>
+                      <Fact
+                        icon="time-outline"
+                        label="Respond by"
+                        value={new Intl.DateTimeFormat('en-GB', {
+                          timeZone: 'Asia/Colombo',
+                          day: 'numeric',
+                          month: 'short',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                          hour12: true,
+                        }).format(deadline)}
+                      />
+                    </View>
+                  )}
+                  {priority && (
+                    <View style={s.divider}>
+                      <Fact icon="pulse-outline" label="Priority" value={priority} />
+                    </View>
+                  )}
+                  {!!r.patientCase && r.patientCase !== 'Institution blood donation request' && (
+                    <Text style={[s.address, s.divider]}>{r.patientCase}</Text>
+                  )}
+                </View>
+                {!reason && (
+                  <View style={s.actions}>
+                    {r.canAccept === false && (
+                      <Text style={s.warning}>
+                        {r.acceptanceBlockedReason ||
+                          'You cannot accept this request right now. Check your eligibility in Profile.'}
+                      </Text>
+                    )}
+                    {!!error && (
+                      <Text accessibilityRole="alert" style={s.error}>
+                        {error}
+                      </Text>
+                    )}
+                    <AppButton
+                      label={
+                        r.canAccept === false
+                          ? 'Acceptance unavailable'
+                          : 'Accept request & coordinate'
+                      }
+                      style={s.primary}
+                      icon={(color) => <Ionicons name="checkmark" size={21} color={color} />}
+                      disabled={blocked || r.canAccept === false}
+                      loading={responding === 'accepted'}
+                      onPress={() => onRespond(r, 'accepted')}
+                    />
+                    <AppButton
+                      label="Unable to donate right now"
+                      variant="outlined"
+                      disabled={blocked}
+                      loading={responding === 'declined'}
+                      onPress={() => setConfirm(true)}
+                    />
+                    <Text style={s.reminder}>
+                      Only accept if you feel well and meet the donation eligibility criteria.
+                    </Text>
+                  </View>
+                )}
+                <AppConfirmationDialog
+                  visible={confirm && !blocked}
+                  title="Decline this request?"
+                  message="This request will be removed from your alerts."
+                  confirmLabel="Decline request"
+                  onCancel={() => setConfirm(false)}
+                  onConfirm={() => {
+                    setConfirm(false);
+                    onRespond(r, 'declined');
+                  }}
+                />
+              </>
+            )}
           </View>
-        </View>
-      </View>
-    </Modal>
+        </ScrollView>
+      </SafeAreaView>
+      <DonorBottomNav activeTab="Requests" onSelect={onNavigate} />
+    </View>
   );
-};
+}
 
-const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 28,
-    maxHeight: '85%',
-  },
-  topRow: {
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.background },
+  flex: { flex: 1, minWidth: 0 },
+  width: { alignSelf: 'center', maxWidth: dimensions.content, width: '100%' },
+  top: { backgroundColor: c.crimson },
+  toolbar: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 4,
+  },
+  back: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff20',
   },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
+    borderRadius: 24,
+    backgroundColor: '#ffffff1f',
+    flexShrink: 1,
   },
-  urgentBadge: {
-    backgroundColor: '#F9E4E8',
+  badgeText: { ...t.inputLabel, color: c.surface, flexShrink: 1 },
+  hero: {
+    backgroundColor: c.crimson,
+    borderBottomLeftRadius: 26,
+    borderBottomRightRadius: 26,
+    overflow: 'hidden',
   },
-  standardBadge: {
-    backgroundColor: '#F1F5F9',
-  },
-  badgeIcon: {
-    marginRight: 5,
-  },
-  badgeText: {
-    ...typography.badge,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  urgentBadgeText: {
-    color: '#961426',
-  },
-  standardBadgeText: {
-    color: '#475569',
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hospitalTitle: {
-    ...typography.section,
-    color: '#0F172A',
-  },
-  timePosted: {
-    ...typography.timestamp,
-    color: '#94A3B8',
-    marginTop: 2,
-    marginBottom: 16,
-  },
-  summaryCard: {
-    flexDirection: 'row',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 16,
-  },
-  summaryItem: {
-    flex: 1,
-  },
-  summaryDivider: {
-    width: 1,
-    backgroundColor: '#E2E8F0',
-    marginHorizontal: 12,
-  },
-  summaryLabel: {
-    ...typography.eyebrow,
-    color: '#64748B',
-    marginBottom: 4,
-  },
-  bloodRow: {
+  water: { position: 'absolute', right: -6, bottom: -22 },
+  summary: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
-  bloodValue: {
-    ...typography.button,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  unitsValue: {
-    ...typography.button,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  infoSection: {
-    marginBottom: 14,
-  },
-  infoSectionTitle: {
-    ...typography.eyebrow,
-    color: '#475569',
-    textTransform: 'uppercase',
-    marginBottom: 4,
-  },
-  infoSectionBody: {
-    ...typography.description,
-    color: '#334155',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-    gap: 8,
-  },
-  infoIcon: {
-    flexShrink: 0,
-  },
-  infoText: {
-    ...typography.supporting,
-    color: '#475569',
-    fontWeight: '500',
-    flex: 1,
-  },
-  eligibilityCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-    marginTop: 6,
-    marginBottom: 18,
-  },
-  eligibilityText: {
-    ...typography.supporting,
-    color: '#065F46',
-    fontWeight: '600',
-    flex: 1,
-  },
-  actionsContainer: {
-    gap: 8,
+    paddingHorizontal: 20,
     paddingTop: 8,
+    paddingBottom: 18,
+    gap: 16,
   },
-  respondButton: {
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#961426',
-    flexDirection: 'row',
+  tile: {
+    minWidth: 74,
+    minHeight: 74,
+    paddingHorizontal: 6,
+    borderRadius: 18,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#961426',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 2,
   },
-  respondButtonText: {
-    ...typography.button,
-    color: '#FFFFFF',
+  group: { ...t.display, color: c.crimson },
+  match: { ...t.supporting, color: c.soft },
+  title: { ...t.pageTitle, color: c.surface, marginVertical: 2 },
+  meta: { ...t.caption, color: c.soft },
+  body: { paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
+  card: {
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 10,
+    backgroundColor: c.surface,
+    borderRadius: radii.panel,
+    borderColor: c.divider,
+    borderWidth: 1,
   },
-  arrowIcon: {
-    marginLeft: 6,
-  },
-  cancelButton: {
-    height: 42,
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hospital: {
+    backgroundColor: c.soft,
+    width: 44,
+    height: 44,
     borderRadius: 12,
-    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cancelButtonText: {
-    ...typography.button,
-    fontSize: 14,
-    color: '#64748B',
+  heading: { ...t.sectionHeading, color: c.text },
+  verified: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  verifiedText: { ...t.supporting, color: c.success, flexShrink: 1 },
+  address: { ...t.description, color: c.text },
+  note: { ...t.caption, color: c.textSecondary },
+  map: { paddingHorizontal: 10, paddingVertical: 8, minHeight: 44, maxWidth: '48%' },
+  divider: { borderTopWidth: 1, borderColor: c.divider, paddingTop: 9 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  label: { ...t.description, color: c.text, flex: 1 },
+  value: { ...t.label, color: c.text, maxWidth: '58%', textAlign: 'right' },
+  track: {
+    height: 7,
+    backgroundColor: c.divider,
+    borderRadius: 8,
+    overflow: 'hidden',
+    marginTop: 9,
+    marginBottom: 6,
   },
+  fill: { height: '100%', backgroundColor: c.crimson, borderRadius: 8 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  remaining: { ...t.inputLabel, color: c.crimson },
+  actions: { gap: 10 },
+  primary: { minHeight: 52 },
+  reminder: { ...t.caption, color: c.textSecondary, textAlign: 'center', paddingHorizontal: 8 },
+  warning: {
+    ...t.description,
+    color: c.warning,
+    backgroundColor: c.warningSoft,
+    padding: 12,
+    borderRadius: 12,
+  },
+  error: { ...t.description, color: c.error },
 });

@@ -1,7 +1,8 @@
 // src/requests/hooks/useBloodRequests.ts
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useDonorActivity } from '../../context/DonorActivityContext';
 import { Alert, Linking } from 'react-native';
+import { unavailableReason } from '../utils/requestProgress';
 import { useDirections } from './useDirections';
 import { RequestTabType, AlertRequestItem } from '../types/requests';
 import {
@@ -9,18 +10,23 @@ import {
   notifyMissionCoordinator,
 } from '../services/requestsService';
 
-export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
+export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialRequestId?: string) {
   const [activeTab, setActiveTab] = useState<RequestTabType>(initialTab);
   useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
   const { data, loading, error, refresh: reloadFeed } = useDonorActivity();
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(!!initialRequestId);
   const [responseError, setResponseError] = useState<string | null>(null);
-  const [responding, setResponding] = useState(false);
+  const [responding, setResponding] = useState<'accepted' | 'declined' | null>(null);
+  const pending = useRef(false);
   const { locating, directionsError, handleOpenDirections } = useDirections(activeTab === 'active' ? data?.activeMission?.location : null);
 
   // Modals state
-  const [selectedRequest, setSelectedRequest] = useState<AlertRequestItem | null>(null);
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(initialRequestId ?? null);
+  useEffect(() => {
+    if (initialRequestId) void reloadFeed().finally(() => setRefreshing(false));
+  }, [initialRequestId, reloadFeed]);
+  const selectedRequest = data?.alerts?.find(item => item.id === selectedId) ?? null;
+  const isDetailModalOpen = selectedId !== null;
   const [isCoordinatorModalOpen, setIsCoordinatorModalOpen] = useState(false);
 
   const loadData = async (isRefresh = false) => {
@@ -34,25 +40,27 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
 
   const handleOpenDetails = (request: AlertRequestItem) => {
     setResponseError(null);
-    setSelectedRequest(request);
-    setIsDetailModalOpen(true);
+    setSelectedId(request.id);
+    void loadData(true);
   };
 
   const handleCloseDetails = () => {
-    setIsDetailModalOpen(false);
+    if (!pending.current) setSelectedId(null);
   };
 
-  const handleRespondToRequest = async (request: AlertRequestItem) => {
-    if (responding) return;
-    if (request.canAccept === false) {
+  const handleRespondToRequest = async (request: AlertRequestItem, status: 'accepted' | 'declined' = 'accepted') => {
+    if (pending.current || refreshing || error || unavailableReason(request)) return;
+    if (status === 'accepted' && request.canAccept === false) {
       setResponseError(request.acceptanceBlockedReason || 'Your recorded donation interval has not passed. See your next eligible date in Profile.');
       return;
     }
-    setResponding(true); setResponseError(null);
+    pending.current = true;
+    setResponding(status); setResponseError(null);
     try {
-      await respondToAlertRequest(request.id, 'accepted');
-      setIsDetailModalOpen(false);
+      await respondToAlertRequest(request.id, status);
+      setSelectedId(null);
       await loadData(false);
+      if (status === 'declined') return;
       setActiveTab('active');
       Alert.alert(
         'Mission Initiated',
@@ -67,7 +75,8 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts') {
     } catch (err) {
       setResponseError(err instanceof Error ? err.message : 'Your response could not be saved. Please try again.');
     } finally {
-      setResponding(false);
+      pending.current = false;
+      setResponding(null);
     }
   };
 

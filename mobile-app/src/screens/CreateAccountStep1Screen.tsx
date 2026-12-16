@@ -3,6 +3,7 @@ import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
+import { AppBottomSheet } from '../components/ui/AppBottomSheet';
 import { AppButton, AppTextInput } from '../components/ui';
 import { BirthDatePicker } from '../components/BirthDatePicker';
 import { normalizeSriLankanMobile, toLocalSriLankanMobile } from '../utils/phone';
@@ -123,28 +124,27 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
         update('dob', birthDateToString(date));
         setDatePicker(false);
       }} />}
-    <Modal
+    <AppBottomSheet
       visible={districtPicker}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setDistrictPicker(false)}
-      accessibilityLabel="Choose district">
-      <SafeAreaView style={styles.overlay}>
-        <View accessibilityViewIsModal style={styles.sheet}>
-          <Text accessibilityRole="header" style={s.label}>Choose your district</Text>
-          <AppButton label="Cancel" variant="text" onPress={() => setDistrictPicker(false)} />
-          <ScrollView keyboardShouldPersistTaps="handled">{DISTRICTS.map(district => <AppButton
-            key={district}
-            label={district}
-            variant={data.district === district ? 'secondary' : 'text'}
-            accessibilityState={{ selected: data.district === district }}
-            onPress={() => {
-              update('district', district);
-              setDistrictPicker(false);
-            }} />)}</ScrollView>
-        </View>
-      </SafeAreaView>
-    </Modal>
+      onClose={() => setDistrictPicker(false)}
+      accessibilityLabel="Choose district"
+      maxHeight="78%"
+      sheetStyle={styles.sheet}
+    >
+      <View style={styles.sheetHeader}>
+        <Text accessibilityRole="header" style={s.label}>Choose your district</Text>
+        <AppButton label="Cancel" variant="text" onPress={() => setDistrictPicker(false)} />
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled">{DISTRICTS.map(district => <AppButton
+        key={district}
+        label={district}
+        variant={data.district === district ? 'secondary' : 'text'}
+        accessibilityState={{ selected: data.district === district }}
+        onPress={() => {
+          update('district', district);
+          setDistrictPicker(false);
+        }} />)}</ScrollView>
+    </AppBottomSheet>
   </AuthLayout>;
 }
-const styles = StyleSheet.create({ overlay: { flex: 1, backgroundColor: c.overlay, justifyContent: 'center', padding: spacing.lg }, sheet: { width: '100%', maxWidth: dimensions.dialog, maxHeight: '85%', alignSelf: 'center', backgroundColor: c.surface, padding: spacing.lg, borderRadius: radii.panel, gap: spacing.sm } });
+const styles = StyleSheet.create({ sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs }, sheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg } });

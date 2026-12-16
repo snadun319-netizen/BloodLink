@@ -24,6 +24,7 @@ import { useForegroundRefresh } from '../hooks/useForegroundRefresh';
 import { useDonorActivity } from '../context/DonorActivityContext';
 import type { RequestAcceptance, RequestTabType } from '../requests/types/requests';
 import { colors } from '../theme/colors';
+import { AppBottomSheet } from '../components/ui/AppBottomSheet';
 import { typography } from '../theme/tokens';
 
 export interface EmergencyMatchData extends RequestAcceptance {
@@ -666,14 +667,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <DonorBottomNav activeTab={activeTab} onSelect={handleTabPress} />
 
       {/* MODAL: EMERGENCY DONATION CONFIRMATION */}
-      <Modal
+      <AppBottomSheet
         visible={emergencyModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setEmergencyModalVisible(false)}
+        onClose={() => { if (!responding) setEmergencyModalVisible(false); }}
+        busy={responding}
+        dismissOnBackdropPress={!responding}
+        accessibilityLabel="Emergency match confirmation"
+        maxHeight="88%"
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContentCard}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalContentCard}>
             <View style={styles.modalHeaderRow}>
               <View style={styles.modalEmergencyBadge}>
                 <Text style={styles.modalEmergencyBadgeText}>EMERGENCY MATCH</Text>
@@ -732,19 +734,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <Text style={styles.modalCancelBtnText}>Decline for Now</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
-      </Modal>
+        </ScrollView>
+      </AppBottomSheet>
 
       {/* MODAL: STANDARD BLOOD REQUEST RESPONSE */}
-      <Modal
+      <AppBottomSheet
         visible={responseModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setResponseModalVisible(false)}
+        onClose={() => { if (!responding) setResponseModalVisible(false); }}
+        busy={responding}
+        dismissOnBackdropPress={!responding}
+        accessibilityLabel="Blood request response"
+        maxHeight="88%"
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContentCard}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalContentCard}>
             <View style={styles.modalHeaderRow}>
               <View
                 style={[
@@ -816,9 +818,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <Text style={styles.modalCancelBtnText}>Cancel</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
-      </Modal>
+        </ScrollView>
+      </AppBottomSheet>
     </SafeAreaView>
   );
 };

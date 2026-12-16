@@ -4,13 +4,13 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { ColorPalette, radius, useTheme } from '../../profile/theme';
 import { formatDate } from '../../profile/utils/format';
 import { sharePdf } from '../../shared/pdf/pdfService';
@@ -65,10 +65,7 @@ export default function LabReportModal({ visible, notification, donorName, isMoc
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={styles.sheet} accessibilityViewIsModal>
+    <AppBottomSheet visible={visible} onClose={onClose} busy={busy} accessibilityLabel="Screening summary" maxHeight="88%" sheetStyle={styles.sheet}>
           <View style={styles.headerRow}>
             <Text style={styles.title} maxFontSizeMultiplier={FONT_CAP} numberOfLines={1}>
               Screening summary
@@ -146,9 +143,7 @@ export default function LabReportModal({ visible, notification, donorName, isMoc
               )}
             </Pressable>
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </AppBottomSheet>
   );
 }
 

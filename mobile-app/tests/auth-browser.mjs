@@ -65,6 +65,7 @@ try {
       } else if (route === '/auth/me') { pause = meDelay; response = { user }; if (invalidSession) {status = 403; response = { error: 'Session expired. Please sign in again.' };} }
       else if (route === '/auth/refresh') {status = 403; response = {error: 'Session expired.'};}
       else if (route === '/auth/logout') response = { message: 'Signed out.' };
+      else if (route === '/donors/me/current-location' && request.method === 'GET') response = { consented: false };
       else if (route === '/requests/me') response = { donorInitials: 'PD', donorName: 'Preview Donor', unreadAlertsCount: 0, unreadNotificationsCount: 0, activeCount: 0, alerts: [], activeMission: null, emptyState: {title:'No matching requests',message:'Check again later.'} };
       else if (route === '/donors/home') response = { donor: { name: 'Preview Donor', initials: 'PD', isVerified: false, bloodGroup: 'O-', rhGroup: '-', authorityVerified: false, lastDonationDate: '', nextEligibleStatus: 'Not recorded', qualificationInterval: '90 days', totalDonations: 0, monthlyGain: 0, urgentRequestsCount: 0, matchedRequestsCount: 0, unreadNotificationsCount: 0 }, emergencyMatch: null, requests: [] };
       else { unexpected.push(route); status = 404; response = { error: 'Unavailable in this test.' }; }
@@ -103,11 +104,23 @@ try {
   async function doubleClick(label) { await click(label); await click(label); }
   async function fresh() {
     await evaluate('localStorage.clear()'); await send('Page.reload');
-    await wait('document.body.innerText.includes("Log In")');
+    await wait('document.body?.innerText.includes("Log In")');
   }
   async function home() { await wait('document.body.innerText.includes("Preview Donor")'); }
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
   await send('Page.navigate',{url:`http://127.0.0.1:${port}`});
+  await wait('document.body?.innerText.includes("Smart blood donation")');
+  await shot('splash');
   await wait('document.body.innerText.includes("Log In")');
+  await shot('welcome');
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:false});
+  await delay(200);
+  await shot('welcome-small');
+  assert.ok(await evaluate(`document.querySelector('[aria-label="Log In"]').getBoundingClientRect().bottom <= innerHeight`));
+  await click('Log In');
+  await shot('login-small');
+  assert.ok(await evaluate(`document.querySelector('[aria-label="Sign In"]').getBoundingClientRect().bottom <= innerHeight`));
+  await click('Back');
   await click('Log In'); await wait('document.body.innerText.includes("Welcome back")');
   await layouts('login');
   assert.equal(await evaluate('/Face ID|Fingerprint/.test(document.body.innerText)'),false);
@@ -123,10 +136,10 @@ try {
   await doubleClick('Sign In'); await home(); assert.equal(count('/auth/login'),3);
   // Restored sessions choose Home, including when restoration finishes after the splash.
   meDelay = 3500; await send('Page.reload');
-  await wait('document.body.innerText.includes("Restoring your session")');
+  await wait('document.body?.innerText.includes("Restoring your session")');
   assert.equal(await evaluate('document.body.innerText.includes("Log In")'),false);
   await home(); meDelay = 0;
-  invalidSession = true; await send('Page.reload'); await wait('document.body.innerText.includes("Log In")');
+  invalidSession = true; await send('Page.reload'); await wait('document.body?.innerText.includes("Log In")');
   assert.equal(await evaluate('localStorage.getItem("bloodlink_access_token")'),null);
   invalidSession = false;
   await click('Get Started'); await click('Next'); await click('Next'); await click('Continue');
