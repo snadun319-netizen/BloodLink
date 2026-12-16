@@ -4,14 +4,15 @@ import { addressAt, isSriLankaPoint, loadMaps, readPoint, sriLankaBounds } from 
 import type { MapEvent, MapsApi, MapInstance, Place, Point } from './googleMaps';
 
 type Selection = { point: Point; name: string; address: string };
-export function LocationPicker({ latitude, longitude, address = '', searchHint = '', onChange, onEditingChange, required = false }: {
-  latitude: string; longitude: string; address?: string; searchHint?: string;
+export function LocationPicker({ latitude, longitude, address = '', searchHint = '', mode = 'bank', onChange, onEditingChange, required = false }: {
+  latitude: string; longitude: string; address?: string; searchHint?: string; mode?: 'bank' | 'camp';
   onChange: (latitude: string, longitude: string, address: string) => void; required?: boolean;
   onEditingChange?: (editing: boolean) => void;
 }) {
+  const isCamp = mode === 'camp';
   const point = readPoint(latitude, longitude);
   const [editing, setEditing] = useState(!point);
-  const [selection, setSelection] = useState<Selection | null>(point ? { point, name: 'Selected bank location', address } : null);
+  const [selection, setSelection] = useState<Selection | null>(point ? { point, name: isCamp ? 'Selected camp location' : 'Selected bank location', address } : null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'unconfigured' | 'error'>('loading');
@@ -100,39 +101,39 @@ export function LocationPicker({ latitude, longitude, address = '', searchHint =
   }
   function openEditor() {
     const saved = readPoint(latitude, longitude); initialPoint.current = saved;
-    setSelection(saved ? { point: saved, name: 'Selected bank location', address } : null);
+    setSelection(saved ? { point: saved, name: isCamp ? 'Selected camp location' : 'Selected bank location', address } : null);
     setQuery(searchHint); setWorking(false); setEditing(true);
   }
 
   return <div className="location-picker">
     <input type="hidden" name="latitude" value={latitude} /><input type="hidden" name="longitude" value={longitude} />
-    {!editing && <div className="location-summary"><MapPin size={24} /><div><strong>{point ? 'Bank location selected' : 'Choose the blood bank location'}</strong><p>{point ? address || 'Choose Change location to confirm the bank address.' : 'Search for the bank or place a pin at its entrance.'}</p>
+    {!editing && <div className="location-summary"><MapPin size={24} /><div><strong>{point ? (isCamp ? 'Camp location selected' : 'Bank location selected') : (isCamp ? 'Choose the camp venue location' : 'Choose the blood bank location')}</strong><p>{point ? address || (isCamp ? 'Choose Change location to update the camp venue.' : 'Choose Change location to confirm the bank address.') : (isCamp ? 'Search for the venue or place a pin on the map.' : 'Search for the bank or place a pin at its entrance.')}</p>
       {point && <a className="text-link" href={`https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lng}`} target="_blank" rel="noopener noreferrer">View selected location<ExternalLink size={14} /></a>}</div>
       <button type="button" className="button secondary" onClick={openEditor}>{point ? 'Change location' : 'Choose location'}</button></div>}
-    {editing && <section aria-label="Choose blood bank location" className="location-editor">
-      <div className="location-search"><label>Search for a blood bank or hospital<input value={query} placeholder={searchHint || 'e.g. Ratnapura blood bank'} onChange={event => { searchSerial.current++; setSearching(false); setResults([]); setQuery(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void search(); } }} /></label>
+    {editing && <section aria-label={isCamp ? 'Choose camp location' : 'Choose blood bank location'} className="location-editor">
+      <div className="location-search"><label>{isCamp ? 'Search for a camp venue or town' : 'Search for a blood bank or hospital'}<input value={query} placeholder={searchHint || (isCamp ? 'e.g. University of Colombo' : 'e.g. Ratnapura blood bank')} onChange={event => { searchSerial.current++; setSearching(false); setResults([]); setQuery(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void search(); } }} /></label>
         <button type="button" className="button secondary" disabled={state !== 'ready' || searching || !(query.trim() || searchHint.trim())} onClick={() => void search()}>{searching ? <LoaderCircle className="spin" size={16} /> : <Search size={16} />}Search</button></div>
       {results.length > 0 && <ul className="location-results" aria-label="Place search results">{results.map(place => <li key={place.id}><button type="button" onClick={() => {
-        cancelLookup(); setNotice(''); setError(''); showSelection({ point: { lat: place.location!.lat(), lng: place.location!.lng() }, name: place.displayName || 'Selected blood bank', address: place.formattedAddress || '' });
-      }}><MapPin size={18} /><span><strong>{place.displayName || 'Blood bank'}</strong><small>{place.formattedAddress}</small></span></button></li>)}</ul>}
-      <div className="location-map" ref={host} aria-label="Select the blood bank entrance on the map" />
+        cancelLookup(); setNotice(''); setError(''); showSelection({ point: { lat: place.location!.lat(), lng: place.location!.lng() }, name: place.displayName || (isCamp ? 'Selected camp venue' : 'Selected blood bank'), address: place.formattedAddress || '' });
+      }}><MapPin size={18} /><span><strong>{place.displayName || (isCamp ? 'Camp venue' : 'Blood bank')}</strong><small>{place.formattedAddress}</small></span></button></li>)}</ul>}
+      <div className="location-map" ref={host} aria-label={isCamp ? 'Select the camp venue on the map' : 'Select the blood bank entrance on the map'} />
       {state === 'loading' && <p className="location-message" role="status"><LoaderCircle size={17} className="spin" />Loading map…</p>}
       {state === 'unconfigured' && <p className="location-message">The map is not connected. Configure the browser Maps key to choose a location.</p>}
       {state === 'error' && <button type="button" className="text-button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Retry map</button>}
-      {state === 'ready' && <p className="section-note">Select a search result or click the map. Drag the pin to the entrance donors should use.</p>}
+      {state === 'ready' && <p className="section-note">{isCamp ? 'Select a search result or click the map. Drag the pin to the exact camp venue.' : 'Select a search result or click the map. Drag the pin to the entrance donors should use.'}</p>}
       {error && <p className="error-message" role="alert">{error}</p>}
       {notice && <p className="section-note" role="status">{notice}</p>}
-      {selection && <div className="location-confirmation"><strong>Is this the correct blood bank location?</strong><p>{selection.name}</p>
+      {selection && <div className="location-confirmation"><strong>{isCamp ? 'Is this the correct camp location?' : 'Is this the correct blood bank location?'}</strong><p>{selection.name}</p>
         {working && <p role="status"><LoaderCircle className="spin" size={16} />Finding the address…</p>}
         <label>Address for this location<textarea aria-label="Address for selected location" rows={2} maxLength={2000} value={selection.address} onChange={event => setSelection({ ...selection, address: event.target.value })} placeholder="Street address and city" /></label>
         <button type="button" className="button primary" disabled={working || !selection.address.trim()} onClick={() => {
           onChange(selection.point.lat.toFixed(7), selection.point.lng.toFixed(7), selection.address.trim()); closeEditor();
         }}><Check size={16} />Confirm this location</button></div>}
       <div className="location-actions"><button type="button" className="text-button" disabled={working || state !== 'ready'} onClick={() => {
-        if (!navigator.geolocation) { setError('Location sharing is unavailable in this browser. Search for the bank instead.'); return; }
-        navigator.geolocation.getCurrentPosition(position => { void choosePin({ latLng: { lat: () => position.coords.latitude, lng: () => position.coords.longitude } }); }, () => setError('Location sharing was unavailable. Search for the bank instead.'), { timeout: 10000 });
+        if (!navigator.geolocation) { setError('Location sharing is unavailable in this browser. Search for the place instead.'); return; }
+        navigator.geolocation.getCurrentPosition(position => { void choosePin({ latLng: { lat: () => position.coords.latitude, lng: () => position.coords.longitude } }); }, () => setError('Location sharing was unavailable. Search for the place instead.'), { timeout: 10000 });
       }}><Navigation size={14} />Use my location</button><button type="button" className="text-button" onClick={closeEditor}>Cancel location selection</button></div>
     </section>}
-    {required && !point && !editing && <p className="section-note">Choose and confirm a location before adding this bank.</p>}
+    {required && !point && !editing && <p className="section-note">{isCamp ? 'Choose and confirm the camp venue location before saving.' : 'Choose and confirm a location before adding this bank.'}</p>}
   </div>;
 }

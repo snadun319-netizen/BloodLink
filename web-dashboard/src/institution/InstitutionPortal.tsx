@@ -12,14 +12,6 @@ import { DonorsPage } from './DonorsPage';
 import { DonorApprovalsPage } from './DonorApprovalsPage';
 import { BloodCampsPage } from './BloodCampsPage';
 
-const navigation = [
-  { to: '/bank', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/bank/stock', label: 'Blood stock', icon: Droplets },
-  { to: '/bank/requests', label: 'Blood requests', icon: ClipboardList },
-  { to: '/bank/donors', label: 'Donors', icon: Users },
-  { to: '/bank/donor-approvals', label: 'Donor approvals', icon: FileCheck2 },
-  { to: '/bank/team', label: 'Team', icon: Users },
-];
 
 export function InstitutionPortal({ api, onLogout }: { api: Api; onLogout: () => void }) {
   const [data, setData] = useState<BankData | null>(null), [error, setError] = useState('');
@@ -57,9 +49,14 @@ export function InstitutionPortal({ api, onLogout }: { api: Api; onLogout: () =>
   const initials = institution?.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase() || 'BB';
   const primary = data?.staff.some(s => s.email === api.email && s.is_bank_account);
   const items = [
-    ...navigation,
+    { to: '/bank', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/bank/stock', label: 'Blood stock', icon: Droplets },
+    { to: '/bank/requests', label: 'Blood requests', icon: ClipboardList },
+    { to: '/bank/donor-approvals', label: 'Donor approvals', icon: FileCheck2 },
     ...(primary && institution?.type === 'bloodbank' ? [{ to: '/bank/camps', label: 'Blood camps', icon: Calendar }] : []),
     { to: '/bank/health-alerts', label: 'Health alerts', icon: Bell },
+    { to: '/bank/donors', label: 'Donors', icon: Users },
+    { to: '/bank/team', label: 'Team', icon: Users },
   ];
   return <div className="app-layout bank-workspace">
     <WorkspaceSidebar open={mobile} onClose={() => setMobile(false)}><Link to="/bank" className="brand-link"><Brand subtitle={institution?.name || 'Institution workspace'} /></Link><div className="bank-workspace-tag"><Building2 size={14} />{institution?.type === 'hospital' ? 'Hospital workspace' : 'Blood bank workspace'}</div><nav aria-label="Institution navigation">{items.map(item => <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-item ${isActive ? 'nav-active' : ''}`}><item.icon size={18} /><span>{item.label}</span>{item.label === 'Blood requests' && pending > 0 && <b className="nav-count">{pending}</b>}</NavLink>)}</nav>
