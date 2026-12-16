@@ -8,7 +8,7 @@ const permissionMessage = 'Allow precise location in your phone or browser setti
 const retryMessage = 'Could not get your current location. Turn on location services and try Directions again.';
 class LocationProblem extends Error {}
 
-async function currentPosition() {
+export async function currentPosition() {
   if (Platform.OS === 'web') {
     if (!navigator.geolocation) throw new LocationProblem('Open BloodLink over HTTPS or localhost and allow location access.');
     return new Promise<GeolocationPosition>((resolve, reject) => {

@@ -16,6 +16,7 @@ async function start() {
   await pool.query('SELECT location FROM organizations LIMIT 0');
   await pool.query('SELECT district FROM donor_profiles LIMIT 0');
   await pool.query('SELECT home_location_confirmed_at FROM donor_profiles LIMIT 0');
+  await pool.query('SELECT consented, location, expires_at FROM donor_current_locations LIMIT 0');
   await pool.query('SELECT read_at, closed_at, dismissed_at FROM notifications LIMIT 0');
   await pool.query('SELECT id FROM verification_documents LIMIT 0');
   await pool.query('SELECT approval_status,blood_groups FROM blood_requests LIMIT 0');
@@ -28,6 +29,7 @@ async function start() {
   await pool.query('SELECT mfa_enabled FROM users LIMIT 0');
   await pool.query('SELECT scan_status FROM verification_documents LIMIT 0');
   await pool.query('SELECT id FROM donor_deletion_requests LIMIT 0');
+  await pool.query('SELECT id FROM donor_health_restrictions LIMIT 0');
   const app = createApp();
   const server = app.listen(port);
   await new Promise<void>((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });

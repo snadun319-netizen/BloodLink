@@ -20,6 +20,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ColorPalette } from '../../profile/theme';
 import { notificationColors as colors } from '../components/notificationPresentation';
 import { FilterChips, GuidelinesModal, LabReportModal, NotificationCard } from '../components';
+import { HealthAlertDetailModal } from '../components/HealthAlertDetailModal';
 import { NotificationsState } from '../hooks/useNotifications';
 import { USE_MOCK, fetchPrivateHealthMessage, PrivateHealthMessage } from '../services/notificationsService';
 import { AppNotification } from '../types/notifications';
@@ -63,6 +64,7 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
     const [labReportItem, setLabReportItem] = useState<AppNotification | null>(null);
     const [privateMessage, setPrivateMessage] = useState<PrivateHealthMessage | null>(null);
     const [privateOpen, setPrivateOpen] = useState(false);
+    const [privateLoading, setPrivateLoading] = useState(false);
     const [privateError, setPrivateError] = useState('');
     const [clearTarget,setClearTarget]=useState<{id:string;title:string}|{throughId:number}|null>(null);
     const [clearError,setClearError]=useState('');
@@ -77,9 +79,10 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
     };
     const openNotification = async (item: AppNotification) => {
         if (!item.hasPrivateMessage) { void state.markRead(item.id); return; }
-        setPrivateOpen(true); setPrivateMessage(null); setPrivateError('');
+        setPrivateOpen(true); setPrivateMessage(null); setPrivateError(''); setPrivateLoading(true);
         try { setPrivateMessage(await fetchPrivateHealthMessage(item.id)); await state.markRead(item.id); }
         catch (error) { setPrivateError(error instanceof Error ? error.message : 'Please try opening the message again.'); }
+        finally { setPrivateLoading(false); }
     };
 
     const chips = useMemo(
@@ -259,15 +262,16 @@ export default function NotificationsScreen({ state, onBack, onViewRequest }: Pr
                     </View>
                 </View>
             </Modal>
-            <Modal visible={privateOpen} transparent animationType="slide" onRequestClose={() => setPrivateOpen(false)}>
-                <View style={styles.confirmOverlay}>
-                    <View style={[styles.confirmCard, { maxHeight: '85%' }]}>
-                        <ScrollView><Text style={{ fontSize: 18, fontWeight: '600', color: colors.text }}>{privateMessage?.subject || 'Private health message'}</Text>
-                        {privateError ? <Text accessibilityRole="alert" style={{ color: colors.primary, marginVertical: 16 }}>{privateError}</Text> : privateMessage ? <><Text style={{ color: colors.textMuted, marginVertical: 12 }}>{privateMessage.institution}</Text><Text style={{ color: colors.text, lineHeight: 23 }}>{privateMessage.message}</Text></> : <ActivityIndicator style={{ margin: 20 }} color={colors.primary} />}</ScrollView>
-                        <Pressable accessibilityRole="button" onPress={() => { setPrivateOpen(false); setPrivateMessage(null); }} style={{ paddingTop: 20, minHeight: 48 }}><Text style={{ color: colors.primary }}>Close message</Text></Pressable>
-                    </View>
-                </View>
-            </Modal>
+            <HealthAlertDetailModal
+                visible={privateOpen}
+                alert={privateMessage}
+                loading={privateLoading}
+                error={privateError}
+                onClose={() => { setPrivateOpen(false); setPrivateMessage(null); }}
+                onAcknowledged={(_, acknowledgedAt) =>
+                    setPrivateMessage(prev => prev ? { ...prev, acknowledgement_status: 'Acknowledged', acknowledged_at: acknowledgedAt } : prev)
+                }
+            />
             <GuidelinesModal
                 visible={guidelinesVisible}
                 onClose={() => setGuidelinesVisible(false)}

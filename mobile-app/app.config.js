@@ -36,7 +36,7 @@ module.exports = ({ config }) => {
       ...(iosGoogleServices ? { googleServicesFile: iosGoogleServices } : {}),
       infoPlist: {
         ...config.ios?.infoPlist,
-        NSLocationWhenInUseUsageDescription: 'When you tap Directions, BloodLink shares your current position with Google Maps to route you to the selected blood bank.',
+        NSLocationWhenInUseUsageDescription: 'BloodLink uses your foreground position for Directions, or for nearby donor matching when you separately enable sharing in Profile.',
         UIBackgroundModes: bgModes,
       },
     },

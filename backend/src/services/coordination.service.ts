@@ -6,13 +6,16 @@ import { donationInterval, donationIntervalEnforced } from '../config/donationIn
 import { SQL_COLOMBO_TODAY } from '../utils/colomboDate';
 
 export { donationInterval };
+function matchingPoint(alias: string): string {
+  return alias === 'dp' ? `donor_matching_location(dp.user_id,dp.location,dp.home_location_confirmed_at)` : `${alias}.location`;
+}
 
 export function distanceSQL(a: string, b: string): string {
-  return `(ST_Distance(${a}.location, ${b}.location) / 1000.0)`;
+  return `(ST_Distance(${matchingPoint(a)}, ${matchingPoint(b)}) / 1000.0)`;
 }
 
 export function withinRadiusSQL(a: string, b: string, radiusKmSql: string): string {
-  return `(${a}.location IS NOT NULL AND ${b}.location IS NOT NULL AND ST_DWithin(${a}.location, ${b}.location, (${radiusKmSql}) * 1000.0))`;
+  return `(${matchingPoint(a)} IS NOT NULL AND ${matchingPoint(b)} IS NOT NULL AND ST_DWithin(${matchingPoint(a)}, ${matchingPoint(b)}, (${radiusKmSql}) * 1000.0))`;
 }
 
 export const requestOpenSQL = `r.status = 'Active' AND r.approval_status = 'Approved'
@@ -35,7 +38,7 @@ export const donorVisibilitySQL = `dp.blood_group_verified AND dp.is_available
   AND dp.consent_status = 'granted' AND dp.consent_recorded_at IS NOT NULL AND dp.consent_recorded_at <= NOW()
   AND dp.location_consent AND dp.matching_consent AND dp.data_processing_consent
   AND dp.availability_updated_at BETWEEN NOW() - INTERVAL '30 days' AND NOW()
-  AND dp.location IS NOT NULL AND dp.latitude IS NOT NULL AND dp.longitude IS NOT NULL
+  AND donor_matching_location(dp.user_id,dp.location,dp.home_location_confirmed_at) IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM notifications busy JOIN blood_requests other ON other.id=busy.request_id
     JOIN organizations site ON site.id=other.organization_id
     WHERE busy.donor_id=dp.user_id AND busy.request_id<>r.id AND busy.response_status='accepted' AND busy.closed_at IS NULL
