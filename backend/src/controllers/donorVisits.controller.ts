@@ -6,7 +6,8 @@ import { positiveId } from '../middleware/validation.middleware';
 import { transaction, HttpError } from '../transaction';
 import { donationIntervalEnforced } from '../config/donationInterval';
 import { audit, lockDonor, lockRequest, donationInterval, requestBloodGroups, queueNotificationPush } from '../services/coordination.service';
-import { isValidCalendarDate, SQL_COLOMBO_TODAY } from '../utils/colomboDate';
+import { isValidCalendarDate, SQL_COLOMBO_TODAY, colomboToday } from '../utils/colomboDate';
+import { daysSinceColomboDate, getActiveClinicalRestrictions, getDonorSafetySummary, getGlobalDonorSummary } from '../services/healthAlerts.service';
 
 function uuid(value: unknown): string {
   if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) throw new HttpError(400, 'Refresh the donor details and try again.');
@@ -43,7 +44,9 @@ async function detail(client: PoolClient, req: AuthRequest, id: number) {
     AND r.status='Active' AND r.approval_status='Approved' AND (r.expires_at IS NULL OR r.expires_at>NOW()) ORDER BY r.id DESC`, [id,org.id])).rows;
   const donations = (await client.query(`SELECT d.id,d.donation_date,d.units_donated,d.blood_group,o.name AS institution
     FROM donations d JOIN organizations o ON o.id=d.organization_id WHERE d.donor_id=$1 ORDER BY d.donation_date DESC,d.id DESC LIMIT 50`, [id])).rows;
-  return { donor,visits,requests,donations,today:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()) };
+  const safetySummary = await getDonorSafetySummary(client, id);
+  const globalSummary = await getGlobalDonorSummary(client, id);
+  return { donor: { ...donor, days_since_last_donation: daysSinceColomboDate(donor.last_donation_date) }, visits, requests, donations, safetySummary, globalSummary, today: colomboToday() };
 }
 export async function donorVisitDetails(req: AuthRequest, res: Response) {
   res.json(await transaction(client=>detail(client,req,positiveId(req.params.id))));
@@ -76,15 +79,128 @@ export async function confirmAttendance(req: AuthRequest, res: Response) {
     if (request.status!=='Active' || request.approval_status!=='Approved') throw new HttpError(409,'An open approved request is required');
     const response=await client.query("SELECT id FROM notifications WHERE request_id=$1 AND donor_id=$2 AND response_status='accepted' AND closed_at IS NULL",[requestId,donorId]);
     if (!response.rowCount) throw new HttpError(409,'The donor must first accept this request');
+    const restrictions = await getActiveClinicalRestrictions(client, donorId);
+    if (restrictions.length) throw new HttpError(409, 'This donor has an active clinically authorized donation deferral and cannot be confirmed.');
+    if (donationIntervalEnforced()) {
+      const globalSummary = await getGlobalDonorSummary(client, donorId);
+      if (!globalSummary.interval_eligible) throw new HttpError(409, `Donation interval not passed. Next eligible date: ${globalSummary.next_eligible_date}.`);
+    }
     if ((await client.query("SELECT id FROM donor_visits WHERE donor_id=$1 AND organization_id=$2 AND status IN ('confirmed','arrived')",[donorId,request.organization_id])).rowCount) throw new HttpError(409,'Open the donor’s existing visit in Donors.');
     const key=crypto.randomUUID();
     const row=(await client.query(`INSERT INTO donor_visits(donor_id,organization_id,request_id,status,creation_key,created_by) VALUES($1,$2,$3,'confirmed',$4,$5) RETURNING *`,[donorId,request.organization_id,requestId,key,req.user!.id])).rows[0];
     await client.query("INSERT INTO donor_visit_events(visit_id,status,actor_id,operation_key) VALUES($1,'confirmed',$2,$3)",[row.id,req.user!.id,key]);
+    await client.query(`INSERT INTO request_response_reviews(request_id,donor_id,organization_id,reviewed_by,decision,reason)
+      VALUES($1,$2,$3,$4,'approved','Attendance confirmed after donor review')
+      ON CONFLICT (request_id,donor_id) DO UPDATE SET reviewed_by=EXCLUDED.reviewed_by,decision='approved',reason=EXCLUDED.reason,created_at=NOW()`,
+      [requestId,donorId,request.organization_id,req.user!.id]);
     await notice(client,donorId,'Attendance confirmed',`${request.hospital_name} has confirmed your attendance for request #${requestId}. Show your Donor ID when you arrive. You can cancel your mission if you cannot attend.`,`attendance:${row.id}`);
     await audit(client,req,'DONOR_ATTENDANCE_CONFIRMED','donor_visit',row.id,{requestId,donorId});
     return row;
   });
   res.json({visit});
+}
+
+export async function donorRequestReview(req: AuthRequest, res: Response) {
+  const requestId = positiveId(req.params.id), donorId = positiveId(req.params.donorId);
+  const review = await transaction(async client => {
+    const request = await lockRequest(client, requestId);
+    if (String(request.organization_id) !== req.user!.orgId) throw new HttpError(403, 'This request belongs to another institution');
+    const donor = (await client.query(
+      `SELECT u.id, u.status, dp.full_name, dp.phone, dp.blood_group, dp.blood_group_verified, dp.district
+       FROM users u JOIN donor_profiles dp ON dp.user_id = u.id
+       WHERE u.id = $1 AND u.role = 'donor'
+         AND EXISTS (SELECT 1 FROM notifications n WHERE n.request_id = $2 AND n.donor_id = u.id AND n.response_status = 'accepted')`,
+      [donorId, requestId],
+    )).rows[0];
+    if (!donor) throw new HttpError(404, 'Accepted donor response not found for this request');
+    const donationSummary = await getGlobalDonorSummary(client, donorId);
+    const safetySummary = await getDonorSafetySummary(client, donorId);
+    const existingReview = (await client.query(
+      `SELECT r.decision, r.reason, r.created_at, u.email AS reviewed_by_email
+       FROM request_response_reviews r LEFT JOIN users u ON u.id = r.reviewed_by
+       WHERE r.request_id = $1 AND r.donor_id = $2`,
+      [requestId, donorId],
+    )).rows[0] || null;
+    const blockingReasons: string[] = [];
+    if (donor.status !== 'active') blockingReasons.push('Donor account is not active');
+    if (!donor.blood_group_verified) blockingReasons.push('Donor blood group is not verified');
+    if (safetySummary.active_restrictions.length) {
+      blockingReasons.push(`Active clinically authorized deferral (${safetySummary.active_restrictions[0].restriction_type.replace('_', ' ')})`);
+    }
+    if (!donationSummary.interval_eligible) {
+      blockingReasons.push(`Donation interval not met until ${donationSummary.next_eligible_date}`);
+    }
+    await audit(client, req, 'REQUEST_DONOR_REVIEWED', 'blood_request', requestId, { donorId });
+    return {
+      donor,
+      donationSummary,
+      safetySummary,
+      eligibilityReview: {
+        eligibleForApproval: blockingReasons.length === 0,
+        blockingReasons,
+        reviewRequired: safetySummary.follow_up_required_alerts > 0 || blockingReasons.length > 0,
+        nextEligibleDate: donationSummary.next_eligible_date,
+        existingReview,
+      },
+    };
+  });
+  res.json(review);
+}
+
+export async function reviewDonorResponse(req: AuthRequest, res: Response) {
+  const requestId = positiveId(req.params.id), donorId = positiveId(req.params.donorId);
+  const { decision, reason } = req.body as { decision?: unknown; reason?: unknown };
+  if (decision !== 'approved' && decision !== 'rejected' && decision !== 'review_requested') {
+    throw new HttpError(400, 'Decision must be approved, rejected, or review_requested');
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+  if (decision === 'rejected' && (!cleanReason || cleanReason.length > 1000)) {
+    throw new HttpError(400, 'A rejection reason (1–1000 characters) is required');
+  }
+  if (cleanReason.length > 1000) throw new HttpError(400, 'Reason must be at most 1000 characters');
+
+  const result = await transaction(async client => {
+    const request = await lockRequest(client, requestId);
+    if (String(request.organization_id) !== req.user!.orgId) throw new HttpError(403, 'This request belongs to another institution');
+    await lockDonor(client, donorId);
+    const notif = (await client.query(
+      "SELECT id, response_status, closed_at FROM notifications WHERE request_id = $1 AND donor_id = $2 AND response_status = 'accepted'",
+      [requestId, donorId],
+    )).rows[0];
+    if (!notif) throw new HttpError(404, 'Accepted donor response not found for this request');
+    const donationSummary = await getGlobalDonorSummary(client, donorId);
+    const safetySummary = await getDonorSafetySummary(client, donorId);
+    if (decision === 'approved') {
+      if (safetySummary.active_restrictions.length) {
+        throw new HttpError(409, 'Cannot approve donor: an active clinically authorized donation deferral exists.');
+      }
+      if (!donationSummary.interval_eligible) {
+        throw new HttpError(409, `Cannot approve donor: next eligible date is ${donationSummary.next_eligible_date}.`);
+      }
+    }
+    const snapshot = {
+      totalDonations: donationSummary.total_donations,
+      lastDonationDate: donationSummary.last_donation_date,
+      daysSinceLastDonation: donationSummary.days_since_last_donation,
+      intervalEligible: donationSummary.interval_eligible,
+      activeRestrictions: safetySummary.active_restrictions.length,
+    };
+    const saved = (await client.query(
+      `INSERT INTO request_response_reviews(request_id, donor_id, organization_id, reviewed_by, decision, reason, eligibility_snapshot)
+       VALUES($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (request_id, donor_id) DO UPDATE
+       SET reviewed_by = EXCLUDED.reviewed_by, decision = EXCLUDED.decision, reason = EXCLUDED.reason, eligibility_snapshot = EXCLUDED.eligibility_snapshot, created_at = NOW()
+       RETURNING *`,
+      [requestId, donorId, request.organization_id, req.user!.id, decision, cleanReason, JSON.stringify(snapshot)],
+    )).rows[0];
+    if (decision === 'rejected' && !notif.closed_at) {
+      await client.query('UPDATE notifications SET closed_at = NOW() WHERE id = $1', [notif.id]);
+      await notice(client, donorId, 'Request response updated', `${request.hospital_name} could not confirm your participation for request #${requestId} at this time.`, `review-reject:${requestId}:${donorId}`);
+    }
+    await audit(client, req, 'REQUEST_DONOR_DECISION', 'blood_request', requestId, { donorId, decision });
+    return saved;
+  });
+  res.json({ review: result });
 }
 export async function startDonorVisit(req: AuthRequest, res: Response) {
   const donorId=positiveId(req.params.id),key=uuid(req.body.operationKey);
@@ -130,6 +246,8 @@ export async function recordVisitOutcome(req: AuthRequest, res: Response) {
     if (!((visit.status==='confirmed' && ['arrived','no_show'].includes(outcome)) || (visit.status==='arrived' && ['collected','not_collected'].includes(outcome)))) throw new HttpError(409,'This outcome is not available for the current visit. Refresh the donor details.');
     if (outcome==='collected') {
       if (!donor.blood_group_verified || (request && !requestBloodGroups(request).includes(donor.blood_group))) throw new HttpError(409,'A verified matching blood group is required before recording collection.');
+      const restrictions = await getActiveClinicalRestrictions(client, donorId);
+      if (restrictions.length) throw new HttpError(409, 'This donor has an active clinically authorized donation deferral.');
       const dates=(await client.query(`SELECT $1::date <= ${SQL_COLOMBO_TODAY} AND $1::date >= ($2::timestamptz AT TIME ZONE 'Asia/Colombo')::date AS valid`,[collectionDate,visit.arrived_at])).rows[0];
       if (!dates.valid) throw new HttpError(400,'Collection date must be between arrival and today.');
       // Temporarily bypass interval enforcement in local testing, without changing

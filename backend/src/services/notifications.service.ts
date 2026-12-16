@@ -35,6 +35,8 @@ async function sendFCM(token: string, notificationId: number, requestId?: number
 }
 
 export async function processPushJobs(send: (token: string, notificationId: number, requestId?: number | null) => Promise<void> = sendFCM) {
+  await pool.query(`UPDATE donor_current_locations SET location=NULL,accuracy_m=NULL,observed_at=NULL,expires_at=NULL
+    WHERE expires_at<=NOW() OR donor_id IN (SELECT user_id FROM donor_profiles WHERE deleted_at IS NOT NULL OR NOT location_consent OR NOT matching_consent OR NOT data_processing_consent)`);
   if (process.env.PUSH_TRANSPORT !== 'fcm') return;
   await pool.query(`UPDATE push_delivery_jobs SET status = 'failed', lease_until = NULL
     WHERE attempts >= 5 AND (status = 'pending' OR (status = 'processing' AND lease_until < NOW()))`);

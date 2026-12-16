@@ -38,9 +38,12 @@ async function main() {
       const id = (await db.query("INSERT INTO users(email,password_hash,role) VALUES($1,'synthetic','donor') RETURNING id", [`push-${i}@example.test`])).rows[0].id;
       donors.push(id);
       await db.query(`INSERT INTO donor_profiles(user_id,blood_group,blood_group_verified,latitude,longitude,
-        consent_status,consent_recorded_at,availability_updated_at) VALUES($1,'O+',true,6.9,79.86,'granted',NOW(),NOW())`, [id]);
+        consent_status,consent_recorded_at,availability_updated_at,home_location_confirmed_at) VALUES($1,'O+',true,6.9,79.86,'granted',NOW(),NOW(),NOW())`, [id]);
       tokens.push((await issueTokenPair({ id: String(id), role: 'donor', orgId: null })).accessToken);
     }
+    await db.query('UPDATE donor_profiles SET latitude=7.3,longitude=80.6 WHERE user_id=$1',[donors[0]]);
+    await db.query(`INSERT INTO donor_current_locations(donor_id,consented,location,accuracy_m,observed_at,expires_at)
+      VALUES($1,true,ST_SetSRID(ST_MakePoint(79.86,6.9),4326)::geography,10,NOW(),NOW()+INTERVAL '10 minutes')`,[donors[0]]);
     server = http.createServer((await import('./app')).createApp());
     await new Promise<void>(resolve => server!.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}/api`;

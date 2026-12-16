@@ -69,6 +69,7 @@ async function main() {
   await assert.rejects(()=>seedDonors(),/only in development/);
   process.env.NODE_ENV = 'development';
   console.log('PASS: complete fixtures, preserved existing credentials and real profiles, repeatability and development guard');
+  await db.query('UPDATE donor_profiles SET home_location_confirmed_at=NOW() WHERE is_simulated');
 
   const banks = (await db.query("SELECT * FROM organizations WHERE type='bloodbank' ORDER BY id")).rows;
   const donors = (await db.query("SELECT u.id,u.email,u.status,dp.* FROM users u JOIN donor_profiles dp ON dp.user_id=u.id WHERE dp.is_simulated")).rows;
@@ -157,6 +158,21 @@ async function main() {
     return response.data.accessToken as string;
   }
   const localToken = await login(local.email),remoteToken = await login(remote.email);
+  const gpsPath='/api/donors/me/current-location';
+  const fix={consented:true,latitude:6.903,longitude:79.8612,accuracy:10,observedAt:new Date().toISOString()};
+  assert.equal((await api(gpsPath,fix,undefined,'PATCH')).status,401);
+  assert.equal((await api(gpsPath,{...fix,donorId:remote.user_id},localToken,'PATCH')).status,400);
+  for (const invalid of [{accuracy:500},{latitude:91},{observedAt:new Date(Date.now()-60000).toISOString()}]) {
+    assert.equal((await api(gpsPath,{...fix,...invalid},localToken,'PATCH')).status,400);
+  }
+  assert.equal((await api(gpsPath,fix,localToken,'PATCH')).status,200);
+  const locationStatus=(await api(gpsPath,undefined,localToken)).data;
+  assert.equal(locationStatus.consented,true);
+  assert.equal(locationStatus.latitude,undefined);
+  assert.equal((await db.query('SELECT * FROM donor_current_locations WHERE donor_id=$1',[remote.user_id])).rowCount,0);
+  assert.equal((await api(gpsPath,{consented:false},localToken,'PATCH')).status,200);
+  assert.equal((await db.query('SELECT location FROM donor_current_locations WHERE donor_id=$1',[local.user_id])).rows[0].location,null);
+  console.log('PASS: authenticated self-only current location, invalid/stale/inaccurate fix rejection, private status and withdrawal clearing');
   // Exercise the exact staff submission -> super admin review -> donor surfaces flow.
   const passwordHash = (await db.query('SELECT password_hash FROM users WHERE id=$1',[local.user_id])).rows[0].password_hash;
   await db.query(`INSERT INTO users(email,password_hash,role,organization_id,is_bank_account)

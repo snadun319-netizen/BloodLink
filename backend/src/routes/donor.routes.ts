@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { currentLocation } from '../controllers/currentLocation.controller';
 import donorVerificationRoutes from "./donorVerification.routes";
 import {
   getDonorHomeDashboard,
@@ -13,6 +14,7 @@ import { validateRouteIds } from "../middleware/validation.middleware";
 import { documentUpload, uploadVerificationDocument, getDonationRecordLink } from "../controllers/documents.controller";
 import { uploadLimiter } from "../middleware/rateLimiter.middleware";
 import { deleteMyAccount, getMyConsent, patchMyConsent } from "../controllers/privacy.controller";
+import { listDonorHealthAlerts, donorHealthAlertDetail, acknowledgeDonorHealthAlert } from '../controllers/healthAlerts.controller';
 
 const router = Router();
 
@@ -22,6 +24,8 @@ router.get('/banks', optionalAuthenticate, getBloodBanks);
 router.use(donorVerificationRoutes);
 router.use(authenticate, requireRole('donor'));
 router.get('/me', getMyProfile);
+router.get('/me/current-location', currentLocation);
+router.patch('/me/current-location', currentLocation);
 router.patch('/me', updateMyProfile);
 router.patch('/me/availability', setAvailability);
 router.get('/me/consent', getMyConsent);
@@ -29,6 +33,9 @@ router.patch('/me/consent', patchMyConsent);
 router.post('/me/delete-account', deleteMyAccount);
 router.post('/me/verification-documents', uploadLimiter, documentUpload, uploadVerificationDocument);
 router.get('/me/donation-record', getDonationRecordLink);
+router.get('/me/health-alerts', listDonorHealthAlerts);
+router.get('/me/health-alerts/:id', validateRouteIds, donorHealthAlertDetail);
+router.post('/me/health-alerts/:id/acknowledge', validateRouteIds, acknowledgeDonorHealthAlert);
 
 // GET /api/donors/home - Personalized dashboard data (donor profile, emergency match, active requests)
 router.get("/home", getDonorHomeDashboard);

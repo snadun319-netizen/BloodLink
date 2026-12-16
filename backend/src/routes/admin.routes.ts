@@ -14,6 +14,7 @@ import { validateBankAccount, validateBankOnboarding, validateBankAccountSelecti
 import { listRequestReviews, reviewBloodRequest } from '../controllers/requestReview.controller';
 import { listDonorSuspensionRequests, reviewDonorSuspension } from '../controllers/donorSuspension.controller';
 import { triggerRetentionCleanup } from '../controllers/privacy.controller';
+import { adminListHealthAlerts } from '../controllers/healthAlerts.controller';
 
 const router = Router();
 
@@ -25,6 +26,7 @@ router.get("/users", listUsers);
 router.patch("/users/:id/status", updateUserStatus);
 router.get("/stats", getDashboardStats);
 router.get("/audit-logs", listAuditLogs);
+router.get('/health-alerts', adminListHealthAlerts);
 router.post("/retention/cleanup", triggerRetentionCleanup);
 router.get('/delivery-status', deliveryStatus);
 router.get('/blood-requests', listRequestReviews);

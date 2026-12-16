@@ -83,10 +83,18 @@ export async function institutionRequestDetails(req: AuthRequest, res: Response)
   if (!request) throw new HttpError(404, 'Blood request not found');
   const responses = (await pool.query(`SELECT n.donor_id, n.response_status, n.responded_at, n.closed_at,
     v.status AS visit_status,v.id AS visit_id,
+    rr.decision AS review_decision, rr.reason AS review_reason,
+    EXISTS (
+      SELECT 1 FROM donor_health_restrictions r
+      WHERE r.donor_id = n.donor_id AND r.status = 'active'
+        AND r.effective_date <= (NOW() AT TIME ZONE 'Asia/Colombo')::date
+        AND (r.restriction_type = 'permanent_deferral' OR r.review_date IS NULL OR r.review_date >= (NOW() AT TIME ZONE 'Asia/Colombo')::date)
+    ) AS has_active_restriction,
     CASE WHEN n.response_status = 'accepted' THEN dp.full_name END AS full_name,
     CASE WHEN n.response_status = 'accepted' THEN dp.phone END AS phone
     FROM notifications n JOIN donor_profiles dp ON dp.user_id = n.donor_id
     LEFT JOIN donor_visits v ON v.request_id=n.request_id AND v.donor_id=n.donor_id
+    LEFT JOIN request_response_reviews rr ON rr.request_id=n.request_id AND rr.donor_id=n.donor_id
     WHERE n.request_id = $1 ORDER BY n.id DESC LIMIT 1000`, [id])).rows;
   const messages = (await pool.query('SELECT id, donor_id, message, created_at FROM coordinator_messages WHERE request_id = $1 ORDER BY id DESC LIMIT 100', [id])).rows;
   res.json({ request, responses, messages, coverage: await requestCoverage(id) });

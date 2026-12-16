@@ -126,6 +126,29 @@ async function main() {
     fs.mkdirSync(path.resolve(__dirname,'../../.qa-private/release'),{recursive:true});
     fs.writeFileSync(path.resolve(__dirname,'../../.qa-private/release/spatial-query-plan.json'),JSON.stringify(plan,null,2));
     console.log('PASS: actual PostGIS backfill, coordinate bounds, boundary precision, both pin updates, 10000-donor GiST plan, calendar-month eligibility and timezone boundaries');
+    const { withinRadiusSQL, distanceSQL } = await import('./services/coordination.service');
+    await db.query('UPDATE donor_profiles SET home_location_confirmed_at=NOW() WHERE user_id=$1',[u1]);
+    const selected = async () => (await db!.query(`SELECT ${withinRadiusSQL('dp','o','10')} AS inside,
+      ${distanceSQL('dp','o')} AS km FROM donor_profiles dp CROSS JOIN organizations o WHERE dp.user_id=$1 AND o.id=$2`,[u1,org.id])).rows[0];
+    assert.equal((await selected()).inside,true,'Confirmed home fallback');
+    await db.query(`INSERT INTO donor_current_locations(donor_id,consented,location,accuracy_m,observed_at,expires_at)
+      VALUES($1,true,ST_SetSRID(ST_MakePoint(80.6,7.3),4326)::geography,10,NOW(),NOW()+INTERVAL '10 minutes')`,[u1]);
+    assert.equal((await selected()).inside,false,'Fresh far GPS overrides nearby home');
+    await db.query(`UPDATE donor_current_locations SET expires_at=NOW()-INTERVAL '1 second',observed_at=NOW()-INTERVAL '11 minutes' WHERE donor_id=$1`,[u1]);
+    assert.equal((await selected()).inside,true,'Stale GPS falls back home');
+    await db.query(`UPDATE donor_profiles SET latitude=7.3,longitude=80.6 WHERE user_id=$1`,[u1]);
+    assert.equal((await selected()).inside,false,'Both unavailable or outside');
+    await db.query(`UPDATE donor_current_locations SET location=ST_SetSRID(ST_MakePoint(79.8612,6.9027),4326)::geography,
+      observed_at=NOW(),expires_at=NOW()+INTERVAL '10 minutes' WHERE donor_id=$1`,[u1]);
+    assert.equal((await selected()).inside,true,'Fresh nearby GPS overrides distant home');
+    assert.ok(Number((await selected()).km)<0.001);
+    await db.query('UPDATE donor_current_locations SET consented=false WHERE donor_id=$1',[u1]);
+    assert.equal((await selected()).inside,false,'Withdrawn GPS consent falls back');
+    await db.query('UPDATE donor_profiles SET home_location_confirmed_at=NULL WHERE user_id=$1',[u1]);
+    assert.equal((await selected()).inside,false,'No confirmed home or current fix excluded');
+    const savedHome = (await db.query('SELECT latitude FROM donor_profiles WHERE user_id=$1',[u1])).rows[0].latitude;
+    assert.equal(Number(savedHome),7.3,'Temporary GPS never overwrites home');
+    console.log('PASS: GPS priority, expiry, consent withdrawal, confirmed-home fallback, no-source exclusion, accurate distance and separate persistence');
     console.log('PASS: PostGIS extension, GiST indexes, triggers, ST_DWithin and ST_Distance verified');
   } finally {
     if (db) await db.end().catch(() => {});
