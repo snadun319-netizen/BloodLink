@@ -1,5 +1,10 @@
 # BloodLink project guide
 
+Location matching now supports explicit foreground GPS sharing through Profile.
+Migration 021 stores one temporary fix separately from home. The shared matching
+SQL selects fresh consented GPS, then explicitly confirmed home, then no point.
+See docs/location-audit.md. Directions remains independent of matching consent.
+
 This file is the starting point for future coding agents. Read it before editing
 the repository, then inspect the current code and package manifests. Keep this
 guide current when a workflow, configuration requirement or map integration changes.
