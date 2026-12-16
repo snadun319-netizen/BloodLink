@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useLanguage } from '../i18n';
 import { colors } from '../theme/colors';
 
 interface StepIndicatorProps {
@@ -8,10 +9,11 @@ interface StepIndicatorProps {
 }
 
 export const StepIndicator: React.FC<StepIndicatorProps> = ({ currentStep, totalSteps = 4 }) => {
+  const { t } = useLanguage();
   return (
     <View style={styles.container}>
       <Text style={styles.label}>
-        Step {currentStep} of {totalSteps}
+        {t('common.stepOf', { current: currentStep, total: totalSteps })}
       </Text>
       <View style={styles.barContainer}>
         {Array.from({ length: totalSteps }).map((_, index) => {

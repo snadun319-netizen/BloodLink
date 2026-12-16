@@ -71,7 +71,12 @@ function validate(work: (req: Request) => void): RequestHandler {
 }
 export const validateJsonBody: RequestHandler = (req, res, next) => {
   // Match Express's default case-insensitive, optional-trailing-slash routing.
-  if (req.method === 'POST' && /^\/api\/donors\/me\/verification-documents\/?$/i.test(req.path) && req.is('multipart/form-data')) return next();
+  if (
+    req.method === 'POST' &&
+    (/^\/api\/donors\/me\/verification-documents\/?$/i.test(req.path) ||
+      /^\/api\/institution\/camps\/flyer\/?$/i.test(req.path)) &&
+    req.is('multipart/form-data')
+  ) return next();
   if (["POST", "PUT", "PATCH"].includes(req.method) && (!req.body || typeof req.body !== "object" || Array.isArray(req.body))) {
     return res.status(400).json({ error: "A JSON object is required" });
   }

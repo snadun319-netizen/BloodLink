@@ -9,6 +9,12 @@ export interface RequestAcceptance {
 }
 
 export interface AlertRequestItem extends RequestAcceptance {
+  collectedUnits?: number;
+  expiresAt?: string | null;
+  status?: string;
+  department?: string | null;
+  verifiedInstitution?: boolean;
+  location?: { latitude: number; longitude: number } | null;
   bloodGroups?: string[];
   id: string;
   hospitalName: string;

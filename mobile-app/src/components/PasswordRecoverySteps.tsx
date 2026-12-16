@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { CheckIcon } from './Icons';
+import { useLanguage } from '../i18n';
 import { colors } from '../theme/colors';
 
 interface PasswordRecoveryStepsProps {
@@ -8,35 +9,36 @@ interface PasswordRecoveryStepsProps {
 }
 
 export const PasswordRecoverySteps: React.FC<PasswordRecoveryStepsProps> = ({ currentStep }) => {
+  const { t } = useLanguage();
   const steps = [
     {
       stepNum: 1,
-      titleDone: 'Request submitted',
-      descDone: currentStep === 3 ? 'Completed via registered email' : 'Verification email dispatched',
-      titleActive: 'Submit request',
-      descActive: 'Enter your email and click send below',
+      titleDone: t('reset.steps.s1DoneTitle'),
+      descDone: currentStep === 3 ? t('reset.steps.s1DoneDesc3') : t('reset.steps.s1DoneDesc'),
+      titleActive: t('reset.steps.s1ActiveTitle'),
+      descActive: t('reset.steps.s1ActiveDesc'),
     },
     {
       stepNum: 2,
-      titleDone: 'OTP verified',
-      descDone: '6-digit security code accepted',
-      titleActive: 'Enter 6-digit OTP code',
-      descActive: 'Check spam or junk folder if delayed',
-      titlePending: 'Check your inbox',
-      descPending: 'Receive OTP valid for 15 mins',
+      titleDone: t('reset.steps.s2DoneTitle'),
+      descDone: t('reset.steps.s2DoneDesc'),
+      titleActive: t('reset.steps.s2ActiveTitle'),
+      descActive: t('reset.steps.s2ActiveDesc'),
+      titlePending: t('reset.steps.s2PendingTitle'),
+      descPending: t('reset.steps.s2PendingDesc'),
     },
     {
       stepNum: 3,
-      titleActive: 'Set new password',
-      descActive: currentStep === 3 ? 'Enter and confirm strong credentials' : 'Enter OTP and create strong credentials & login',
-      titlePending: 'Set new password',
-      descPending: 'Create strong credentials & login',
+      titleActive: t('reset.steps.s3Title'),
+      descActive: currentStep === 3 ? t('reset.steps.s3ActiveDesc3') : t('reset.steps.s3ActiveDesc'),
+      titlePending: t('reset.steps.s3Title'),
+      descPending: t('reset.steps.s3PendingDesc'),
     },
   ];
 
   return (
     <View style={styles.card}>
-      <Text style={styles.sectionTitle}>PASSWORD RECOVERY STEPS</Text>
+      <Text style={styles.sectionTitle}>{t('reset.steps.heading')}</Text>
       <View style={styles.stepsContainer}>
         {steps.map((item, index) => {
           const isDone = item.stepNum < currentStep;

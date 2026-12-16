@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { DatePickerSheet } from './DatePickerSheet';
+import { useLanguage, SINHALA_MONTHS_FULL, SINHALA_MONTHS_SHORT, SINHALA_WEEKDAYS_SHORT } from '../i18n';
 import { colors } from '../theme/colors';
 import { birthDateToString, birthMonthDays, dateInBirthMonth, moveBirthDateToMonth } from '../utils/birthDate';
 
@@ -16,11 +17,14 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** Uses existing React Native components, including in Expo Go. */
 export function BirthDatePicker({ value, maximumDate, onConfirm, onCancel }: BirthDatePickerProps) {
+  const { isSinhala, t } = useLanguage();
   const [selected, setSelected] = useState(value);
   const [view, setView] = useState<'days' | 'months' | 'years'>('days');
   const year = selected.getFullYear();
   const month = selected.getMonth();
   const maximum = birthDateToString(maximumDate);
+  const monthsFull = isSinhala ? SINHALA_MONTHS_FULL : MONTHS;
+  const weekdays = isSinhala ? SINHALA_WEEKDAYS_SHORT : WEEKDAYS;
   const years = Array.from({ length: maximumDate.getFullYear() - Math.min(1900, year) + 1 }, (_, index) => maximumDate.getFullYear() - index);
   const moveToMonth = (nextYear: number, nextMonth: number) => {
     setSelected(moveBirthDateToMonth(selected, nextYear, nextMonth, maximumDate));
@@ -33,16 +37,16 @@ export function BirthDatePicker({ value, maximumDate, onConfirm, onCancel }: Bir
     <DatePickerSheet onCancel={onCancel} onConfirm={() => onConfirm(selected)}>
       <View style={styles.content}>
         <View style={styles.navigation}>
-          <TouchableOpacity style={[styles.arrow, !canGoBack && styles.disabled]} onPress={() => moveToMonth(year, month - 1)} disabled={!canGoBack} accessibilityRole="button" accessibilityLabel="Previous month">
+          <TouchableOpacity style={[styles.arrow, !canGoBack && styles.disabled]} onPress={() => moveToMonth(year, month - 1)} disabled={!canGoBack} accessibilityRole="button" accessibilityLabel={t('datePicker.prevMonth')}>
             <Text style={styles.arrowText}>‹</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.headingButton} onPress={() => setView(view === 'months' ? 'days' : 'months')} accessibilityRole="button" accessibilityLabel="Choose month">
-            <Text style={styles.heading}>{MONTHS[month]}</Text>
+          <TouchableOpacity style={styles.headingButton} onPress={() => setView(view === 'months' ? 'days' : 'months')} accessibilityRole="button" accessibilityLabel={t('datePicker.chooseMonth')}>
+            <Text style={styles.heading}>{monthsFull[month]}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.headingButton} onPress={() => setView(view === 'years' ? 'days' : 'years')} accessibilityRole="button" accessibilityLabel="Choose year">
+          <TouchableOpacity style={styles.headingButton} onPress={() => setView(view === 'years' ? 'days' : 'years')} accessibilityRole="button" accessibilityLabel={t('datePicker.chooseYear')}>
             <Text style={styles.heading}>{year} ▾</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.arrow, !canGoNext && styles.disabled]} onPress={() => moveToMonth(nextMonth.getFullYear(), nextMonth.getMonth())} disabled={!canGoNext} accessibilityRole="button" accessibilityLabel="Next month">
+          <TouchableOpacity style={[styles.arrow, !canGoNext && styles.disabled]} onPress={() => moveToMonth(nextMonth.getFullYear(), nextMonth.getMonth())} disabled={!canGoNext} accessibilityRole="button" accessibilityLabel={t('datePicker.nextMonth')}>
             <Text style={styles.arrowText}>›</Text>
           </TouchableOpacity>
         </View>
@@ -60,11 +64,12 @@ export function BirthDatePicker({ value, maximumDate, onConfirm, onCancel }: Bir
           />
         ) : view === 'months' ? (
           <View style={styles.grid}>
-            {MONTHS.map((name, index) => {
+            {monthsFull.map((name, index) => {
               const disabled = birthDateToString(dateInBirthMonth(year, index)) > maximum;
+              const shortLabel = isSinhala ? SINHALA_MONTHS_SHORT[index] : name.slice(0, 3);
               return (
                 <TouchableOpacity key={name} style={[styles.option, index === month && styles.active, disabled && styles.disabled]} disabled={disabled} onPress={() => { moveToMonth(year, index); setView('days'); }} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: index === month, disabled }}>
-                  <Text style={[styles.optionText, index === month && styles.activeText]}>{name.slice(0, 3)}</Text>
+                  <Text style={[styles.optionText, index === month && styles.activeText]}>{shortLabel}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -72,20 +77,21 @@ export function BirthDatePicker({ value, maximumDate, onConfirm, onCancel }: Bir
         ) : (
           <>
             <View style={styles.grid}>
-              {WEEKDAYS.map((day) => <View key={day} style={styles.cell}><Text style={styles.weekday}>{day}</Text></View>)}
+              {weekdays.map((day) => <View key={day} style={styles.cell}><Text style={styles.weekday}>{day}</Text></View>)}
               {birthMonthDays(year, month).map((day, index) => {
                 if (day === null) return <View key={`empty-${index}`} style={styles.cell} />;
                 const date = dateInBirthMonth(year, month, day);
                 const disabled = birthDateToString(date) > maximum;
                 const active = day === selected.getDate();
+                const dateLabel = isSinhala ? `${year} ${monthsFull[month]} ${day}` : `${day} ${monthsFull[month]} ${year}`;
                 return (
-                  <TouchableOpacity key={day} style={[styles.cell, active && styles.active, disabled && styles.disabled]} onPress={() => setSelected(date)} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${day} ${MONTHS[month]} ${year}`} accessibilityState={{ selected: active, disabled }}>
+                  <TouchableOpacity key={day} style={[styles.cell, active && styles.active, disabled && styles.disabled]} onPress={() => setSelected(date)} disabled={disabled} accessibilityRole="button" accessibilityLabel={dateLabel} accessibilityState={{ selected: active, disabled }}>
                     <Text style={[styles.day, active && styles.activeText]}>{day}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
-            <Text style={styles.selectedDate}>{selected.getDate()} {MONTHS[month]} {year}</Text>
+            <Text style={styles.selectedDate}>{isSinhala ? `${year} ${monthsFull[month]} ${selected.getDate()}` : `${selected.getDate()} ${monthsFull[month]} ${year}`}</Text>
           </>
         )}
       </View>

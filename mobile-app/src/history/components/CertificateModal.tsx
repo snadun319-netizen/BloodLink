@@ -5,18 +5,19 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
 import { ColorPalette, radius } from '../../profile/theme';
 import { historyColors as colors } from './historyPresentation';
 import { formatDate } from '../../profile/utils/format';
 import { sharePdf } from '../../shared/pdf/pdfService';
 import { buildCertificateHtml, buildCertificateRef } from '../../shared/pdf/pdfTemplates';
+import { useLanguage } from '../../i18n';
 import { DonationRecord } from '../types/history';
 
 const FONT_CAP = 1.2;
@@ -42,14 +43,16 @@ export default function CertificateModal({
   isMock,
   onClose,
 }: Props) {
-
+  const { language, t, td } = useLanguage();
   const [busy, setBusy] = useState(false);
 
   if (!record) return null;
 
   const verified = record.status === 'verified';
-  const dateText = displayDate(record.donatedAt);
-  const name = donorName && donorName.trim() ? donorName.trim() : 'Valued Donor';
+  const dateText = Number.isNaN(new Date(record.donatedAt).getTime())
+    ? record.donatedAt
+    : formatDate(record.donatedAt, language);
+  const name = donorName && donorName.trim() ? donorName.trim() : t('home.valuedDonor');
   const reference = buildCertificateRef(record.id, record.donatedAt);
 
   const handleShare = async () => {
@@ -64,25 +67,22 @@ export default function CertificateModal({
         bloodGroup: bloodGroup ?? '',
         donationId: record.id,
         isMock,
-      });
-      await sharePdf(html, 'BloodLink donation certificate', 'landscape');
+      }, language);
+      await sharePdf(html, t('certificate.pdfShareTitle'), 'landscape');
     } catch {
-      Alert.alert('Could not create the PDF', 'Please try again in a moment.');
+      Alert.alert(t('labModal.pdfErrorTitle'), t('labModal.pdfErrorBody'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={styles.sheet} accessibilityViewIsModal>
+    <AppBottomSheet visible={visible} onClose={onClose} busy={busy} accessibilityLabel={t('certificate.title')} maxHeight="88%" sheetStyle={styles.sheet}>
           <View style={styles.headerRow}>
             <Text style={styles.title} maxFontSizeMultiplier={FONT_CAP} numberOfLines={1}>
-              Donation certificate
+              {t('certificate.title')}
             </Text>
-            <Pressable onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close certificate">
+            <Pressable onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel={t('certificate.closeA11y')}>
               <Ionicons name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
@@ -91,7 +91,7 @@ export default function CertificateModal({
             <View style={styles.pending}>
               <Ionicons name="time-outline" size={30} color={colors.warning} />
               <Text style={styles.pendingText} maxFontSizeMultiplier={FONT_CAP}>
-                The certificate is available after the donation is verified.
+                {t('certificate.pendingBody')}
               </Text>
             </View>
           ) : (
@@ -99,7 +99,7 @@ export default function CertificateModal({
               {isMock && (
                 <View style={styles.sample}>
                   <Text style={styles.sampleText} maxFontSizeMultiplier={FONT_CAP}>
-                    SAMPLE DATA - demo only
+                    {t('labModal.sampleBanner')}
                   </Text>
                 </View>
               )}
@@ -116,36 +116,34 @@ export default function CertificateModal({
                     <Text style={styles.brand} maxFontSizeMultiplier={FONT_CAP}>BloodLink</Text>
                   </View>
                   <Text style={styles.certTitle} maxFontSizeMultiplier={FONT_CAP}>
-                    Certificate of Appreciation
+                    {t('certificate.appreciationTitle')}
                   </Text>
                   <View style={styles.rule} />
                   <Text style={styles.presented} maxFontSizeMultiplier={FONT_CAP}>
-                    This certificate is presented to
+                    {t('certificate.presentedTo')}
                   </Text>
                   <Text style={styles.donor} maxFontSizeMultiplier={FONT_CAP}>{name}</Text>
                   <Text style={styles.recognition} maxFontSizeMultiplier={FONT_CAP}>
-                    in grateful recognition of a voluntary whole blood donation, contributing to the
-                    well-being of patients in need.
+                    {t('certificate.recognition')}
                   </Text>
 
                   <View style={styles.details}>
-                    <Detail styles={styles} label="Hospital" value={record.hospitalName} />
-                    <Detail styles={styles} label="Date" value={dateText} />
-                    <Detail styles={styles} label="Type" value={record.donationType} />
+                    <Detail styles={styles} label={t('certificate.hospital')} value={record.hospitalName} />
+                    <Detail styles={styles} label={t('certificate.date')} value={dateText} />
+                    <Detail styles={styles} label={t('certificate.type')} value={td(record.donationType)} />
                     <Detail
                       styles={styles}
-                      label="Volume"
+                      label={t('certificate.volume')}
                       value={Number.isFinite(record.volumeMl) ? `${record.volumeMl} mL` : '-'}
                     />
-                    <Detail styles={styles} label="Blood group" value={bloodGroup || '-'} />
+                    <Detail styles={styles} label={t('certificate.bloodGroup')} value={bloodGroup || '-'} />
                   </View>
-                  <Text style={styles.ref} maxFontSizeMultiplier={FONT_CAP}>Reference: {reference}</Text>
+                  <Text style={styles.ref} maxFontSizeMultiplier={FONT_CAP}>{t('certificate.reference', { ref: reference })}</Text>
                 </View>
               </View>
 
               <Text style={styles.disclaimer} maxFontSizeMultiplier={FONT_CAP}>
-                Issued by BloodLink from your recorded donation. This is an appreciation certificate,
-                not a medical document.
+                {t('certificate.disclaimer')}
               </Text>
 
               <Pressable
@@ -153,22 +151,20 @@ export default function CertificateModal({
                 disabled={busy}
                 style={[styles.shareButton, busy && { opacity: 0.6 }]}
                 accessibilityRole="button"
-                accessibilityLabel="Share or save the certificate as a PDF"
+                accessibilityLabel={t('certificate.shareA11y')}
               >
                 {busy ? (
                   <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <>
                     <Ionicons name="share-outline" size={18} color={colors.onPrimary} />
-                    <Text style={styles.shareText} maxFontSizeMultiplier={FONT_CAP}>Share / Save PDF</Text>
+                    <Text style={styles.shareText} maxFontSizeMultiplier={FONT_CAP}>{t('labModal.shareBtn')}</Text>
                   </>
                 )}
               </Pressable>
             </ScrollView>
           )}
-        </View>
-      </View>
-    </Modal>
+    </AppBottomSheet>
   );
 }
 

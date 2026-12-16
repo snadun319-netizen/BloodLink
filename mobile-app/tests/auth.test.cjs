@@ -118,6 +118,27 @@ function screenHarness(initialState = [], auth = {}) {
           if (name === '../location/HomeLocationFields') return { default: 'HomeLocationFields' };
           if (name === '../location/homeLocation')
             return { isConfirmedHome: (value) => value.confirmed === true };
+          if (name.endsWith('/i18n') || name === 'i18n') {
+            const tr = {};
+            vm.runInNewContext(
+              ts.transpileModule(
+                fs.readFileSync(path.resolve(__dirname, '../src/i18n/translations.ts'), 'utf8'),
+                { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+              ).outputText,
+              { exports: tr },
+            );
+            return {
+              useLanguage: () => ({
+                language: 'en',
+                isSinhala: false,
+                setLanguage: () => {},
+                toggleLanguage: () => {},
+                t: (k, p) => tr.translate('en', k, p),
+                td: (v) => tr.translateDynamic('en', v),
+                tDistrict: (d) => tr.translateDistrict('en', d),
+              }),
+            };
+          }
           if (name.includes('utils/')) return load(name.split('/').at(-1) + '.ts');
           if (name.includes('theme/tokens')) {
             const output = {};

@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { LanguageProvider } from './src/i18n/LanguageProvider';
+import { useLanguage } from './src/i18n';
 import { CurrentLocationProvider } from './src/location/CurrentLocationContext';
 import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -36,22 +38,26 @@ import { PushTargetScreen, startPushNotificationListeners } from './src/services
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <CurrentLocationProvider>
-        <DonorActivityProvider>
-          <AppContent />
-        </DonorActivityProvider>
-        </CurrentLocationProvider>
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <CurrentLocationProvider>
+            <DonorActivityProvider>
+              <AppContent />
+            </DonorActivityProvider>
+          </CurrentLocationProvider>
+        </AuthProvider>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }
 
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
+  const { t } = useLanguage();
   const [splashFinished, setSplashFinished] = useState(false);
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('Splash');
   const [homeTab, setHomeTab] = useState<DonorTab>('Home');
+  const [requestLink, setRequestLink] = useState<string>();
   const [requestsInitialTab, setRequestsInitialTab] = useState<RequestTabType>('alerts');
   const [isNewAccount, setIsNewAccount] = useState(true);
   const [resetEmail, setResetEmail] = useState('');
@@ -59,7 +65,9 @@ function AppContent() {
   const [pendingPushScreen, setPendingPushScreen] = useState<PushTargetScreen | null>(null);
 
   useEffect(() => {
-    return startPushNotificationListeners((target) => {
+    return startPushNotificationListeners((target, payload) => {
+      setRequestLink(payload.requestId);
+      setRequestsInitialTab('alerts');
       if (isAuthenticated) {
         if (target === 'Requests') setHomeTab('Requests');
         setCurrentScreen(target);
@@ -76,6 +84,13 @@ function AppContent() {
       setPendingPushScreen(null);
     }
   }, [isAuthenticated, splashFinished, pendingPushScreen]);
+
+  const openDonorTab = (tab: DonorTab, requestId?: string, active = false) => {
+    setRequestLink(requestId);
+    setRequestsInitialTab(active ? 'active' : 'alerts');
+    setHomeTab(tab);
+    setCurrentScreen(tab);
+  };
 
   const [registrationData, setRegistrationData] = useState<RegistrationData>({
     fullName: '',
@@ -100,7 +115,7 @@ function AppContent() {
   const renderScreen = () => {
     switch (currentScreen) {
       case 'Splash':
-        if (splashFinished && isLoading) return <AppLoadingState label="Restoring your session…" />;
+        if (splashFinished && isLoading) return <AppLoadingState label={t('app.restoringSession')} />;
         return (
           <SplashScreen
             onFinish={() => setSplashFinished(true)}
@@ -227,6 +242,7 @@ function AppContent() {
           <HomeScreen
             initialTab={homeTab}
             onNavigateToRequests={(tab = 'alerts') => {
+              setRequestLink(undefined);
               setRequestsInitialTab(tab === 'active' ? 'active' : 'alerts');
               setHomeTab('Requests');
               setCurrentScreen('Requests');
@@ -243,16 +259,10 @@ function AppContent() {
         return (
           <RequestsFlow
             initialTab={requestsInitialTab}
-            onBack={() => { setRequestsInitialTab('alerts'); setHomeTab('Home'); setCurrentScreen('Home'); }}
-            onNavigateTab={(tab) => {
-              setHomeTab(tab);
-              if (tab === 'Home') { setRequestsInitialTab('alerts'); setCurrentScreen('Home'); }
-              else if (tab === 'Banks') { setRequestsInitialTab('alerts'); setCurrentScreen('Banks'); }
-              else if (tab === 'Profile') { setRequestsInitialTab('alerts'); setCurrentScreen('Profile'); }
-              else if (tab === 'History') { setRequestsInitialTab('alerts'); setCurrentScreen('History'); }
-              else if (tab === 'Requests') setCurrentScreen('Requests');
-            }}
-            onNavigateToProfile={() => setCurrentScreen('Profile')}
+            initialRequestId={requestLink}
+            onBack={() => openDonorTab('Home')}
+            onNavigateTab={openDonorTab}
+            onNavigateToProfile={() => openDonorTab('Profile')}
           />
         );
       //ISURI-END
@@ -347,10 +357,8 @@ function AppContent() {
         return (
           <NotificationsFlow
             onBack={() => setCurrentScreen('Home')}
-            onViewRequest={() => {
-              setHomeTab('Requests');
-              setCurrentScreen('Requests');
-            }}
+            onNavigateTab={openDonorTab}
+            onViewRequest={(id, active) => openDonorTab('Requests', active ? undefined : id, active)}
           />
         );
 

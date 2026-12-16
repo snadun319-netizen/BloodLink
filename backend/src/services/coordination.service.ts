@@ -59,7 +59,9 @@ export async function matchedRequests(donorId: string, limit = 100) {
     (${donorIntervalPassedSQL}) AS interval_passed,
     GREATEST(dp.next_eligible_date,dp.last_donation_date+$2::interval,
       (SELECT MAX(donation_date)+$2::interval FROM donations WHERE donor_id=dp.user_id)) ::date AS next_eligible_date,
-    o.department, o.district, ${distanceSQL('dp', 'o')} AS distance_km,
+    o.department, o.district, o.latitude AS institution_latitude, o.longitude AS institution_longitude,
+    (SELECT COALESCE(SUM(d.units_donated), 0)::integer FROM donations d WHERE d.request_id=r.id) AS collected_units,
+    ${distanceSQL('dp', 'o')} AS distance_km,
     n.response_status, n.responded_at, n.closed_at,
     (SELECT COUNT(*)::integer FROM notifications a WHERE a.request_id = r.id AND a.response_status = 'accepted' AND a.closed_at IS NULL) AS accepted_donors
     FROM blood_requests r JOIN organizations o ON o.id = r.organization_id
@@ -118,6 +120,7 @@ export async function queueNotificationPush(client: PoolClient, notificationIds:
     LEFT JOIN donor_profiles dp ON dp.user_id=n.donor_id LEFT JOIN blood_requests r ON r.id=n.request_id
     WHERE n.id = ANY($1::integer[]) AND n.dismissed_at IS NULL AND NOT COALESCE(dp.is_simulated,false) AND NOT COALESCE(r.is_simulated,false)
       AND (n.request_id IS NULL OR COALESCE(dp.emergency_notifications_consent, true))
+      AND (n.blood_camp_id IS NULL OR (COALESCE(dp.communications_consent, false) AND COALESCE(dp.data_processing_consent, true)))
     ON CONFLICT DO NOTHING`, [notificationIds]);
 }
 

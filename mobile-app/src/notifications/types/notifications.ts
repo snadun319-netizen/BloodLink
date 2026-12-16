@@ -4,7 +4,9 @@ export type NotificationKind =
     | 'lab_result' // post-donation screening report
     | 'health_advisory' // doctor's wellness advice + eligibility countdown
     | 'community_impact' // badges / milestones
-    | 'profile_synced'; // system message
+    | 'profile_synced' // system message
+    | 'blood_camp' // blood donation camp announcement
+    | 'blood_camp_cancelled'; // blood donation camp cancellation
 
 // Used by the notification filters: All / Health Reports / Urgent Alerts / Other Updates
 export type NotificationCategory = 'urgent' | 'doctor' | 'system';
@@ -34,6 +36,9 @@ export interface AppNotification {
     requestId?: string;
     distanceKm?: number;
     location?: string;
+
+    // blood_camp
+    bloodCampId?: string;
 
     // lab_result
     labReport?: LabReport;

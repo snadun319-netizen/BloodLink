@@ -1,19 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useLanguage } from '../../i18n';
 import { HistorySummary } from '../types/history';
 import { formatVolume } from '../utils/historyFormat';
 import { historyColors as c } from './historyPresentation';
 
 export default function ImpactCard({ summary }: { summary: HistorySummary }) {
+    const { t } = useLanguage();
     return <View style={s.panel}>
         <View style={s.heading}>
-            <Text style={s.title}>Your donation record</Text>
+            <Text style={s.title}>{t('impact.title')}</Text>
             {!!summary.bloodGroup && <View style={s.group}><Ionicons name="water-outline" size={15} color={c.primary} /><Text style={s.groupText}>{summary.bloodGroup}</Text></View>}
         </View>
         <View style={s.stats}>
-            <View style={s.stat}><Text style={s.value}>{summary.totalDonations}</Text><Text style={s.label}>Total donations</Text></View>
-            <View style={[s.stat, s.volume]}><Text style={s.volumeValue}>{formatVolume(summary.totalVolumeMl)}</Text><Text style={s.label}>Volume donated</Text></View>
+            <View style={s.stat}><Text style={s.value}>{summary.totalDonations}</Text><Text style={s.label}>{t('impact.totalDonations')}</Text></View>
+            <View style={[s.stat, s.volume]}><Text style={s.volumeValue}>{formatVolume(summary.totalVolumeMl)}</Text><Text style={s.label}>{t('impact.volumeDonated')}</Text></View>
         </View>
     </View>;
 }

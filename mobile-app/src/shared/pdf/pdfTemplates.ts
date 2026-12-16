@@ -76,12 +76,16 @@ export function buildCertificateRef(donationId: string, donatedAt: string): stri
 // --- Certificate HTML --------------------------------------------------------
 
 /** Builds a landscape A4 "Certificate of Appreciation" HTML document. */
-export function buildCertificateHtml(data: CertificateData): string {
+export function buildCertificateHtml(data: CertificateData, locale: 'en' | 'si' = 'en'): string {
+  const si = locale === 'si';
   const rawName = safeStr(data.donorName);
-  const name = rawName === '-' ? 'Valued Donor' : escapeHtml(rawName);
+  const name = rawName === '-' ? (si ? 'ගෞරවනීය රුධිර දායකයා' : 'Valued Donor') : escapeHtml(rawName);
   const hospital = escapeHtml(safeStr(data.hospitalName));
   const date = escapeHtml(safeStr(data.donatedAt));
-  const type = escapeHtml(safeStr(data.donationType));
+  const rawType = safeStr(data.donationType);
+  const type = escapeHtml(
+    si && rawType.toLowerCase() === 'whole blood' ? 'සම්පූර්ණ රුධිරය' : rawType,
+  );
   const volume = escapeHtml(safeNum(data.volumeMl, 'mL'));
   const bloodGroup = escapeHtml(safeStr(data.bloodGroup));
   const rawId = safeStr(data.donationId);
@@ -90,11 +94,11 @@ export function buildCertificateHtml(data: CertificateData): string {
     : escapeHtml(buildCertificateRef(rawId, safeStr(data.donatedAt)));
 
   const mockBanner = data.isMock
-    ? `<div class="mock-banner">SAMPLE DATA - demo only</div>`
+    ? `<div class="mock-banner">${si ? 'නියැදි දත්ත (SAMPLE DATA) - ආදර්ශනය සඳහා පමණි' : 'SAMPLE DATA - demo only'}</div>`
     : '';
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${si ? 'si' : 'en'}">
 <head>
 <meta charset="utf-8"/>
 <style>
@@ -107,7 +111,7 @@ export function buildCertificateHtml(data: CertificateData): string {
   }
   body {
     background: #FDFAF5;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: ${si ? "'Nirmala UI', 'Iskoola Pota', 'Noto Sans Sinhala', Arial, sans-serif" : "Georgia, 'Times New Roman', serif"};
     color: #0F172A;
     display: flex;
     align-items: center;
@@ -245,48 +249,50 @@ ${mockBanner}
         </svg>
         BloodLink
       </div>
-      <div class="cert-title">Certificate of Appreciation</div>
+      <div class="cert-title">${si ? 'ඇගයීමේ සහතික පත්‍රය' : 'Certificate of Appreciation'}</div>
       <div class="rule"></div>
     </div>
 
     <div class="body">
-      <div class="presented-to">This certificate is presented to</div>
+      <div class="presented-to">${si ? 'මෙම සහතික පත්‍රය පිරිනමනු ලබන්නේ' : 'This certificate is presented to'}</div>
       <div class="donor-name">${name}</div>
       <div class="recognition">
-        in grateful recognition of a voluntary whole blood donation,<br/>
-        contributing to the well-being of patients in need.
+        ${si
+          ? 'රෝගීන්ගේ ජීවිත සුවපත් කිරීම උදෙසා ස්වේච්ඡාවෙන් සිදුකළ උතුම් සම්පූර්ණ රුධිර පරිත්‍යාගය<br/>කෘතවේදීව අගයමිනි.'
+          : 'in grateful recognition of a voluntary whole blood donation,<br/>contributing to the well-being of patients in need.'}
       </div>
     </div>
 
     <div>
       <div class="details">
         <div class="detail-item">
-          <div class="detail-label">Hospital / Centre</div>
+          <div class="detail-label">${si ? 'රෝහල / මධ්‍යස්ථානය' : 'Hospital / Centre'}</div>
           <div class="detail-value">${hospital}</div>
         </div>
         <div class="detail-item">
-          <div class="detail-label">Date of donation</div>
+          <div class="detail-label">${si ? 'පරිත්‍යාග කළ දිනය' : 'Date of donation'}</div>
           <div class="detail-value">${date}</div>
         </div>
         <div class="detail-item">
-          <div class="detail-label">Donation type</div>
+          <div class="detail-label">${si ? 'පරිත්‍යාග වර්ගය' : 'Donation type'}</div>
           <div class="detail-value">${type}</div>
         </div>
         <div class="detail-item">
-          <div class="detail-label">Volume</div>
+          <div class="detail-label">${si ? 'පරිමාව' : 'Volume'}</div>
           <div class="detail-value">${volume}</div>
         </div>
         <div class="detail-item">
-          <div class="detail-label">Blood group</div>
+          <div class="detail-label">${si ? 'රුධිර ඝනය' : 'Blood group'}</div>
           <div class="detail-value">${bloodGroup}</div>
         </div>
       </div>
-      <div class="ref-line">Reference: ${ref}</div>
+      <div class="ref-line">${si ? 'යොමු අංකය' : 'Reference'}: ${ref}</div>
     </div>
 
     <div class="footer">
-      Issued by BloodLink from the donor&#39;s recorded donation.
-      This is an appreciation certificate, not a medical document.
+      ${si
+        ? 'දායකයාගේ වාර්තාගත රුධිර පරිත්‍යාගය අනුව BloodLink මඟින් නිකුත් කරන ලදී. මෙය ඇගයීමේ සහතික පත්‍රයක් මිස වෛද්‍ය ලේඛනයක් නොවේ.'
+        : 'Issued by BloodLink from the donor&#39;s recorded donation. This is an appreciation certificate, not a medical document.'}
     </div>
   </div>
 </div>
@@ -297,31 +303,34 @@ ${mockBanner}
 // --- Lab report HTML ---------------------------------------------------------
 
 /** Builds a portrait A4 "Post-Donation Screening Summary" HTML document. */
-export function buildLabReportHtml(data: LabReportData): string {
+export function buildLabReportHtml(data: LabReportData, locale: 'en' | 'si' = 'en'): string {
+  const si = locale === 'si';
   const rawName = safeStr(data.donorName);
-  const name = rawName === '-' ? 'Valued Donor' : escapeHtml(rawName);
+  const name = rawName === '-' ? (si ? 'ගෞරවනීය රුධිර දායකයා' : 'Valued Donor') : escapeHtml(rawName);
   const date = escapeHtml(safeStr(data.donationDate));
   const reportedBy = escapeHtml(safeStr(data.reportedBy));
   const hemoglobin = escapeHtml(safeStr(data.hemoglobin));
   const volume = escapeHtml(safeNum(data.volumeMl, 'mL'));
   const diseases = escapeHtml(safeStr(data.infectiousDiseases));
   const doctorNote = escapeHtml(safeStr(data.doctorMessage));
-  const statusLabel = data.allClear ? 'All clear' : 'Review required';
+  const statusLabel = data.allClear
+    ? si ? 'සියල්ල යහපත්' : 'All clear'
+    : si ? 'වෛද්‍ය සමාලෝචනය අවශ්‍යයි' : 'Review required';
   const statusColor = data.allClear ? '#087B52' : '#D97706';
 
   const mockBanner = data.isMock
-    ? `<div class="mock-banner">SAMPLE DATA - demo only</div>`
+    ? `<div class="mock-banner">${si ? 'නියැදි දත්ත (SAMPLE DATA) - ආදර්ශනය සඳහා පමණි' : 'SAMPLE DATA - demo only'}</div>`
     : '';
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${si ? 'si' : 'en'}">
 <head>
 <meta charset="utf-8"/>
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: ${si ? "'Nirmala UI', 'Iskoola Pota', 'Noto Sans Sinhala', Arial, Helvetica, sans-serif" : 'Arial, Helvetica, sans-serif'};
     font-size: 10pt;
     color: #0F172A;
     line-height: 1.5;
@@ -428,52 +437,53 @@ ${mockBanner}
     BloodLink
   </div>
   <div class="header-titles">
-    <div class="report-title">Post-Donation Screening Summary</div>
-    <div class="report-sub">Confidential - for the donor only</div>
+    <div class="report-title">${si ? 'රුධිර පරිත්‍යාගයෙන් පසු පරීක්ෂණ සාරාංශය' : 'Post-Donation Screening Summary'}</div>
+    <div class="report-sub">${si ? 'රහස්‍යයි - රුධිර දායකයා සඳහා පමණි' : 'Confidential - for the donor only'}</div>
   </div>
 </div>
 
 <div class="section">
-  <div class="section-title">Donor information</div>
+  <div class="section-title">${si ? 'දායකයාගේ තොරතුරු' : 'Donor information'}</div>
   <div class="info-grid">
     <div class="info-row">
-      <span class="info-label">Donor name</span>
+      <span class="info-label">${si ? 'දායකයාගේ නම' : 'Donor name'}</span>
       <span class="info-value">${name}</span>
     </div>
     <div class="info-row">
-      <span class="info-label">Donation date</span>
+      <span class="info-label">${si ? 'පරිත්‍යාග කළ දිනය' : 'Donation date'}</span>
       <span class="info-value">${date}</span>
     </div>
     <div class="info-row">
-      <span class="info-label">Reported by</span>
+      <span class="info-label">${si ? 'වාර්තා කළ ආයතනය' : 'Reported by'}</span>
       <span class="info-value">${reportedBy}</span>
     </div>
   </div>
 </div>
 
 <div class="section">
-  <div class="section-title">Screening results</div>
+  <div class="section-title">${si ? 'පරීක්ෂණ ප්‍රතිඵල' : 'Screening results'}</div>
   <table class="results-table">
     <thead>
-      <tr><th>Marker</th><th>Result</th></tr>
+      <tr><th>${si ? 'පරීක්ෂණ දර්ශකය' : 'Marker'}</th><th>${si ? 'ප්‍රතිඵලය' : 'Result'}</th></tr>
     </thead>
     <tbody>
-      <tr><td>Hemoglobin</td><td>${hemoglobin}</td></tr>
-      <tr><td>Donation volume</td><td>${volume}</td></tr>
+      <tr><td>${si ? 'හීමොග්ලොබින් (Hemoglobin)' : 'Hemoglobin'}</td><td>${hemoglobin}</td></tr>
+      <tr><td>${si ? 'රුධිර පරිමාව' : 'Donation volume'}</td><td>${volume}</td></tr>
       <tr><td>HIV / HBV / HCV</td><td>${diseases}</td></tr>
-      <tr><td>Overall status</td><td><span class="status-badge">${statusLabel}</span></td></tr>
+      <tr><td>${si ? 'සමස්ත තත්ත්වය' : 'Overall status'}</td><td><span class="status-badge">${statusLabel}</span></td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="section">
-  <div class="section-title">Doctor&#39;s note</div>
+  <div class="section-title">${si ? 'වෛද්‍යවරයාගේ සටහන' : 'Doctor&#39;s note'}</div>
   <div class="doctor-note">&ldquo;${doctorNote}&rdquo;</div>
 </div>
 
 <div class="footer">
-  Screening markers are for transfusion safety, not a diagnosis.
-  Final donor eligibility is decided by qualified blood-bank staff.
+  ${si
+    ? 'මෙම පරීක්ෂණ දර්ශක රුධිර පාරවිලයන ආරක්ෂාව සඳහා මිස රෝග විනිශ්චයක් නොවේ. අවසාන දායක සුදුසුකම සුදුසුකම් ලත් රුධිර බැංකු කාර්ය මණ්ඩලය විසින් තීරණය කරනු ලැබේ.'
+    : 'Screening markers are for transfusion safety, not a diagnosis. Final donor eligibility is decided by qualified blood-bank staff.'}
 </div>
 </body>
 </html>`;

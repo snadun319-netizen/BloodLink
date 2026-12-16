@@ -55,6 +55,7 @@ export async function processPushJobs(send: (token: string, notificationId: numb
       AND (n.request_id IS NULL OR (${requestOpenSQL} AND u.role='donor' AND o.is_active AND o.verification_status='approved'
         AND ${donorEligibilitySQL().replaceAll('$2::interval','$3::interval')} AND ${requestGroupMatchSQL}
         AND ${withinRadiusSQL('dp', 'o', 'r.radius_km')} AND n.response_status='pending'))
+      AND (n.blood_camp_id IS NULL OR (u.role='donor' AND dp.deleted_at IS NULL AND COALESCE(dp.communications_consent,false) AND COALESCE(dp.data_processing_consent,true)))
       AND EXISTS(SELECT 1 FROM refresh_tokens t WHERE t.user_id = d.user_id AND t.family_id = d.family_id AND NOT t.is_revoked AND t.expires_at > NOW())`, [job.device_id, job.notification_id,donationInterval()])).rows[0];
   if (!target) {
     await pool.query("UPDATE push_delivery_jobs SET status = 'cancelled', lease_until = NULL WHERE id = $1 AND status = 'processing' AND attempts = $2", [job.id, job.attempts]);

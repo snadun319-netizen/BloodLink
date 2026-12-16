@@ -4,13 +4,13 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
+  ScrollView,
   TouchableOpacity,
   TextInput,
-  TouchableWithoutFeedback,
-  Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AppBottomSheet } from '../../components/ui/AppBottomSheet';
+import { TranslationKey, useLanguage } from '../../i18n';
 import { typography } from '../../theme/tokens';
 
 interface NotifyCoordinatorModalProps {
@@ -22,23 +22,25 @@ interface NotifyCoordinatorModalProps {
   onCall: () => void;
 }
 
-const PRESET_REASONS = [
-  'Running 10–15 mins late due to traffic',
-  'Feeling unwell / dizziness',
-  'Urgent personal emergency',
-  'Arrived outside triage desk',
+const PRESET_REASON_KEYS: { key: TranslationKey; apiText: string }[] = [
+  { key: 'coordinator.reason1', apiText: 'Running 10–15 mins late due to traffic' },
+  { key: 'coordinator.reason2', apiText: 'Feeling unwell / dizziness' },
+  { key: 'coordinator.reason3', apiText: 'Urgent personal emergency' },
+  { key: 'coordinator.reason4', apiText: 'Arrived outside triage desk' },
 ];
 
 export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
   visible,
-  coordinatorName = 'Dr. Nirmal Weerasinghe',
+  coordinatorName,
   coordinatorPhone = '+94 77 123 4567',
   onClose,
   onSubmit,
   onCall,
 }) => {
-  const [selectedReason, setSelectedReason] = useState<string>(PRESET_REASONS[0]);
+  const { t, td } = useLanguage();
+  const [selectedReason, setSelectedReason] = useState<string>(PRESET_REASON_KEYS[0].apiText);
   const [customNote, setCustomNote] = useState('');
+  const displayCoordinator = coordinatorName ? td(coordinatorName) : 'Dr. Nirmal Weerasinghe';
 
   const handleSend = () => {
     const finalReason = customNote.trim() ? `${selectedReason} - Note: ${customNote.trim()}` : selectedReason;
@@ -47,43 +49,50 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            {/* Header */}
-            <View style={styles.headerRow}>
-              <View>
-                <Text style={styles.title}>Notify Coordinator</Text>
-                <Text style={styles.subtitle}>{coordinatorName} ({coordinatorPhone})</Text>
-              </View>
-              <TouchableOpacity
-                onPress={onClose}
-                style={styles.closeBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-              >
-                <Ionicons name="close" size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
+    <AppBottomSheet
+      visible={visible}
+      onClose={onClose}
+      accessibilityLabel={t('requests.notifyCoordinator')}
+      maxHeight="88%"
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.modalContent}
+      >
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Text style={styles.title} accessibilityRole="header">{t('requests.notifyCoordinator')}</Text>
+            <Text style={styles.subtitle}>{displayCoordinator} ({coordinatorPhone})</Text>
+          </View>
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('coordinator.closeA11y')}
+          >
+            <Ionicons name="close" size={20} color="#64748B" />
+          </TouchableOpacity>
+        </View>
 
             {/* Quick Reason Options */}
-            <Text style={styles.sectionLabel}>Select Status / Reason:</Text>
+            <Text style={styles.sectionLabel}>{t('coordinator.selectReasonLabel')}</Text>
             <View style={styles.reasonsList}>
-              {PRESET_REASONS.map((reason) => {
-                const isSelected = selectedReason === reason;
+              {PRESET_REASON_KEYS.map((reason) => {
+                const isSelected = selectedReason === reason.apiText;
                 return (
                   <TouchableOpacity
-                    key={reason}
+                    key={reason.key}
                     style={[styles.reasonItem, isSelected && styles.reasonItemSelected]}
-                    onPress={() => setSelectedReason(reason)}
+                    onPress={() => setSelectedReason(reason.apiText)}
                     activeOpacity={0.7}
                   >
                     <View style={[styles.radioCircle, isSelected && styles.radioCircleSelected]}>
                       {isSelected && <View style={styles.radioInnerDot} />}
                     </View>
                     <Text style={[styles.reasonText, isSelected && styles.reasonTextSelected]}>
-                      {reason}
+                      {t(reason.key)}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -93,7 +102,7 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
             {/* Custom Note input */}
             <TextInput
               style={styles.textInput}
-              placeholder="Optional message to hospital team..."
+              placeholder={t('coordinator.optionalPlaceholder')}
               placeholderTextColor="#94A3B8"
               value={customNote}
               onChangeText={setCustomNote}
@@ -109,7 +118,7 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
                 accessibilityRole="button"
               >
                 <Ionicons name="call" size={16} color="#961426" />
-                <Text style={styles.callButtonText}>Call Direct</Text>
+                <Text style={styles.callButtonText}>{t('coordinator.callDirect')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -118,35 +127,29 @@ export const NotifyCoordinatorModal: React.FC<NotifyCoordinatorModalProps> = ({
                 activeOpacity={0.85}
                 accessibilityRole="button"
               >
-                <Text style={styles.sendButtonText}>Send Update</Text>
+                <Text style={styles.sendButtonText}>{t('coordinator.sendUpdate')}</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
-      </TouchableWithoutFeedback>
-    </Modal>
+      </ScrollView>
+    </AppBottomSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-    justifyContent: 'flex-end',
-  },
   modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 32,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     marginBottom: 16,
+  },
+  headerText: {
+    flex: 1,
   },
   title: {
     ...typography.section,
@@ -158,9 +161,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',

@@ -12,13 +12,27 @@ const profileCheck = process.argv.includes('--profile');
 const signOutCheck = process.argv.includes('--sign-out');
 let logoutMode = 'success', logoutCalls = 0;
 const activityCheck = process.argv.includes('--activity');
-let approved = false, accepted = false, donationRecorded = false, noticeRead = false, responseFailures = 1;
+const inboxCheck=process.argv.includes('--inbox');
+let pageCheck=false, holdInbox=false, releaseInbox;
+let healthReads=0, failReadAll=true, failInbox=false;
+const ago=minutes=>new Date(Date.now()-minutes*60000).toISOString();
+const detailsCheck = process.argv.includes('--details');
+const responses = [];
+let offline = false;
+let approved = detailsCheck || inboxCheck, accepted = false, donationRecorded = false, noticeRead = false, responseFailures = 1;
 let intervalRestricted = false;
 const acceptance = () => ({canAccept:!intervalRestricted,nextEligibleDate:'2027-03-10',acceptanceBlockedReason:intervalRestricted?'Your recorded donation interval has not passed. You can accept from 2027-03-10. See your recorded interval in Profile.':null});
 const clearedNotices=new Set(),extraNotices=[],noticeReadCalls=[];
 let clearFailures=1;
-const inbox=()=>approved?[{id:'10',kind:'critical_need',category:'urgent',title:'Blood donation request',body:'Open BloodLink for details.',requestId:'8',createdAt:'2026-12-10T08:00:00Z',isRead:noticeRead,location:'Ratnapura'},...extraNotices].filter(n=>!clearedNotices.has(n.id)):[];
-const alert = { id: '8', hospitalName: 'Ratnapura Blood Bank', distance: '2.3 km away', timeAgo: 'Just now', bloodGroup: 'O+ Positive', unitsNeeded: 3, isUrgent: true, type: 'urgent', priority: 'Emergency', address: 'Hospital Road', contactNumber: '+94771234567' };
+if(inboxCheck)extraNotices.push(
+ {id:'9',category:'doctor',kind:'health_advisory',title:'Confidential health message',body:'Generic preview only',hasPrivateMessage:true,isRead:false,createdAt:ago(5)},
+ {id:'8',category:'system',kind:'community_impact',title:'Donation recorded',body:'Ratnapura Blood Bank has updated your donation history.',isRead:false,createdAt:ago(15)},
+ {id:'7',category:'system',kind:'profile_synced',title:'Blood group verified',body:'An administrator has approved your blood group document.',isRead:true,createdAt:ago(1440)},
+ {id:'6',category:'system',kind:'health_advisory',title:'Donation interval reminder',body:'Your recorded donation interval has passed. Staff will assess eligibility before a donation.',isRead:true,createdAt:ago(4320)}
+);
+const inbox=()=>approved?[{id:'10',kind:'critical_need',category:'urgent',title:'Blood donation request',body:'Open BloodLink for details.',requestId:'8',createdAt:inboxCheck?ago(1):'2026-12-10T08:00:00Z',isRead:noticeRead,location:'Ratnapura'},...extraNotices].filter(n=>!clearedNotices.has(n.id)):[];
+const alert = { id: '8', verifiedInstitution:true, collectedUnits:1, acceptedDonors:2, bloodGroups:['O+', 'O-'], status:'Active',
+  expiresAt:new Date(Date.now()+3600000).toISOString(), location:{latitude:6.6879008,longitude:80.3922472}, hospitalName: 'Ratnapura Blood Bank', distance: '2.3 km away', timeAgo: 'Just now', bloodGroup: 'O+ Positive', unitsNeeded: 3, isUrgent: true, type: 'urgent', priority: 'Emergency', address: 'Hospital Road', contactNumber: '+94771234567' };
 const mission = { id: '8', hospitalName: 'Ratnapura Blood Bank', address: 'Hospital Road', location: { latitude: 6.6879008, longitude: 80.3922472 }, unitDepartment: '', bloodGroup: 'O+ Positive', unitsNeeded: 3, estimatedArrival: 'Contact the institution', status: 'En Route', coordinatorName: 'Donation coordinator', coordinatorPhone: '+94771234567', fastPassToken: '#BL-8', steps: [] };
 const feed = () => ({ donorInitials: 'QA', donorName: 'Map Test Donor', unreadAlertsCount: approved && !accepted && !donationRecorded ? 1 : 0, unreadNotificationsCount: inbox().filter(n=>!n.isRead).length, activeCount: accepted && !donationRecorded ? 1 : 0, alerts: approved && !accepted && !donationRecorded ? [{...alert,...acceptance()}] : [], activeMission: accepted && !donationRecorded ? mission : null, emptyState: { title: donationRecorded ? 'Recorded donation interval has not passed' : 'No matching requests right now', message: 'Only open, approved requests matching your profile appear here.' } });
 const root = path.resolve('../.qa-private/mobile-map-export');
@@ -92,13 +106,34 @@ try {
       }
       else if (route === '/auth/login') response = { accessToken: 'qa-access', refreshToken: 'qa-refresh', user: { id: 1, role: 'donor', email: 'qa@example.test', status: 'active' } };
       else if (route === '/donors/banks') response = { banks, donorInitials: 'QA' };
+      else if (route === '/requests/me' && offline) { void send('Fetch.failRequest',{requestId,errorReason:'InternetDisconnected'}); return; }
       else if (route === '/requests/me') response = feed();
       else if (route === '/requests/8/respond' || route === '/donors/requests/8/respond') {
-        if (responseFailures) { responseFailures--; status = 503; response = { error: 'Unavailable' }; }
+        const decision = JSON.parse(request.postData).status;
+        responses.push(decision);
+        if (decision === 'declined') { approved=false; response={success:true}; }
+        else if (responseFailures) { responseFailures--; status = 503; response = { error: 'Unavailable' }; }
         else { accepted = true; response = { success: true }; }
       }
       else if (route === '/donors/me/donations') response = { donorName: 'Map Test Donor', summary: { bloodGroup: 'O+', totalDonations: donationRecorded ? 1 : 0, totalVolumeMl: donationRecorded ? 450 : 0 }, records: donationRecorded ? [{ id: 'don-1', hospitalName: 'Ratnapura Blood Bank', donatedAt: '2026-12-10', donationType: 'Whole Blood', volumeMl: 450, status: 'verified' }] : [] };
-      else if (route === '/notifications') response = inbox();
+      else if(route==='/notifications'&&holdInbox){
+        releaseInbox=()=>send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'},{name:'Access-Control-Allow-Origin',value:'*'}],body:Buffer.from(JSON.stringify(inbox())).toString('base64')});
+        return;
+      }
+      else if(route==='/notifications'&&failInbox){status=503;response={error:'Unavailable'};}
+      else if (route === '/notifications' && pageCheck) {
+        const query=new URL(request.url).searchParams;
+        const before=Number(query.get('before')||100);
+        response=Array.from({length:28},(_,i)=>({id:String(99-i),kind:'community_impact',category:'system',title:'Donation update '+(i+1),body:'Synthetic update',createdAt:ago(i+2),isRead:true}))
+          .filter(n=>Number(n.id)<before).slice(0,Number(query.get('limit')));
+      }
+      else if (route === '/notifications') response=inbox();
+      else if(inboxCheck&&route==='/notifications/read-all'&&failReadAll){failReadAll=false;status=503;response={error:'Unavailable'};}
+      else if(route==='/notifications/9/health-message'){
+        healthReads++;
+        response={alert:{id:23,subject:'Follow-up information about your recent donation and screening appointment',institution:'Ratnapura Blood Bank',severity:'Moderate',screening_status:'Follow-up required',alert_status:'Published',message:'Private test message. '+('Synthetic screening information for layout testing. '.repeat(6)),follow_up_instructions:'Synthetic follow-up instructions.',donation_date:'2026-11-08',acknowledgement_status:'Unacknowledged'}};
+      }
+      else if(route==='/donors/me/health-alerts/23/acknowledge')response={alert:{id:23,acknowledged_at:ago(0),acknowledgement_status:'Acknowledged'}};
       else if (/^\/notifications\/\d+\/clear$/.test(route) || route==='/notifications/clear-all') {
         if(clearFailures){clearFailures--;status=503;response={error:'Unavailable'};}
         else {const id=route.split('/')[2];if(id==='clear-all'){const {throughId}=JSON.parse(request.postData);inbox().filter(n=>Number(n.id)<=throughId).forEach(n=>clearedNotices.add(n.id));}else clearedNotices.add(id);response={success:true};}
@@ -160,7 +195,129 @@ try {
   await send('Page.navigate', { url: previewUrl || `http://127.0.0.1:${port}` });
   await wait('document.body.innerText.includes("Log In")'); await click('Log In'); await click('Email');
   await fill('[aria-label="Email address"]', 'qa@example.test'); await fill('[aria-label="Password"]', 'MapTest123!'); await click('Sign In');
-  await wait('document.querySelector(\'[role="tab"][aria-label="Banks"]\')'); await click('Banks');
+  await wait('document.querySelector(\'[role="tab"][aria-label="Banks"]\')');
+  if(inboxCheck){
+    holdInbox=true;
+    await click('Notifications, 3 unread');
+    await wait('document.body.innerText.includes("Loading notifications")');
+    await shot('inbox-loading');
+    holdInbox=false;await releaseInbox();
+    await wait('document.body.innerText.includes("Emergency request")');
+    for(const [width,height,deviceScaleFactor] of [[390,844,1],[320,568,1],[430,932,2],[390,1510,1]]){
+      await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false});
+      await shot('inbox-'+height);
+      assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+    }
+    assert.equal(healthReads,0);
+    assert.ok(await evaluate('["Today","Yesterday","Earlier","3 unread"].every(t=>document.body.innerText.includes(t))'));
+    assert.ok(!await evaluate('document.body.innerText.includes("Private test message")'));
+    await send('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:false});
+    await click('Health'); await click('View health alert');
+    await wait('document.body.innerText.includes("Private test message")');
+    await shot('inbox-health');
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:1060,deviceScaleFactor:1,mobile:false});
+    await shot('inbox-health-full');
+    await send('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:false});
+    await click('Acknowledge receipt of health alert');await wait('document.body.innerText.includes("Receipt acknowledged")');
+    await click('Close health alert'); await click('All');
+    assert.equal(healthReads,1);assert.deepEqual(noticeReadCalls,['9']);
+    await wait('document.body.innerText.includes("2 unread")');
+    await click('Mark all notifications as read');
+    await wait('document.body.innerText.includes("Could not mark all")');
+    assert.ok(await evaluate('document.body.innerText.includes("2 unread")'));
+    await click('Mark all notifications as read');await wait('!document.body.innerText.includes("unread")');
+    await shot('inbox-read');
+    await click('View request');await wait('document.body.innerText.includes("Clinical requirements")');
+    assert.ok(await evaluate('document.body.innerText.includes("#BL-8")'));
+    await click('Home');await wait('document.body.innerText.includes("Welcome back")');
+    failInbox=true;
+    await click('Notifications, 0 unread');await wait('document.body.innerText.includes("Try again")');
+    await shot('inbox-error');failInbox=false;
+    await click('Try again');await wait('document.body.innerText.includes("View history")');
+    await click('View history');await wait('document.body.innerText.includes("No donations recorded yet")');
+    await click('Home');await wait('document.body.innerText.includes("Welcome back")');
+    await click('Notifications, 0 unread');await wait('document.body.innerText.includes("View profile")');
+    await click('View profile');await wait('document.querySelector(\'[aria-label="Edit profile"]\')');
+    await click('Home');await wait('document.body.innerText.includes("Welcome back")');
+    extraNotices.push({id:'11',kind:'critical_need',category:'urgent',requestId:'99',title:'Blood donation request',createdAt:ago(0),isRead:true});
+    await click('Notifications, 0 unread');await wait('document.body.innerText.includes("no longer in your available matches")');
+    await click('View request');await wait('document.body.innerText.includes("no longer available to you")');
+    assert.ok(!await evaluate('document.body.innerText.includes("Accept request & coordinate")'));
+    await click('Home');await wait('document.body.innerText.includes("Welcome back")');
+    approved=false;await click('Notifications, 0 unread');await wait('document.body.innerText.includes("No notifications here")');
+    await shot('inbox-empty');
+    await click('Go back');await wait('document.body.innerText.includes("Welcome back")');
+    pageCheck=true;
+    await click('Notifications, 0 unread');await wait('document.body.innerText.includes("Load earlier notifications")');
+    assert.ok(!await evaluate('document.body.innerText.includes("Donation update 26")'));
+    failInbox=true;
+    await click('Load earlier notifications');await wait('document.body.innerText.includes("Try again")');
+    assert.ok(await evaluate('document.body.innerText.includes("Donation update 25")'));
+    failInbox=false;await click('Try again');await wait('document.body.innerText.includes("Donation update 28")');
+    assert.equal(await evaluate('document.body.innerText.split("Donation update ").length-1'),28);
+    assert.ok(!await evaluate('document.body.innerText.includes("Load earlier notifications")'));
+    assert.deepEqual(errors,[]);
+    console.log('PASS: inbox grouping, compact and high-density layouts, confidential detail, acknowledgement, read failure and retry, request ID, history, error and empty states');
+  } else if (detailsCheck) {
+    const open = async () => {
+      await click('Requests');
+      await wait('document.body.innerText.includes("Ratnapura Blood Bank")');
+      await click('View details and respond to Ratnapura Blood Bank');
+      await wait('document.body.innerText.includes("Clinical requirements")');
+    };
+    await open();
+    assert.ok(await evaluate('document.body.innerText.includes("1 collected") && document.body.innerText.includes("2 remaining")'));
+    assert.ok(await evaluate('document.querySelector(\'[role="tab"][aria-label="Requests"]\').getAttribute("aria-selected")==="true"'));
+    for (const [width,height] of [[390,844],[430,932],[320,568]]) {
+      await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+      await shot('request-'+width);
+      assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+    }
+    await click('Open Maps');
+    const url = new URL(await evaluate('window.qaDirections'));
+    assert.equal(url.searchParams.get('destination'),'6.6879008,80.3922472');
+    assert.equal(url.searchParams.get('origin'),'6.72,80.41');
+    await evaluate('document.querySelector(\'[aria-label="Unable to donate right now"]\').scrollIntoView({block:"end"})');
+    await shot('request-actions-small');
+    await click('Back to requests');
+    const original = {...alert};
+    Object.assign(alert, {
+      hospitalName: 'Ratnapura Regional Hospital and District Blood Donation Centre',
+      department: 'Emergency and critical care department',
+      patientCase: 'Synthetic clinical description. '.repeat(8),
+      status: 'Cancelled',
+    });
+    await open();
+    await wait('document.body.innerText.includes("This request has been cancelled.")');
+    assert.equal(await evaluate('document.querySelector(\'[aria-label="Accept request & coordinate"]\')'),null);
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+    await shot('request-unavailable');
+    await click('Back to requests');
+    delete alert.department;
+    delete alert.patientCase;
+    Object.assign(alert,original);
+    await click('View details and respond to Ratnapura Regional Hospital and District Blood Donation Centre');
+    await wait('document.body.innerText.includes("Ratnapura Blood Bank")');
+    await click('Back to requests');
+    offline = true;
+    await open();
+    await wait('document.body.innerText.includes("Try again")');
+    await shot('request-offline');
+    await click('Accept request & coordinate');
+    assert.deepEqual(responses,[]);
+    offline = false;
+    await click('Try again');
+    await wait('!document.body.innerText.includes("Try again")');
+    await click('Unable to donate right now'); await click('Cancel');
+    assert.deepEqual(responses,[]);
+    await click('Unable to donate right now'); await click('Decline request');
+    await wait('document.body.innerText.includes("No matching requests right now")');
+    assert.deepEqual(responses,['declined']);
+    assert.equal(accepted,false);
+    assert.deepEqual(errors, []);
+    console.log('PASS: request details, collection progress, selected tab, responsive layouts, Maps, cancel and decline');
+  } else {
+  await click('Banks');
   await wait('document.body.innerText.includes("Blood bank map")');
   await wait(live ? 'document.querySelector(".gm-style") || document.body.innerText.includes("map is unavailable")' : 'window.qaMaps.markers.filter(m=>m.map).length === 3');
   if (live) {
@@ -225,29 +382,24 @@ try {
     await wait('document.querySelector(\'[role="tab"][aria-label="Requests"]\')?.textContent.includes("1")');
     await shot('approved-emergency-home');
     await click('View Request');
-    await wait('document.body.innerText.includes("You can accept from 2027-03-10")');
-    await click('Recorded interval has not passed');
-    assert.equal(responseFailures,1,'Blocked home acceptance never sends an API request');
-    await shot('interval-blocked-home');await click('Close request details');
-    await click('Requests');await wait('document.querySelector(\'[aria-label="View details for Ratnapura Blood Bank"]\')');
+    await wait('document.querySelector(\'[aria-label="View details for Ratnapura Blood Bank"]\')');
     await click('View details for Ratnapura Blood Bank');
-    await wait('document.querySelector(\'[aria-label="Acceptance unavailable during recorded interval"]\')?.getAttribute("aria-disabled")==="true"');
-    await click('Acceptance unavailable during recorded interval');
+    await wait('document.querySelector(\'[aria-label="Acceptance unavailable"]\')?.getAttribute("aria-disabled")==="true"');
+    await click('Acceptance unavailable');
     assert.equal(responseFailures,1,'Blocked request acceptance never sends an API request');
-    await shot('interval-blocked-request');await click('Dismiss for Now');
+    await shot('interval-blocked-request');await click('Back to requests');
     intervalRestricted=false;
     await click('Home');await wait('document.body.innerText.includes("Respond Now")');
     await click('Requests');await wait('document.querySelector(\'[aria-label="View details and respond to Ratnapura Blood Bank"]\')');
     await click('Home');await wait('document.body.innerText.includes("Welcome back")');
     console.log('PASS: interval-restricted requests remain visible; home and Requests disable acceptance; testing metadata enables acceptance again');
-    await click('Notifications, 1 unread'); await wait('document.body.innerText.includes("Blood donation request")');
+    await click('Notifications, 1 unread'); await wait('document.body.innerText.includes("Emergency request")');
     assert.equal(await evaluate('document.body.innerText.includes("Critical O- Blood Alert")'), false, 'No sample notifications');
-    await click('View request'); await wait('document.body.innerText.includes("Emergency")');
-    await click('View details and respond to Ratnapura Blood Bank');
-    await click('Accept request & go en route');
+    await click('View request'); await wait('document.body.innerText.includes("Clinical requirements")');
+    await click('Accept request & coordinate');
     await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("temporarily unavailable")');
     assert.equal(accepted, false, 'Failed response never creates a mission');
-    await click('Accept request & go en route');
+    await click('Accept request & coordinate');
     await wait('document.body.innerText.includes("#BL-8")');
     await evaluate('window.qaDirections = null');
     await click('Get directions to hospital');
@@ -262,20 +414,20 @@ try {
     await click('Clear notification: Attendance confirmed');await wait('document.body.innerText.includes("Clear this notification?")');
     await click('Cancel');assert.equal(clearedNotices.size,0);
     assert.equal(noticeReadCalls.includes('11'),false,'Clear control does not open or mark the notice read');
-    await click('Clear notification: Attendance confirmed');await click('Confirm clear notifications');
+    await click('Clear notification: Attendance confirmed');await click('Clear notifications');
     await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("temporarily unavailable")');
     assert.equal(clearedNotices.has('11'),false,'Failed clearing keeps the notification');
-    await shot('notification-clear-error');await click('Confirm clear notifications');
+    await shot('notification-clear-error');await click('Clear notifications');
     await wait('!document.body.innerText.includes("Clear this notification?")');assert.ok(clearedNotices.has('11'));
     await click('Clear all notifications');await wait('document.body.innerText.includes("Clear all notifications?")');
     extraNotices.push({id:'12',kind:'community_impact',category:'system',title:'New arrival',body:'Arrived after clear confirmation opened',createdAt:'2026-12-10T10:00:00Z',isRead:false});
-    await shot('notification-clear-confirmation');await click('Confirm clear notifications');
+    await shot('notification-clear-confirmation');await click('Clear notifications');
     await wait('document.body.innerText.includes("No notifications here")');assert.equal(clearedNotices.has('12'),false);
     await click('Go back');await wait('document.body.innerText.includes("Welcome back")');
     await evaluate('document.querySelector(\'[aria-label^="Notifications,"]\').click()');
     await wait('document.body.innerText.includes("New arrival")');
     assert.equal(await evaluate('document.body.innerText.includes("Attendance confirmed")'),false,'Cleared notices stay hidden after reopening');
-    await shot('notification-new-arrival-retained');await click('Clear all notifications');await click('Confirm clear notifications');
+    await shot('notification-new-arrival-retained');await click('Clear all notifications');await click('Clear notifications');
     await wait('document.body.innerText.includes("No notifications here")');
     assert.equal(accepted,true,'Clearing does not cancel the active mission');
     await click('Go back');await wait('document.body.innerText.includes("Welcome back")');
@@ -361,6 +513,7 @@ try {
   }
   assert.deepEqual(errors, [], 'No browser exceptions');
   console.log(`PASS: ${live ? 'Live Google Maps' : 'Map SDK regression'}: saved pins, selection, exact directions, filters, empty-state recovery and responsive layouts`);
+  }
 } finally {
   socket?.close(); browser.kill();
   if (server.listening) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }

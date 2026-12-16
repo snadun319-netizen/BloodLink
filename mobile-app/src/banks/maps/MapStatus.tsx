@@ -1,11 +1,13 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLanguage } from '../../i18n';
 
 export default function MapStatus({ loading = false, message, onRetry }: { loading?: boolean; message: string; onRetry?: () => void }) {
+  const { t } = useLanguage();
   return <View style={styles.status} accessibilityLiveRegion="polite">
     {loading && <ActivityIndicator color="#961426" />}
     <Text style={styles.message}>{message}</Text>
-    {onRetry && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><Text style={styles.retryText}>Retry map</Text></Pressable>}
+    {onRetry && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><Text style={styles.retryText}>{t('banks.map.retryMap')}</Text></Pressable>}
   </View>;
 }
 const styles = StyleSheet.create({

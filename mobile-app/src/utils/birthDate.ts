@@ -56,13 +56,27 @@ export function latestBirthDate(today = new Date()): Date {
   return latest;
 }
 
-export function getBirthDateError(value: string, today = new Date()): string | null {
+export function getBirthDateError(
+  value: string,
+  today = new Date(),
+  locale: 'en' | 'si' = 'en',
+): string | null {
   // Date of birth is optional in the existing registration API.
   if (!value) return null;
-  if (!parseBirthDate(value)) return 'Enter a valid date as YYYY-MM-DD.';
-  if (value > birthDateToString(today)) return 'Date of birth cannot be in the future.';
+  if (!parseBirthDate(value)) {
+    return locale === 'si'
+      ? 'YYYY-MM-DD ආකෘතියෙන් නිවැරදි දිනයක් ඇතුළත් කරන්න.'
+      : 'Enter a valid date as YYYY-MM-DD.';
+  }
+  if (value > birthDateToString(today)) {
+    return locale === 'si'
+      ? 'උපන් දිනය ඉදිරි අනාගත දිනයක් විය නොහැක.'
+      : 'Date of birth cannot be in the future.';
+  }
   if (value > birthDateToString(latestBirthDate(today))) {
-    return 'You must be at least 16 years old to create an account.';
+    return locale === 'si'
+      ? 'ගිණුමක් සෑදීමට ඔබ අවම වශයෙන් වයස අවුරුදු 16 ක් සම්පූර්ණ කර තිබිය යුතුය.'
+      : 'You must be at least 16 years old to create an account.';
   }
   return null;
 }

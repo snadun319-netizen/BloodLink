@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { typography } from '../../theme/tokens';
+import { useLanguage } from '../../i18n';
 
 interface RequestsHeaderProps {
   initials?: string;
@@ -12,15 +13,16 @@ export const RequestsHeader: React.FC<RequestsHeaderProps> = ({
   initials = 'KP',
   onAvatarPress,
 }) => {
+  const { t } = useLanguage();
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Requests</Text>
+      <Text style={styles.title}>{t('requests.title')}</Text>
       <TouchableOpacity
         style={styles.avatarButton}
         activeOpacity={0.8}
         onPress={onAvatarPress}
         accessibilityRole="button"
-        accessibilityLabel={`User profile ${initials}`}
+        accessibilityLabel={t('requests.userProfileA11y', { initials })}
       >
         <Text style={styles.avatarText}>{initials}</Text>
       </TouchableOpacity>

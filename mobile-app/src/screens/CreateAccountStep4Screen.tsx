@@ -4,6 +4,7 @@ import { AuthError, AuthFooterLink, AuthLayout, authStyles as s } from '../compo
 import { PasswordRequirements } from '../components/auth/PasswordRequirements';
 import { AppButton, AppPasswordInput, AppStatusBadge, AppTextInput } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../i18n';
 import { RegistrationData } from '../types/navigation';
 import { normalizeSriLankanMobile } from '../utils/phone';
 import { getPasswordError } from '../utils/password';
@@ -14,6 +15,7 @@ import { HomeLocationValue, isConfirmedHome } from '../location/homeLocation';
 interface CreateAccountStep4ScreenProps { onBack: () => void; onSubmit: (docName: string) => void; onSignIn: () => void; bloodGroup?: string; registrationData?: RegistrationData; }
 export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGroup, registrationData }: CreateAccountStep4ScreenProps) {
   const { register } = useAuth();
+  const { language, t, td } = useLanguage();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [attempted, setAttempted] = useState(false);
@@ -27,21 +29,21 @@ export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGrou
     setAttempted(true);
     setError(undefined);
     if (!registrationData?.registrationToken || !registrationData.email || !registrationData.fullName || !registrationData.nic || !registrationData.district) {
-      setError('Go back to complete your details and email verification.');
+      setError(t('register.step4.errorIncompleteDetails'));
       return;
     }
     if (!isSupportedBloodGroup(group)) {
-      setError('Go back and select your blood group.');
+      setError(t('register.step4.errorMissingBloodGroup'));
       return;
     }
-    if (getPasswordError(password) || password !== confirmation) return;
+    if (getPasswordError(password, language) || password !== confirmation) return;
     if (!isConfirmedHome(home) || home.latitude === null || home.longitude === null) {
-      setError('Enter your home address and confirm its map pin before registering.');
+      setError(t('register.step4.errorHomePinRequired'));
       return;
     }
     const phone = normalizeSriLankanMobile(registrationData.phone);
     if (!phone) {
-      setError('Go back and enter a valid Sri Lankan mobile number.');
+      setError(t('register.step4.errorInvalidPhone'));
       return;
     }
     pending.current = true;
@@ -54,52 +56,52 @@ export function CreateAccountStep4Screen({ onBack, onSubmit, onSignIn, bloodGrou
         bloodGroup: group, password, registrationToken: registrationData.registrationToken
       });
       onSubmit('');
-    } catch (err: any) { setError(err.message || 'Could not create your account. Check your details and try again.'); }
+    } catch (err: any) { setError(err.message ? td(err.message) : t('register.step4.errorRegisterFailed')); }
     finally {
       pending.current = false;
       setLoading(false);
     }
   }
   return <AuthLayout
-    title="Secure your account"
-    description="Create a password to protect your donor information."
+    title={t('register.step4.title')}
+    description={t('register.step4.description')}
     onBack={loading ? undefined : onBack}
     step={4}>
     <AppTextInput
-      label="Verified email"
+      label={t('register.step4.verifiedEmailLabel')}
       value={registrationData?.email || ''}
       editable={false}
-      helperText="This is the email you will use to sign in." />
+      helperText={t('register.step4.verifiedEmailHelper')} />
     <AppPasswordInput
-      label="Password"
-      placeholder="Create a password"
+      label={t('login.passwordLabel')}
+      placeholder={t('register.step4.createPasswordPlaceholder')}
       purpose="new"
       value={password}
       onChangeText={setPassword}
       disabled={loading}
-      error={attempted ? getPasswordError(password) : undefined} />
+      error={attempted ? getPasswordError(password, language) : undefined} />
     <PasswordRequirements password={password} />
     <AppPasswordInput
-      label="Confirm password"
-      placeholder="Re-enter your password"
+      label={t('register.step4.confirmPasswordLabel')}
+      placeholder={t('register.step4.confirmPasswordPlaceholder')}
       purpose="new"
       value={confirmation}
       onChangeText={setConfirmation}
       disabled={loading}
-      error={attempted && password !== confirmation ? 'Passwords do not match.' : undefined}
-      success={!!confirmation && confirmation === password ? 'Passwords match.' : false}
+      error={attempted && password !== confirmation ? t('register.step4.passwordsMismatch') : undefined}
+      success={!!confirmation && confirmation === password ? t('register.step4.passwordsMatch') : false}
       onSubmitEditing={submit} />
     <HomeLocationFields value={home} district={registrationData?.district} onChange={setHome} disabled={loading} />
     <View style={s.section}>
-      <Text style={s.label}>Blood-group document</Text>
-      <AppStatusBadge label="Upload unavailable" tone="neutral" />
-      <Text style={s.text}>Document upload is not connected in this app. No document will be submitted with your account.</Text>
+      <Text style={s.label}>{t('register.step4.docSectionLabel')}</Text>
+      <AppStatusBadge label={t('register.step4.docUnavailableBadge')} tone="neutral" />
+      <Text style={s.text}>{t('register.step4.docUnavailableText')}</Text>
     </View>
     <AuthError message={error} />
-    <AppButton label="Create account" loading={loading} onPress={submit} />
+    <AppButton label={t('register.step4.createAccountBtn')} loading={loading} onPress={submit} />
     <AuthFooterLink
-      prompt="Already registered?"
-      actionLabel="Sign in"
+      prompt={t('register.alreadyRegistered')}
+      actionLabel={t('common.signIn')}
       disabled={loading}
       onPress={onSignIn} />
   </AuthLayout>;

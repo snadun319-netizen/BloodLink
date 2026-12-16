@@ -3,6 +3,7 @@ import { Text, TextInput } from 'react-native';
 import { AuthError, AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/AuthLayout';
 import { OtpInput } from '../components/auth/OtpInput';
 import { AppButton, AppStatusBadge } from '../components/ui';
+import { useLanguage } from '../i18n';
 import { sendRegistrationOtp, verifyRegistrationOtp } from '../services/authService';
 import { normalizeSriLankanMobile } from '../utils/phone';
 import { maskRegistrationEmail, registrationCodeIsCurrent, registrationProofIsCurrent, registrationResendSeconds } from '../utils/registration';
@@ -29,6 +30,7 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
   initialVerifiedAt,
   onCodeSent,
 }) => {
+  const { language, t, td } = useLanguage();
   const cleanEmail = email.trim().toLowerCase();
   const hasContactDetails = !!cleanEmail && !!normalizeSriLankanMobile(phone);
   const [code, setCode] = useState('');
@@ -70,7 +72,7 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
       onCodeSent(timestamp);
       inputRef.current?.focus();
     } catch (error: any) {
-      if (mounted.current) setErrorMessage(error.message || 'Could not send your code. Please try again.');
+      if (mounted.current) setErrorMessage(error.message ? td(error.message) : t('register.step3.errorSendCode'));
     } finally {
       requestInProgress.current = false;
       if (mounted.current) setIsSending(false);
@@ -94,7 +96,7 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
       return;
     }
     if (!hasSentCode || code.length !== 6) {
-      setErrorMessage(hasSentCode ? 'Enter all 6 digits of the verification code.' : 'Request a new verification code first.');
+      setErrorMessage(hasSentCode ? t('register.step3.errorEnter6Digits') : t('register.step3.errorRequestFirst'));
       return;
     }
     requestInProgress.current = true;
@@ -106,10 +108,10 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
       if (result.verified && result.registrationToken) {
         onContinue(result.registrationToken, cleanEmail);
       } else {
-        setErrorMessage('Verification failed. Please check the code.');
+        setErrorMessage(t('register.step3.errorVerificationFailed'));
       }
     } catch (error: any) {
-      if (mounted.current) setErrorMessage(error.message || 'Invalid code. Please try again.');
+      if (mounted.current) setErrorMessage(error.message ? td(error.message) : t('register.step3.errorInvalidCode'));
     } finally {
       requestInProgress.current = false;
       if (mounted.current) setIsVerifying(false);
@@ -117,11 +119,11 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
   };
 
   return <AuthLayout
-    title="Verify your email"
-    description={verified ? 'Your email is verified. Continue to secure your account.' : `Enter the six-digit code sent to ${maskRegistrationEmail(cleanEmail)}.`}
+    title={t('register.step3.title')}
+    description={verified ? t('register.step3.verifiedDescription') : t('register.step3.enterCodeDescription', { email: maskRegistrationEmail(cleanEmail, language) })}
     onBack={busy ? undefined : onBack}
     step={3}>
-    {verified ? <AppStatusBadge label="Email verified" tone="success" /> : <>
+    {verified ? <AppStatusBadge label={t('register.step3.emailVerifiedBadge')} tone="success" /> : <>
       <OtpInput
         ref={inputRef}
         value={code}
@@ -131,23 +133,23 @@ export const CreateAccountStep3Screen: React.FC<CreateAccountStep3ScreenProps> =
         }}
         disabled={busy || !hasSentCode}
         onSubmit={handleVerify} />
-      <Text accessibilityLiveRegion="polite" style={s.text}>{isSending ? 'Sending your code…' : hasSentCode ? 'Check your inbox or spam folder.' : sentAt ? 'Your code has expired. Request a new code below.' : 'Request a code to verify your email.'}</Text>
+      <Text accessibilityLiveRegion="polite" style={s.text}>{isSending ? t('register.step3.sendingCode') : hasSentCode ? t('register.step3.checkInbox') : sentAt ? t('register.step3.codeExpired') : t('register.step3.requestToVerify')}</Text>
       <AppButton
-        label={resendSeconds > 0 ? `Resend in ${resendSeconds}s` : 'Resend code'}
+        label={resendSeconds > 0 ? t('register.step3.resendIn', { seconds: resendSeconds }) : t('register.step3.resendCode')}
         variant="text"
         disabled={busy || resendSeconds > 0 || !hasContactDetails}
         onPress={handleSendCode} />
     </>}
     <AuthError message={errorMessage} />
-    {!hasContactDetails && <AuthError message="Go back and complete your email and mobile number." />}
+    {!hasContactDetails && <AuthError message={t('register.step3.missingContactError')} />}
     <AppButton
-      label={verified ? 'Continue' : 'Verify email'}
+      label={verified ? t('common.continue') : t('register.step3.verifyEmail')}
       loading={isVerifying}
       disabled={isSending || !hasContactDetails}
       onPress={handleVerify} />
     <AuthFooterLink
-      prompt="Already registered?"
-      actionLabel="Sign in"
+      prompt={t('register.alreadyRegistered')}
+      actionLabel={t('common.signIn')}
       disabled={busy}
       onPress={onSignIn} />
   </AuthLayout>;

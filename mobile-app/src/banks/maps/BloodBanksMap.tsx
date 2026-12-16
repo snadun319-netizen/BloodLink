@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import { useLanguage } from '../../i18n';
 import { BankMapProps, banksRegion, mappableBanks } from './mapModel';
 import MapStatus from './MapStatus';
 
 export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapProps) {
+  const { t } = useLanguage();
   const points = useMemo(() => mappableBanks(banks), [banks]);
   const map = useRef<MapView>(null);
   const previousSelection = useRef(selectedId);
@@ -31,8 +33,8 @@ export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapPr
     const selected = points.find(bank => bank.id === selectedId);
     if (ready && selected) map.current?.animateToRegion(banksRegion([selected]), 400);
   }, [ready, selectedId, points]);
-  if (!points.length) return <MapStatus message={banks.length ? 'These blood banks have no saved map locations yet. Their contact details are listed below.' : 'No blood banks match these filters.'} />;
-  if (!configured) return <MapStatus message="The map is unavailable in this version of the app. You can still open directions from a blood bank’s details." />;
+  if (!points.length) return <MapStatus message={banks.length ? t('banks.map.noSavedLocations') : t('banks.map.noFilterMatches')} />;
+  if (!configured) return <MapStatus message={t('banks.map.unavailableVersion')} />;
   return <View style={styles.fill}>
     <MapView key={attempt} ref={map} style={styles.fill} provider={google ? PROVIDER_GOOGLE : undefined}
       initialRegion={banksRegion(points)} onMapReady={() => { setFailed(false); setReady(true); }}
@@ -42,8 +44,8 @@ export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapPr
         title={bank.name} description={[bank.district, bank.address].filter(Boolean).join(' · ')}
         pinColor={bank.id === selectedId ? '#961426' : '#2563EB'} onPress={() => onSelect(bank.id)} />)}
     </MapView>
-    {ready && <Pressable accessibilityRole="button" accessibilityLabel="Show all blood banks on the map" style={styles.showAll} onPress={() => map.current?.animateToRegion(banksRegion(points), 400)}><Text style={styles.showAllText}>Show all banks</Text></Pressable>}
-    {!ready && <MapStatus loading={!failed} message={failed ? 'The map could not load. Check your connection and try again.' : 'Loading blood bank map…'} onRetry={failed ? () => { setReady(false); setFailed(false); setAttempt(n => n + 1); } : undefined} />}
+    {ready && <Pressable accessibilityRole="button" accessibilityLabel={t('banks.map.showAllA11y')} style={styles.showAll} onPress={() => map.current?.animateToRegion(banksRegion(points), 400)}><Text style={styles.showAllText}>{t('banks.map.showAllBtn')}</Text></Pressable>}
+    {!ready && <MapStatus loading={!failed} message={failed ? t('banks.map.loadFailed') : t('banks.map.loading')} onRetry={failed ? () => { setReady(false); setFailed(false); setAttempt(n => n + 1); } : undefined} />}
   </View>;
 }
 const styles = StyleSheet.create({

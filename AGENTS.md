@@ -209,6 +209,11 @@ Run commands from the relevant application directory, not repository root.
   History/notifications use authenticated backend endpoints, never sample stores.
   A response/accepted mission is not a donation: only staff-confirmed database
   records count. The profile interval uses the server's `nextEligibleDate`.
+- Notifications loads 25 rows at a time using the authenticated before-ID cursor.
+  Group dates in Asia/Colombo. Match a request notice to the live feed by request
+  ID, never by blood group or hospital. Open that ID in Requests or its active
+  mission. The browser inbox check is `node tests/banks-browser.mjs --inbox`
+  using the same web export as the activity check.
 - The notification inbox shows generic health previews; retrieve the recipient's
   private message only after they open it. Read actions persist on the backend.
   Donors can clear one notice or clear all current notices through authenticated
@@ -239,7 +244,10 @@ Run commands from the relevant application directory, not repository root.
   interval polling. The parent workspace must suspend its timer on `/bank/donors`
   so directory and open donor records do not refetch every 30 seconds. Search,
   filters, pagination and completed staff actions can load updated records.
-- Both Directions buttons use `useDirections` to request a fresh foreground fix
+- Request details show collected units from SUM(donations.units_donated) on
+  /requests/me, separate from accepted responses. Back dismisses details and
+  a confirmed decline sends declined to the existing response endpoint.
+- Directions buttons, including Open Maps in request details, use `useDirections` to request a fresh foreground fix
   only on tap. Pass it to Google Maps as origin, with the saved bank pin as
   destination. Never store the live origin or use the profile pin as a fallback.
   Use HTTPS or localhost for browser geolocation and show errors inline.

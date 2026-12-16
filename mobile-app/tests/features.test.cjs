@@ -32,7 +32,7 @@ const {
 } = loadTsModule('../src/profile/utils/format.ts');
 
 const { formatVolume } = loadTsModule('../src/history/utils/historyFormat.ts');
-const { timeAgo } = loadTsModule('../src/notifications/utils/timeAgo.ts');
+const { timeAgo, inboxTime } = loadTsModule('../src/notifications/utils/timeAgo.ts');
 
 // ─── 1. ELIGIBILITY (eligibility.ts) ────────────────────────────────────────
 
@@ -281,4 +281,13 @@ test('timeAgo: computes relative elapsed time strings deterministically with exp
   // 48+ hours -> '{d}d ago'
   assert.equal(timeAgo('2026-05-18T12:00:00.000Z', explicitNow), '2d ago'); // 48h ago
   assert.equal(timeAgo('2026-05-15T12:00:00.000Z', explicitNow), '5d ago');
+});
+
+test('inbox dates use Colombo midnight even across months and years', () => {
+  const now = new Date('2026-12-31T18:31:00Z');
+  assert.equal(inboxTime('2026-12-31T18:30:00Z',now).section,'Today');
+  assert.equal(inboxTime('2026-12-31T18:29:59Z',now).section,'Yesterday');
+  assert.equal(inboxTime('2026-12-30T18:29:59Z',now).section,'Earlier');
+  assert.equal(inboxTime('2026-12-30T18:29:59Z',now).label,'30 Dec 2026');
+  assert.equal(inboxTime('bad timestamp',now).label,'Time unavailable');
 });

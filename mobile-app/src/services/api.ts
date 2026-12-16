@@ -241,6 +241,33 @@ export const api = {
 
   authDelete: <T = any>(endpoint: string) =>
     request<T>(endpoint, { method: "DELETE" }, true),
+
+  authGetBlob: async (endpoint: string): Promise<{ blob: Blob; mimeType: string }> => {
+    let token = getAccessToken ? await getAccessToken() : null;
+    const url = `${BASE_URL}${endpoint}`;
+    let response = await fetch(url, {
+      method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (response.status === 401) {
+      const refreshed = await attemptTokenRefresh();
+      if (refreshed) {
+        token = getAccessToken ? await getAccessToken() : null;
+        response = await fetch(url, {
+          method: "GET",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+      }
+    }
+    if (!response.ok) {
+      throw new ApiClientError("Could not download file. Please try again.", response.status);
+    }
+    const blob = await response.blob();
+    return {
+      blob,
+      mimeType: response.headers.get("content-type") || blob.type || "application/octet-stream",
+    };
+  },
 };
 
 export { ApiClientError };

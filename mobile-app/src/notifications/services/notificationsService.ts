@@ -3,8 +3,8 @@ import { AppNotification } from '../types/notifications';
 
 export const USE_MOCK = false;
 
-export async function fetchNotifications(): Promise<AppNotification[]> {
-  const { data } = await api.authGet<AppNotification[]>('/notifications');
+export async function fetchNotifications(before?: number, limit?: number): Promise<AppNotification[]> {
+  const { data } = await api.authGet<AppNotification[]>('/notifications' + (limit ? '?limit=' + limit + (before ? '&before=' + before : '') : ''));
   return [...data].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
@@ -82,6 +82,37 @@ export async function fetchDonorHealthAlertDetail(id: number): Promise<PrivateHe
     `/donors/me/health-alerts/${id}`,
   );
   return { ...data.alert, disclaimer: data.disclaimer };
+}
+
+export interface BloodCampDetails {
+  id: string;
+  title: string;
+  organizationName: string;
+  eventDate: string;
+  startTime: string;
+  endTime: string;
+  venueName: string;
+  venueAddress: string;
+  district: string;
+  latitude: number;
+  longitude: number;
+  description: string;
+  status: 'Draft' | 'Published' | 'Cancelled' | 'Completed';
+  cancellationReason: string | null;
+  flyer: { id: string; fileName: string; mimeType: string } | null;
+}
+
+export async function fetchCampDetails(notificationId: string): Promise<BloodCampDetails> {
+  const { data } = await api.authGet<{ camp: BloodCampDetails }>(
+    `/notifications/${encodeURIComponent(notificationId)}/camp`,
+  );
+  return data.camp;
+}
+
+export async function fetchCampFlyerBlob(
+  notificationId: string,
+): Promise<{ blob: Blob; mimeType: string }> {
+  return api.authGetBlob(`/notifications/${encodeURIComponent(notificationId)}/camp/flyer`);
 }
 
 export async function acknowledgeHealthAlert(

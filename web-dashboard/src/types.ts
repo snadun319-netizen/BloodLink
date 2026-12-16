@@ -77,6 +77,30 @@ export interface HealthAlert {
     review_date: string | null;
   } | null;
 }
+export interface BloodCamp {
+  id: string;
+  title: string;
+  eventDate: string;
+  startTime: string;
+  endTime: string;
+  venueName: string;
+  venueAddress: string;
+  district: string;
+  latitude: number;
+  longitude: number;
+  description: string;
+  targetingMode: 'district' | 'radius';
+  targetDistrict: string | null;
+  radiusKm: number | null;
+  flyer: { id: string; fileName: string; mimeType: string } | null;
+  status: 'Draft' | 'Published' | 'Cancelled' | 'Completed';
+  recipientCount: number;
+  publishedAt: string | null;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 export interface Snapshot { organizations: Organization[]; accounts: BankAccount[]; overview: Overview; requests: BloodRequest[] }
 export function bankCode(bank: Pick<Organization, 'id'>) { return `BL-${String(bank.id).padStart(4, '0')}`; }
 export const GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];

@@ -2,14 +2,15 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import {
-    Modal,
     Pressable,
     ScrollView,
     StyleSheet,
     Text,
     View,
 } from 'react-native';
+import { AppCenterModal } from '../../components/ui/AppCenterModal';
 import { ColorPalette, radius, useTheme } from '../../profile/theme';
+import { useLanguage } from '../../i18n';
 
 interface Props {
     visible: boolean;
@@ -18,50 +19,42 @@ interface Props {
 
 export default function GuidelinesModal({ visible, onClose }: Props) {
     const { colors } = useTheme();
+    const { t } = useLanguage();
     const styles = useMemo(() => createStyles(colors), [colors]);
 
     const beforeTips = [
-        'Drink plenty of water before your appointment',
-        'Eat a healthy meal beforehand',
-        'Get a good night’s sleep',
-        'Bring a valid ID',
-        'Tell the staff about any medicines or illness',
+        t('guidelines.before1'),
+        t('guidelines.before2'),
+        t('guidelines.before3'),
+        t('guidelines.before4'),
+        t('guidelines.before5'),
     ];
 
     const afterTips = [
-        'Rest for a few minutes after donating and follow the staff’s advice',
-        'Avoid heavy exercise for the rest of the day',
+        t('guidelines.after1'),
+        t('guidelines.after2'),
     ];
 
     return (
-        <Modal
+        <AppCenterModal
             visible={visible}
-            transparent
-            animationType="fade"
-            onRequestClose={onClose}
+            onClose={onClose}
+            accessibilityLabel={t('guidelines.title')}
+            cardStyle={styles.card}
         >
-            <View style={styles.overlay}>
-                <Pressable
-                    style={StyleSheet.absoluteFill}
-                    onPress={onClose}
-                    accessibilityRole="button"
-                    accessibilityLabel="Close donation guidelines"
-                />
-
-                <View style={styles.card}>
                     {/* Header */}
                     <View style={styles.header}>
                         <View style={styles.headerTitleWrap}>
                             <MaterialCommunityIcons name="clipboard-text-outline" size={22} color={colors.primary} />
                             <Text style={styles.headerTitle} maxFontSizeMultiplier={1.2}>
-                                Donation Guidelines
+                                {t('guidelines.title')}
                             </Text>
                         </View>
                         <Pressable
                             onPress={onClose}
                             style={styles.closeButton}
                             accessibilityRole="button"
-                            accessibilityLabel="Close"
+                            accessibilityLabel={t('common.close')}
                             hitSlop={8}
                         >
                             <Ionicons name="close" size={22} color={colors.text} />
@@ -75,7 +68,7 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
                     >
                         {/* Before donation section */}
                         <Text style={styles.sectionTitle} maxFontSizeMultiplier={1.2}>
-                            Before Donating
+                            {t('guidelines.beforeTitle')}
                         </Text>
                         {beforeTips.map((tip, idx) => (
                             <View key={`before-${idx}`} style={styles.tipRow}>
@@ -88,7 +81,7 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
 
                         {/* After donation section */}
                         <Text style={[styles.sectionTitle, { marginTop: 16 }]} maxFontSizeMultiplier={1.2}>
-                            After Donating
+                            {t('guidelines.afterTitle')}
                         </Text>
                         {afterTips.map((tip, idx) => (
                             <View key={`after-${idx}`} style={styles.tipRow}>
@@ -103,7 +96,7 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
                         <View style={styles.intervalBox}>
                             <MaterialCommunityIcons name="calendar-clock" size={20} color={colors.primary} style={styles.boxIcon} />
                             <Text style={styles.intervalText} maxFontSizeMultiplier={1.2}>
-                                NBTS states a minimum of four months between whole-blood donations. Follow the next eligible date in your profile.
+                                {t('guidelines.nbtsInterval')}
                             </Text>
                         </View>
 
@@ -111,7 +104,7 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
                         <View style={styles.disclaimerBox}>
                             <MaterialCommunityIcons name="shield-alert-outline" size={18} color={colors.textMuted} style={styles.boxIcon} />
                             <Text style={styles.disclaimerText} maxFontSizeMultiplier={1.2}>
-                                Eligibility reminders are informational only. Final donation eligibility is determined by qualified blood-bank personnel.
+                                {t('guidelines.disclaimer')}
                             </Text>
                         </View>
                     </ScrollView>
@@ -122,16 +115,14 @@ export default function GuidelinesModal({ visible, onClose }: Props) {
                             onPress={onClose}
                             style={styles.doneButton}
                             accessibilityRole="button"
-                            accessibilityLabel="Got it"
+                            accessibilityLabel={t('common.gotIt')}
                         >
                             <Text style={styles.doneButtonText} maxFontSizeMultiplier={1.2}>
-                                Got it
+                                {t('common.gotIt')}
                             </Text>
                         </Pressable>
                     </View>
-                </View>
-            </View>
-        </Modal>
+        </AppCenterModal>
     );
 }
 

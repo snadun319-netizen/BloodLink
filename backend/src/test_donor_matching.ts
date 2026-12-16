@@ -188,7 +188,12 @@ async function main() {
   const approved = await api(`/api/admin/blood-requests/${submittedId}/review`,{decision:'Approved'},adminToken,'PATCH');
   assert.equal(approved.status,200); assert.ok(approved.data.matchedDonors>0);
   const delivered = (await api('/api/requests/me',undefined,recipientToken)).data;
-  assert.equal(delivered.alerts.find((r:any)=>r.id===submittedId).priority,'Emergency');
+  const detail = delivered.alerts.find((r:any)=>r.id===submittedId);
+  assert.equal(detail.priority,'Emergency');
+  assert.equal(detail.collectedUnits,0);
+  assert.equal(detail.status,'Active');
+  const sitePin = (await db.query('SELECT o.latitude,o.longitude FROM organizations o JOIN blood_requests r ON r.organization_id=o.id WHERE r.id=$1',[submittedId])).rows[0];
+  assert.deepEqual(detail.location,{latitude:Number(sitePin.latitude),longitude:Number(sitePin.longitude)});
   assert.equal(delivered.availableAlertsCount,delivered.alerts.length);
   assert.equal((await api('/api/donors/home',undefined,recipientToken)).data.emergencyMatch.requestId,submittedId);
   const inbox = (await api('/api/notifications',undefined,recipientToken)).data;

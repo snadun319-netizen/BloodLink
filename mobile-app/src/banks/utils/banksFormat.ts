@@ -80,15 +80,42 @@ export function getStockColorTheme(status?: string | null, units?: number): Stoc
   }
 }
 
+const DISTRICT_SI_MAP: Record<string, string> = {
+  ampara: 'අම්පාර', anuradhapura: 'අනුරාධපුර', badulla: 'බදුල්ල', batticaloa: 'මඩකලපුව',
+  colombo: 'කොළඹ', galle: 'ගාල්ල', gampaha: 'ගම්පහ', hambantota: 'හම්බන්තොට',
+  jaffna: 'යාපනය', kalutara: 'කළුතර', kandy: 'මහනුවර', kegalle: 'කෑගල්ල',
+  kilinochchi: 'කිලිනොච්චිය', kurunegala: 'කුරුණෑගල', mannar: 'මන්නාරම', matale: 'මාතලේ',
+  matara: 'මාතර', monaragala: 'මොණරාගල', mullaitivu: 'මුලතිව්', 'nuwara eliya': 'නුවරඑළිය',
+  polonnaruwa: 'පොළොන්නරුව', puttalam: 'පුත්තලම', ratnapura: 'රත්නපුර',
+  trincomalee: 'ත්‍රිකුණාමලය', vavuniya: 'වවුනියාව',
+};
+
 /**
  * Relative time ago format, e.g. "5m ago", "2h ago", "1d ago", "just now".
  */
-export function timeAgo(dateString?: string | null, now: Date = new Date()): string {
-  if (!dateString) return 'recently';
+export function timeAgo(
+  dateString?: string | null,
+  now: Date = new Date(),
+  locale: 'en' | 'si' = 'en',
+): string {
+  if (!dateString) return locale === 'si' ? 'මෑතකදී' : 'recently';
   const target = new Date(dateString);
-  if (isNaN(target.getTime())) return 'recently';
+  if (isNaN(target.getTime())) return locale === 'si' ? 'මෑතකදී' : 'recently';
 
   const elapsedSeconds = Math.max(0, Math.floor((now.getTime() - target.getTime()) / 1000));
+  if (locale === 'si') {
+    if (elapsedSeconds < 60) return 'දැන්';
+    const minutes = Math.floor(elapsedSeconds / 60);
+    if (minutes < 60) return `මිනිත්තු ${minutes} කට පෙර`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `පැය ${hours} කට පෙර`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `දින ${days} කට පෙර`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `මාස ${months} කට පෙර`;
+    const years = Math.floor(days / 365);
+    return `වසර ${years} කට පෙර`;
+  }
   if (elapsedSeconds < 60) return 'just now';
 
   const minutes = Math.floor(elapsedSeconds / 60);
@@ -110,9 +137,16 @@ export function timeAgo(dateString?: string | null, now: Date = new Date()): str
 /**
  * Formats "Updated X ago".
  */
-export function formatStockUpdated(dateString?: string | null, now: Date = new Date()): string {
-  if (!dateString) return 'Updated recently';
-  const rel = timeAgo(dateString, now);
+export function formatStockUpdated(
+  dateString?: string | null,
+  now: Date = new Date(),
+  locale: 'en' | 'si' = 'en',
+): string {
+  if (!dateString) return locale === 'si' ? 'මෑතකදී යාවත්කාලීන විය' : 'Updated recently';
+  const rel = timeAgo(dateString, now, locale);
+  if (locale === 'si') {
+    return rel === 'දැන්' ? 'දැන් යාවත්කාලීන විය' : `${rel} යාවත්කාලීන විය`;
+  }
   return rel === 'just now' ? 'Updated just now' : `Updated ${rel}`;
 }
 
@@ -172,9 +206,12 @@ export function getNewestStockDate(stocks: BloodStockItem[] = []): string | null
 /**
  * Formats distance, or returns null when distanceKm is null or undefined.
  */
-export function formatDistanceKm(distanceKm?: number | null): string | null {
+export function formatDistanceKm(
+  distanceKm?: number | null,
+  locale: 'en' | 'si' = 'en',
+): string | null {
   if (distanceKm == null || isNaN(distanceKm)) return null;
-  return `${distanceKm} km away`;
+  return locale === 'si' ? `කි.මී. ${distanceKm} ක් දුරින්` : `${distanceKm} km away`;
 }
 
 /**
@@ -220,10 +257,12 @@ export function filterBanks(banks: BloodBank[] = [], options: BankFilterOptions 
 
   return banks.filter((bank) => {
     if (options.bankId && String(bank.id) !== options.bankId) return false;
-    // 1. Text search: bank name, district, address
+    // 1. Text search: bank name, district (English or Sinhala), address
     if (query) {
+      const distLower = (bank.district || '').trim().toLowerCase();
+      const distSi = DISTRICT_SI_MAP[distLower] || '';
       const matchName = bank.name.toLowerCase().includes(query);
-      const matchDistrict = (bank.district || '').toLowerCase().includes(query);
+      const matchDistrict = distLower.includes(query) || distSi.includes(query);
       const matchAddress = (bank.address || '').toLowerCase().includes(query);
       const matchDept = (bank.department || '').toLowerCase().includes(query);
       if (!matchName && !matchDistrict && !matchAddress && !matchDept) {

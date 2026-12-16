@@ -30,6 +30,9 @@ async function start() {
   await pool.query('SELECT scan_status FROM verification_documents LIMIT 0');
   await pool.query('SELECT id FROM donor_deletion_requests LIMIT 0');
   await pool.query('SELECT id FROM donor_health_restrictions LIMIT 0');
+  await pool.query('SELECT id, location FROM blood_camps LIMIT 0');
+  await pool.query('SELECT id FROM blood_camp_flyers LIMIT 0');
+  await pool.query('SELECT blood_camp_id FROM notifications LIMIT 0');
   const app = createApp();
   const server = app.listen(port);
   await new Promise<void>((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });

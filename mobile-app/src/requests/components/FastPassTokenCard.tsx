@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../../i18n';
 import { typography } from '../../theme/tokens';
 
 interface FastPassTokenCardProps {
@@ -9,11 +10,12 @@ interface FastPassTokenCardProps {
 }
 
 export const FastPassTokenCard: React.FC<FastPassTokenCardProps> = ({ token = '#BL - 8921' }) => {
+  const { t } = useLanguage();
   const handlePress = () => {
     Alert.alert(
-      'Fast-Pass Token',
-      `Your token ${token} is active. Hospital staff can scan your QR code for rapid expedited check-in at triage.`,
-      [{ text: 'Close' }]
+      t('mission.fastPassAlertTitle'),
+      t('mission.fastPassAlertBody', { token }),
+      [{ text: t('common.close') }]
     );
   };
 
@@ -23,16 +25,16 @@ export const FastPassTokenCard: React.FC<FastPassTokenCardProps> = ({ token = '#
       activeOpacity={0.85}
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`Fast-pass token ${token}`}
+      accessibilityLabel={t('mission.fastPassA11y', { token })}
     >
       <View style={styles.qrContainer}>
         <Ionicons name="qr-code-outline" size={26} color="#334155" />
       </View>
 
       <View style={styles.textContainer}>
-        <Text style={styles.tokenLabel}>DONOR FAST–PASS TOKEN</Text>
+        <Text style={styles.tokenLabel}>{t('mission.fastPassLabel')}</Text>
         <Text style={styles.tokenCode}>{token}</Text>
-        <Text style={styles.tokenHint}>Show this at triage desk upon arrival</Text>
+        <Text style={styles.tokenHint}>{t('mission.fastPassHint')}</Text>
       </View>
     </TouchableOpacity>
   );

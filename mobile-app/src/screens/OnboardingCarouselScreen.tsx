@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthFooterLink } from '../components/auth/AuthLayout';
 import { AppButton, AppStatusBadge } from '../components/ui';
+import { LanguageTogglePill, TranslationKey, useLanguage } from '../i18n';
 import { borders, dimensions, radii, spacing, typography, uiColors as c } from '../theme/tokens';
 
 interface OnboardingCarouselScreenProps {
@@ -19,33 +20,37 @@ interface OnboardingCarouselScreenProps {
   onSignIn: () => void;
 }
 
-const slides = [
+const slideConfigs: {
+  id: number;
+  tagKey: TranslationKey;
+  titleKey: TranslationKey;
+  descriptionKey: TranslationKey;
+  image: any;
+  buttonKey: TranslationKey;
+}[] = [
   {
     id: 1,
-    tag: 'Smart Matching',
-    title: 'Your donation reaches who needs it most',
-    description:
-      'BloodLink privately matches you with blood requests from verified hospitals near you.',
+    tagKey: 'onboarding.slide1.tag',
+    titleKey: 'onboarding.slide1.title',
+    descriptionKey: 'onboarding.slide1.description',
     image: require('../../assets/images/onboarding1.jpg'),
-    buttonText: 'Next',
+    buttonKey: 'common.next',
   },
   {
     id: 2,
-    tag: 'Verified & Secure',
-    title: 'Every request comes from a verified hospital',
-    description:
-      'All institutions are administrator-verified before they can create blood requests on BloodLink.',
+    tagKey: 'onboarding.slide2.tag',
+    titleKey: 'onboarding.slide2.title',
+    descriptionKey: 'onboarding.slide2.description',
     image: require('../../assets/images/onboarding2.jpg'),
-    buttonText: 'Next',
+    buttonKey: 'common.next',
   },
   {
     id: 3,
-    tag: 'Privacy First',
-    title: 'Your location is always protected',
-    description:
-      'Hospitals never see your exact location. Only your approximate distance and availability are shared.',
+    tagKey: 'onboarding.slide3.tag',
+    titleKey: 'onboarding.slide3.title',
+    descriptionKey: 'onboarding.slide3.description',
     image: require('../../assets/images/onboarding3.jpg'),
-    buttonText: 'Continue',
+    buttonKey: 'common.continue',
   },
 ];
 
@@ -54,6 +59,15 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
   onSignIn,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const { t } = useLanguage();
+  const slides = slideConfigs.map((cfg) => ({
+    id: cfg.id,
+    tag: t(cfg.tagKey),
+    title: t(cfg.titleKey),
+    description: t(cfg.descriptionKey),
+    image: cfg.image,
+    buttonText: t(cfg.buttonKey),
+  }));
 
   const handleNext = () => {
     if (currentIndex < slides.length - 1) {
@@ -86,14 +100,17 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
               />
               <Text style={s.brandText}>BloodLink</Text>
             </View>
-            {currentIndex > 0 && (
-              <AppButton
-                label="Back"
-                variant="text"
-                onPress={handleBack}
-                icon={color => <Ionicons name="arrow-back" size={18} color={color} />}
-              />
-            )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <LanguageTogglePill tone="surface" />
+              {currentIndex > 0 && (
+                <AppButton
+                  label={t('common.back')}
+                  variant="text"
+                  onPress={handleBack}
+                  icon={color => <Ionicons name="arrow-back" size={18} color={color} />}
+                />
+              )}
+            </View>
           </View>
 
           <View style={s.slideBody}>
@@ -114,7 +131,7 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
               <Text style={s.description}>{currentSlide.description}</Text>
             </View>
 
-            <View style={s.dotsRow} accessibilityRole="tablist" accessibilityLabel="Onboarding slides">
+            <View style={s.dotsRow} accessibilityRole="tablist" accessibilityLabel={t('onboarding.slidesLabel')}>
               {slides.map((slide, index) => {
                 const isActive = index === currentIndex;
                 return (
@@ -122,7 +139,7 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
                     key={slide.id}
                     onPress={() => setCurrentIndex(index)}
                     accessibilityRole="tab"
-                    accessibilityLabel={`Slide ${index + 1} of ${slides.length}: ${slide.tag}`}
+                    accessibilityLabel={t('onboarding.slideTabLabel', { index: index + 1, total: slides.length, tag: slide.tag })}
                     accessibilityState={{ selected: isActive }}
                     style={s.dotTouch}
                   >
@@ -140,8 +157,8 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
               onPress={handleNext}
             />
             <AuthFooterLink
-              prompt="Already have an account?"
-              actionLabel="Sign in"
+              prompt={t('onboarding.alreadyHaveAccount')}
+              actionLabel={t('common.signIn')}
               onPress={onSignIn}
             />
           </View>

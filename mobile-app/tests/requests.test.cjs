@@ -17,6 +17,26 @@ function compile(relPath) {
   }).outputText;
 }
 
+function loadI18n() {
+  const tr = {};
+  vm.runInNewContext(compile('src/i18n/translations.ts'), { exports: tr });
+  const lang = {
+    language: 'en',
+    isSinhala: false,
+    setLanguage: () => {},
+    toggleLanguage: () => {},
+    t: (k, p) => tr.translate('en', k, p),
+    td: (v) => tr.translateDynamic('en', v),
+    tDistrict: (d) => tr.translateDistrict('en', d),
+  };
+  return {
+    useLanguage: () => lang,
+    translate: tr.translate,
+    translateDynamic: tr.translateDynamic,
+    translateDistrict: tr.translateDistrict,
+  };
+}
+
 function loadService(client) {
   const exports = {};
   vm.runInNewContext(compile('src/requests/services/requestsService.ts'), {
@@ -96,6 +116,7 @@ function loadHook({
           },
         };
       }
+      if (name === '../utils/requestProgress') return progress;
       if (name === '../utils/directions') {
         const dirExports = {};
         vm.runInNewContext(compile('src/requests/utils/directions.ts'), {
@@ -105,6 +126,7 @@ function loadHook({
         return dirExports;
       }
       if (name === '../services/requestsService') return requestsService;
+      if (name === '../../i18n' || name.endsWith('/i18n')) return loadI18n();
       throw new Error('Unexpected hook import: ' + name);
     },
   });
@@ -146,6 +168,7 @@ function loadRequestsScreen(hookResult) {
         return new Proxy({}, { get: (_t, prop) => String(prop) });
       }
       if (name === '../hooks/useBloodRequests') return { useBloodRequests: () => hookResult };
+      if (name === '../../i18n' || name.endsWith('/i18n')) return loadI18n();
       throw new Error('Unexpected screen import: ' + name);
     },
   });
@@ -408,4 +431,28 @@ test('RequestsScreen renders loading, error, empty, and alert card states accura
   const cards = findElements(popTree, (el) => el.type === 'AlertRequestCard');
   assert.equal(cards.length, 1);
   assert.equal(cards[0].props.item.hospitalName, 'Ratnapura Teaching Hospital');
+});
+
+const progress = {};
+vm.runInNewContext(compile('src/requests/utils/requestProgress.ts'), { exports: progress });
+test('progress counts collected units only and handles malformed reports', () => {
+  const { requestProgress, unavailableReason } = progress;
+  assert.equal(requestProgress(5, 2).percent, 40);
+  assert.equal(requestProgress(5, 2).remaining, 3);
+  assert.equal(requestProgress(5, 0).percent, 0);
+  assert.equal(requestProgress(5, 9).percent, 100);
+  assert.equal(requestProgress(5, 9).remaining, 0);
+  for (const pair of [
+    [0, 1],
+    [5, undefined],
+    [3, -1],
+    [NaN, 2],
+    [3, 1.2],
+  ])
+    assert.equal(requestProgress(...pair), null);
+  assert.equal(unavailableReason({ unitsNeeded: 5, acceptedDonors: 5, collectedUnits: 0 }), null);
+  assert.ok(unavailableReason({ unitsNeeded: 5, collectedUnits: 5 }));
+  for (const status of ['Closed', 'Cancelled', 'Expired', 'Fulfilled'])
+    assert.ok(unavailableReason({ status }));
+  assert.ok(unavailableReason({ expiresAt: '2020-01-01T00:00:00Z' }));
 });

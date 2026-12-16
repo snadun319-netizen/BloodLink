@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../i18n';
 import { historyColors as colors } from '../components/historyPresentation';
 import { getInitials } from '../../profile/utils/format';
 import { CertificateModal, DonationCard, ImpactCard } from '../components';
@@ -42,6 +43,7 @@ async function openUrl(url: string, onError?: (message: string) => void) {
 
 export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigateToProfile }: Props) {
     const { user } = useAuth();
+    const { t, td } = useLanguage();
     const { data, loading, refreshing, error } = state;
     const [documentError, setDocumentError] = useState('');
     const [downloading, setDownloading] = useState(false);
@@ -66,14 +68,19 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
         try {
             const url = await fetchDonorRecordUrl();
             if (!url) {
-                setDocumentError('Your official donor record will be available once it is generated.');
-                Alert.alert('Not available yet', 'Your official donor record will be available once it is generated.');
+                setDocumentError(t('history.notAvailableBody'));
+                Alert.alert(t('history.notAvailableAlertTitle'), t('history.notAvailableBody'));
                 return;
             }
-            await openUrl(url, setDocumentError);
+            try {
+                await Linking.openURL(url);
+            } catch {
+                setDocumentError(t('history.openDocError'));
+                Alert.alert(t('history.openLinkAlertTitle'), t('history.openLinkAlertBody'));
+            }
         } catch (e) {
-            setDocumentError(e instanceof Error ? e.message : 'Could not download your donor record. Please try again.');
-            Alert.alert('Download failed', e instanceof Error ? e.message : 'Please try again.');
+            setDocumentError(e instanceof Error ? td(e.message) : t('history.downloadFailedBody'));
+            Alert.alert(t('history.downloadFailedTitle'), e instanceof Error ? td(e.message) : t('profile.pleaseTryAgain'));
         } finally {
             setDownloading(false);
         }
@@ -82,11 +89,11 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
     return (
         <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
             <View style={styles.titleRow}>
-                <View style={styles.titleText}><Text style={styles.title} accessibilityRole="header">Donation History</Text><Text style={styles.subtitle}>Your recorded donations and documents</Text></View>
+                <View style={styles.titleText}><Text style={styles.title} accessibilityRole="header">{t('history.title')}</Text><Text style={styles.subtitle}>{t('history.subtitle')}</Text></View>
                 <TouchableOpacity
                     style={styles.avatar}
                     accessibilityRole="button"
-                    accessibilityLabel="Open your profile"
+                    accessibilityLabel={t('home.openProfileA11y')}
                     activeOpacity={0.8}
                     onPress={() => {
                         if (onNavigateToProfile) {
@@ -108,15 +115,15 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
 
             {loading && !data ? (
                 <View style={styles.center}>
-                    <ActivityIndicator size="large" color={colors.primary} accessibilityLabel="Loading donation history" /><Text style={styles.loadingText}>Loading your donation history...</Text>
+                    <ActivityIndicator size="large" color={colors.primary} accessibilityLabel={t('history.loadingA11y')} /><Text style={styles.loadingText}>{t('history.loading')}</Text>
                 </View>
             ) : error && !data ? (
                 <View style={styles.center}>
                     <Ionicons name="cloud-offline-outline" size={32} color={colors.primary} style={{ marginBottom: 16 }} />
-                    <Text style={styles.errorTitle} accessibilityRole="alert">Could not load your history</Text>
-                    <Text style={styles.errorText} maxFontSizeMultiplier={1.2}>{error}</Text>
+                    <Text style={styles.errorTitle} accessibilityRole="alert">{t('history.errorTitle')}</Text>
+                    <Text style={styles.errorText} maxFontSizeMultiplier={1.2}>{td(error)}</Text>
                     <Pressable style={styles.retry} onPress={state.reload} accessibilityRole="button">
-                        <Text style={styles.retryText} maxFontSizeMultiplier={1.2}>Try again</Text>
+                        <Text style={styles.retryText} maxFontSizeMultiplier={1.2}>{t('common.tryAgain')}</Text>
                     </Pressable>
                 </View>
             ) : data ? (
@@ -127,21 +134,21 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
                         <RefreshControl refreshing={refreshing} onRefresh={state.refresh} tintColor={colors.primary} />
                     }
                 >
-                    {!!error && <View style={styles.refreshError}><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text><Pressable onPress={state.reload} accessibilityRole="button" style={styles.retry}><Text style={styles.retryText}>Try again</Text></Pressable></View>}
+                    {!!error && <View style={styles.refreshError}><Text accessibilityRole="alert" style={styles.errorText}>{td(error)}</Text><Pressable onPress={state.reload} accessibilityRole="button" style={styles.retry}><Text style={styles.retryText}>{t('common.tryAgain')}</Text></Pressable></View>}
                     <ImpactCard summary={data.summary} />
 
                     <View style={styles.logHeader}>
-                        <Text style={styles.logTitle} maxFontSizeMultiplier={1.2}>Donation records</Text>
-                        <Text style={styles.logCount} maxFontSizeMultiplier={1.2}>{data.records.length} recorded</Text>
+                        <Text style={styles.logTitle} maxFontSizeMultiplier={1.2}>{t('history.recordsHeading')}</Text>
+                        <Text style={styles.logCount} maxFontSizeMultiplier={1.2}>{t('history.recordedCount', { count: data.records.length })}</Text>
                     </View>
 
-                    {data.records.length > 0 && <Text style={styles.sortLabel}>Newest first</Text>}
+                    {data.records.length > 0 && <Text style={styles.sortLabel}>{t('history.newestFirst')}</Text>}
                     {data.records.length === 0 ? (
                         <View style={styles.empty}>
                             <View style={styles.emptyIcon}><Ionicons name="water-outline" size={28} color={colors.primary} /></View>
-                            <Text style={styles.emptyTitle} maxFontSizeMultiplier={1.2}>No donations recorded yet</Text>
+                            <Text style={styles.emptyTitle} maxFontSizeMultiplier={1.2}>{t('history.emptyTitle')}</Text>
                             <Text style={styles.emptyText} maxFontSizeMultiplier={1.2}>
-                                Your verified donations will appear here after you donate at a blood bank.
+                                {t('history.emptyBody')}
                             </Text>
                         </View>
                     ) : (
@@ -156,16 +163,16 @@ export default function HistoryScreen({ state, onBack, onNavigateTab, onNavigate
                         disabled={downloading}
                         style={[styles.downloadButton, downloading && { opacity: 0.6 }]}
                         accessibilityRole="button"
-                        accessibilityLabel="Download official donor record as PDF"
+                        accessibilityLabel={t('history.downloadA11y')}
                         accessibilityState={{ disabled: downloading, busy: downloading }}
                     >
                         {downloading ? (
-                            <><ActivityIndicator color={colors.primary} /><Text accessibilityLiveRegion="polite" style={styles.downloadText}>Preparing donor record...</Text></>
+                            <><ActivityIndicator color={colors.primary} /><Text accessibilityLiveRegion="polite" style={styles.downloadText}>{t('history.preparingRecord')}</Text></>
                         ) : (
                             <>
                                 <Ionicons name="document-text-outline" size={20} color={colors.primary} />
                                 <Text style={styles.downloadText} maxFontSizeMultiplier={1.2}>
-                                    Download donor record (PDF)
+                                    {t('history.downloadRecordBtn')}
                                 </Text>
                             </>
                         )}

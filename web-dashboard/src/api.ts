@@ -121,7 +121,9 @@ export class Api {
     this.closed = true; this.accessToken = ''; this.refreshToken = '';
   }
   async downloadDocument(path: string): Promise<Blob> {
-    if (!/^\/api\/documents\/[a-f0-9-]{36}$/i.test(path)) throw new Error('This document is unavailable. Refresh the page and try again.');
+    if (!/^\/api\/documents\/[a-f0-9-]{36}$/i.test(path) && !/^\/api\/institution\/camps\/flyer\/[a-f0-9-]{36}$/i.test(path)) {
+      throw new Error('This document is unavailable. Refresh the page and try again.');
+    }
     // Refresh through the same coalesced session flow before fetching binary data.
     await this.request('/auth/me');
     try {
@@ -131,6 +133,29 @@ export class Api {
     } catch (error) {
       if (error instanceof ApiError) throw error;
       throw new Error(connectionErrorMessage(error, 'GET'));
+    }
+  }
+  async uploadFile<T>(path: string, formData: FormData): Promise<T> {
+    if (this.closed) throw new Error('Session has ended. Sign in again.');
+    await this.request('/auth/me');
+    try {
+      const response = await fetch(BASE + path, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}` },
+        body: formData,
+        signal: AbortSignal.timeout(30000),
+      });
+      const text = await response.text();
+      let data: unknown = null;
+      try { data = text ? JSON.parse(text) : null; } catch { /* Non-JSON error */ }
+      if (!response.ok) {
+        const message = typeof data === 'object' && data && 'error' in data ? (data as { error: unknown }).error : null;
+        throw new ApiError(userErrorMessage(response.status, message, 'POST', path), response.status);
+      }
+      return data as T;
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new Error(connectionErrorMessage(error, 'POST'));
     }
   }
 }

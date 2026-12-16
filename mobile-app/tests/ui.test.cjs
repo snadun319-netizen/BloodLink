@@ -13,7 +13,7 @@ function harness(os = 'ios') {
   const react = { ...React,
     useState(initial) { const slot = cursor++; if (!(slot in values)) values[slot] = typeof initial === 'function' ? initial() : initial;
       return [values[slot], value => { values[slot] = typeof value === 'function' ? value(values[slot]) : value; }]; },
-    useId: () => 'contract-field', useRef: value => ({ current: value }), useImperativeHandle() {},
+    useId: () => 'contract-field', useRef: value => ({ current: value }), useEffect() {}, useImperativeHandle() {},
   };
   const cache = new Map();
   function load(name) {
@@ -24,10 +24,29 @@ function harness(os = 'ios') {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React }
     }).outputText, { exports, require: name => {
       if (name === 'react') return react;
-      if (name === 'react-native') return { Platform: { OS: os }, StyleSheet: { create: value => value, absoluteFill: {} },
-        ...Object.fromEntries(['Pressable','View','Text','TextInput','Modal','ScrollView','ActivityIndicator'].map(key => [key, key])) };
+      if (name === 'react-native') return {
+        Platform: { OS: os },
+        StyleSheet: { create: value => value, absoluteFill: {}, absoluteFillObject: {} },
+        Dimensions: { get: () => ({ width: 390, height: 844 }) },
+        AccessibilityInfo: { isReduceMotionEnabled: async () => false, addEventListener: () => ({ remove() {} }) },
+        ...Object.fromEntries(['Pressable','View','Text','TextInput','Modal','ScrollView','ActivityIndicator','KeyboardAvoidingView'].map(key => [key, key])),
+      };
       if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView' };
       if (name === '@expo/vector-icons') return { Ionicons: 'Icon' };
+      if (name === '../../i18n' || name.endsWith('/i18n')) {
+        const tr = load('i18n/translations.ts');
+        return {
+          useLanguage: () => ({
+            language: 'en',
+            isSinhala: false,
+            setLanguage: () => {},
+            toggleLanguage: () => {},
+            t: (k, p) => tr.translate('en', k, p),
+            td: (v) => tr.translateDynamic('en', v),
+            tDistrict: (d) => tr.translateDistrict('en', d),
+          }),
+        };
+      }
       const relative = path.resolve(path.dirname(file), name);
       const resolved = ['.ts','.tsx'].map(ext => relative + ext).find(fs.existsSync);
       assert.ok(resolved, `Unexpected import: ${name}`);
