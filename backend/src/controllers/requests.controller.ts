@@ -38,6 +38,9 @@ export async function getRequestsPageData(req: AuthRequest, res: Response) {
     requirementLabel: `${requestBloodGroups(row).join(', ')} · ${row.required_units} total units needed`,
     address: row.address || 'Address unavailable', contactNumber: row.contact_phone || '',
     patientCase: 'Institution blood donation request', department: row.department,
+    status: row.status, expiresAt: row.expires_at, collectedUnits: row.collected_units,
+    location: row.institution_latitude != null && row.institution_longitude != null
+      ? { latitude: Number(row.institution_latitude), longitude: Number(row.institution_longitude) } : null,
     verifiedInstitution: true, acceptedDonors: row.accepted_donors, priority: row.priority,
   }));
   const unread = (await pool.query(`SELECT COUNT(*)::integer AS count FROM notifications n
