@@ -19,6 +19,7 @@ import { radii, spacing, typography, uiColors as c } from '../theme/tokens';
 import { AuthError, AuthFooterLink } from '../components/auth/AuthLayout';
 import { AppButton, AppPasswordInput, AppTextInput } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { LanguageTogglePill, useLanguage } from '../i18n';
 import { normalizeSriLankanMobile } from '../utils/phone';
 import { isValidEmail } from '../utils/authValidation';
 
@@ -30,6 +31,7 @@ interface LoginScreenProps {
 }
 export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: LoginScreenProps) {
   const { signInWithEmail, signInWithPhone } = useAuth();
+  const { t, td } = useLanguage();
   const compact = useWindowDimensions().height < 700;
   const [method, setMethod] = useState<'email' | 'phone'>('email');
   const [phone, setPhone] = useState('');
@@ -52,14 +54,14 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
       setInvalid('identifier');
       setError(
         method === 'email'
-          ? 'Enter a valid email address.'
-          : 'Enter a valid Sri Lankan mobile number, e.g. 77 123 4567.',
+          ? t('login.errorInvalidEmail')
+          : t('login.errorInvalidPhone'),
       );
       return;
     }
     if (!password) {
       setInvalid('password');
-      setError('Enter your password.');
+      setError(t('login.errorEnterPassword'));
       return;
     }
     pending.current = true;
@@ -70,7 +72,7 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
       else await signInWithPhone(identifier, password);
       onSignIn(method, { phone, email });
     } catch (err: any) {
-      setError(err.message || 'Could not sign in. Check your details and try again.');
+      setError(err.message ? td(err.message) : t('login.errorFailed'));
     } finally {
       pending.current = false;
       setLoading(false);
@@ -91,23 +93,25 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
         <SafeAreaView edges={['top', 'left', 'right']} style={s.header}>
           <View style={[entry.content, s.headerContent, compact && s.compactHeader]}>
             <Image source={brandLogo} style={s.mark} resizeMode="contain" accessible={false} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              disabled={loading}
-              onPress={onBack}
-              style={({ pressed }) => [
-                s.back,
-                compact && { marginBottom: spacing.xs },
-                pressed && s.pressed,
-              ]}
-            >
-              <Ionicons name="arrow-back" size={23} color={c.surface} />
-            </Pressable>
+            <View style={[s.topBar, compact && { marginBottom: spacing.xs }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('common.back')}
+                disabled={loading}
+                onPress={onBack}
+                style={({ pressed }) => [
+                  s.back,
+                  pressed && s.pressed,
+                ]}
+              >
+                <Ionicons name="arrow-back" size={23} color={c.surface} />
+              </Pressable>
+              <LanguageTogglePill tone="light" />
+            </View>
             <Text accessibilityRole="header" style={s.title}>
-              Welcome back
+              {t('login.title')}
             </Text>
-            <Text style={s.subtitle}>Sign in to your BloodLink account.</Text>
+            <Text style={s.subtitle}>{t('login.subtitle')}</Text>
           </View>
         </SafeAreaView>
         <SafeAreaView edges={['bottom', 'left', 'right']} style={[entry.sheet, s.sheet]}>
@@ -116,7 +120,7 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
               {(['email', 'phone'] as const).map((type) => (
                 <AppButton
                   key={type}
-                  label={type === 'phone' ? 'Phone' : 'Email'}
+                  label={type === 'phone' ? t('login.methodPhone') : t('login.methodEmail')}
                   icon={(color) => (
                     <Ionicons
                       name={type === 'phone' ? 'call-outline' : 'mail-outline'}
@@ -137,8 +141,8 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
             </View>
             <AppTextInput
               key={method}
-              label={method === 'email' ? 'Email address' : 'Mobile number'}
-              placeholder={method === 'email' ? 'you@example.com' : '77 123 4567'}
+              label={method === 'email' ? t('login.emailLabel') : t('login.phoneLabel')}
+              placeholder={method === 'email' ? t('login.emailPlaceholder') : t('login.phonePlaceholder')}
               keyboardType={method === 'email' ? 'email-address' : 'phone-pad'}
               autoCapitalize="none"
               autoCorrect={false}
@@ -171,8 +175,8 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
             <View>
               <AppPasswordInput
                 ref={passwordInput}
-                label="Password"
-                placeholder="Enter your password"
+                label={t('login.passwordLabel')}
+                placeholder={t('login.passwordPlaceholder')}
                 leadingIcon={
                   <Ionicons
                     name="lock-closed-outline"
@@ -192,7 +196,7 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
                 returnKeyType="go"
               />
               <AppButton
-                label="Forgot password?"
+                label={t('login.forgotPassword')}
                 variant="text"
                 onPress={onForgotPassword}
                 disabled={loading}
@@ -200,15 +204,15 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
               />
             </View>
             <AuthError message={invalid ? undefined : error} />
-            <AppButton label="Sign In" style={entry.action} loading={loading} onPress={submit} />
+            <AppButton label={t('common.signInTitle')} style={entry.action} loading={loading} onPress={submit} />
             <View style={s.privacy}>
               <Ionicons name="shield-checkmark-outline" size={17} color={c.textSecondary} />
-              <Text style={s.note}>Your donor records are private.</Text>
+              <Text style={s.note}>{t('login.privacyNote')}</Text>
             </View>
             <View style={s.footer}>
               <AuthFooterLink
-                prompt="New to BloodLink?"
-                actionLabel="Create an account"
+                prompt={t('login.newToBloodLink')}
+                actionLabel={t('login.createAccount')}
                 onPress={onRegister}
                 disabled={loading}
               />
@@ -234,6 +238,12 @@ const s = StyleSheet.create({
     tintColor: c.surface,
     opacity: 0.09,
   },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xl,
+  },
   back: {
     width: 44,
     height: 44,
@@ -241,7 +251,6 @@ const s = StyleSheet.create({
     backgroundColor: '#ffffff24',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: spacing.xl,
   },
   pressed: { backgroundColor: c.pressed },
   title: { ...typography.display, color: c.surface },

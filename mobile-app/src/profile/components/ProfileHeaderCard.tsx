@@ -3,14 +3,16 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { DonorProfile } from '../types/profile';
 import { formatMonthYear, getInitials } from '../utils/format';
+import { useLanguage } from '../../i18n';
 import { profileColors as c } from './profilePresentation';
 
 export default function ProfileHeaderCard({ profile, onEdit }: {
     profile: DonorProfile; onEdit: () => void;
 }) {
+    const { language, t } = useLanguage();
     const verified = profile.bloodGroupVerification === 'approved';
-    const status = verified ? 'Blood group verified' : profile.bloodGroupVerification === 'pending'
-        ? 'Verification pending' : profile.bloodGroupVerification === 'rejected' ? 'Verification rejected' : 'Not yet verified';
+    const status = verified ? t('profileHeader.verified') : profile.bloodGroupVerification === 'pending'
+        ? t('profileHeader.pending') : profile.bloodGroupVerification === 'rejected' ? t('profileHeader.rejected') : t('profileHeader.notVerified');
 
     return (
         <View style={s.panel}>
@@ -29,7 +31,7 @@ export default function ProfileHeaderCard({ profile, onEdit }: {
                     <View style={s.groupBadge}>
                         <View style={s.groupHeader}>
                             <Ionicons name="water" size={14} color="#FCE7EA" />
-                            <Text style={s.groupLabel}>Blood group</Text>
+                            <Text style={s.groupLabel}>{t('profileHeader.bloodGroup')}</Text>
                         </View>
                         <Text style={s.blood}>{profile.bloodGroup}</Text>
                     </View>
@@ -40,25 +42,25 @@ export default function ProfileHeaderCard({ profile, onEdit }: {
                         <Text style={s.name} numberOfLines={2}>{profile.fullName}</Text>
                         <View style={s.sinceRow}>
                             <Ionicons name="calendar-outline" size={13} color="#F5CCD3" />
-                            <Text style={s.since}>Donor since {formatMonthYear(profile.donorSince)}</Text>
+                            <Text style={s.since}>{t('profileHeader.donorSince', { date: formatMonthYear(profile.donorSince, language) })}</Text>
                         </View>
                     </View>
 
                     <Pressable
                         onPress={onEdit}
                         accessibilityRole="button"
-                        accessibilityLabel="Edit profile"
+                        accessibilityLabel={t('profile.editProfile')}
                         style={({ pressed }) => [s.editBtn, pressed && s.editBtnPressed]}
                     >
                         <Ionicons name="create-outline" size={16} color="#FFFFFF" />
-                        <Text style={s.editText}>Edit</Text>
+                        <Text style={s.editText}>{t('common.edit')}</Text>
                     </Pressable>
                 </View>
             </View>
 
             <View style={s.footer}>
                 <View style={s.idBlock}>
-                    <Text style={s.label}>DONOR ID</Text>
+                    <Text style={s.label}>{t('profileHeader.donorId')}</Text>
                     <Text selectable style={s.id}>#{profile.id}</Text>
                 </View>
 

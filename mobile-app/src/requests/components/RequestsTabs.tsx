@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { typography } from '../../theme/tokens';
+import { useLanguage } from '../../i18n';
 import { RequestTabType } from '../types/requests';
 
 interface RequestsTabsProps {
@@ -17,6 +18,7 @@ export const RequestsTabs: React.FC<RequestsTabsProps> = ({
   alertsCount = 3,
   activeCount = 1,
 }) => {
+  const { t } = useLanguage();
   const isAlertsActive = activeTab === 'alerts';
   const isActiveMissionActive = activeTab === 'active';
 
@@ -33,7 +35,7 @@ export const RequestsTabs: React.FC<RequestsTabsProps> = ({
           activeOpacity={0.85}
           accessibilityRole="tab"
           accessibilityState={{ selected: isAlertsActive }}
-          accessibilityLabel={`New Alerts, ${alertsCount} available`}
+          accessibilityLabel={t('requests.tabNewAlertsA11y', { count: alertsCount })}
         >
           <Text
             style={[
@@ -41,7 +43,7 @@ export const RequestsTabs: React.FC<RequestsTabsProps> = ({
               isAlertsActive ? styles.activeTabText : styles.inactiveTabText,
             ]}
           >
-            New Alerts
+            {t('requests.tabNewAlerts')}
           </Text>
           <View
             style={[
@@ -70,7 +72,7 @@ export const RequestsTabs: React.FC<RequestsTabsProps> = ({
           activeOpacity={0.85}
           accessibilityRole="tab"
           accessibilityState={{ selected: isActiveMissionActive }}
-          accessibilityLabel={`Active requests, ${activeCount} active`}
+          accessibilityLabel={t('requests.tabActiveA11y', { count: activeCount })}
         >
           <Text
             style={[
@@ -78,7 +80,7 @@ export const RequestsTabs: React.FC<RequestsTabsProps> = ({
               isActiveMissionActive ? styles.activeTabText : styles.inactiveTabText,
             ]}
           >
-            Active
+            {t('requests.tabActive')}
           </Text>
           <View
             style={[

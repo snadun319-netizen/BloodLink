@@ -17,6 +17,26 @@ function compile(relPath) {
   }).outputText;
 }
 
+function loadI18n() {
+  const tr = {};
+  vm.runInNewContext(compile('src/i18n/translations.ts'), { exports: tr });
+  const lang = {
+    language: 'en',
+    isSinhala: false,
+    setLanguage: () => {},
+    toggleLanguage: () => {},
+    t: (k, p) => tr.translate('en', k, p),
+    td: (v) => tr.translateDynamic('en', v),
+    tDistrict: (d) => tr.translateDistrict('en', d),
+  };
+  return {
+    useLanguage: () => lang,
+    translate: tr.translate,
+    translateDynamic: tr.translateDynamic,
+    translateDistrict: tr.translateDistrict,
+  };
+}
+
 function loadService(client) {
   const exports = {};
   vm.runInNewContext(compile('src/requests/services/requestsService.ts'), {
@@ -106,6 +126,7 @@ function loadHook({
         return dirExports;
       }
       if (name === '../services/requestsService') return requestsService;
+      if (name === '../../i18n' || name.endsWith('/i18n')) return loadI18n();
       throw new Error('Unexpected hook import: ' + name);
     },
   });
@@ -147,6 +168,7 @@ function loadRequestsScreen(hookResult) {
         return new Proxy({}, { get: (_t, prop) => String(prop) });
       }
       if (name === '../hooks/useBloodRequests') return { useBloodRequests: () => hookResult };
+      if (name === '../../i18n' || name.endsWith('/i18n')) return loadI18n();
       throw new Error('Unexpected screen import: ' + name);
     },
   });

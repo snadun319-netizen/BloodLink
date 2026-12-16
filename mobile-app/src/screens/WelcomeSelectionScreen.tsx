@@ -3,6 +3,7 @@ import { ScrollView, StatusBar, StyleSheet, Text, useWindowDimensions, View } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthBrand, entry } from '../components/auth/AuthBrand';
 import { AppButton } from '../components/ui';
+import { LanguageTogglePill, useLanguage } from '../i18n';
 import { spacing, typography, uiColors as c } from '../theme/tokens';
 
 interface WelcomeSelectionScreenProps {
@@ -12,6 +13,7 @@ interface WelcomeSelectionScreenProps {
 
 export function WelcomeSelectionScreen({ onGetStarted, onLogIn }: WelcomeSelectionScreenProps) {
   const compact = useWindowDimensions().height < 680;
+  const { t } = useLanguage();
   return (
     <ScrollView
       style={entry.root}
@@ -20,19 +22,22 @@ export function WelcomeSelectionScreen({ onGetStarted, onLogIn }: WelcomeSelecti
     >
       <StatusBar barStyle="light-content" />
       <SafeAreaView edges={['top', 'left', 'right']} style={[s.hero, compact && s.compact]}>
+        <View style={s.langCorner}>
+          <LanguageTogglePill tone="light" />
+        </View>
         <AuthBrand />
       </SafeAreaView>
       <SafeAreaView edges={['bottom', 'left', 'right']} style={entry.sheet}>
         <View style={[entry.content, s.panel, compact && s.compact]}>
           <View style={[s.intro, compact && { marginBottom: spacing.xs }]}>
-            <Text style={s.heading}>Give blood. Save lives.</Text>
+            <Text style={s.heading}>{t('welcome.heading')}</Text>
             <Text style={s.description}>
-              Find verified blood requests from hospitals and blood banks near you in Sri Lanka.
+              {t('welcome.description')}
             </Text>
           </View>
-          <AppButton label="Get Started" style={entry.action} onPress={onGetStarted} />
+          <AppButton label={t('welcome.getStarted')} style={entry.action} onPress={onGetStarted} />
           <AppButton
-            label="Log In"
+            label={t('welcome.logIn')}
             style={[entry.action, s.outline]}
             variant="outlined"
             onPress={onLogIn}
@@ -49,6 +54,12 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing.section,
     overflow: 'hidden',
+  },
+  langCorner: {
+    position: 'absolute',
+    top: spacing.md,
+    right: spacing.lg,
+    zIndex: 10,
   },
   panel: { paddingVertical: spacing.section, gap: spacing.md },
   compact: { paddingVertical: spacing.lg },

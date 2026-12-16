@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLanguage } from '../../i18n';
 import { formatDate } from '../../profile/utils/format';
 import { DonationRecord } from '../types/history';
 import { historyColors as c } from './historyPresentation';
@@ -11,6 +12,7 @@ interface Props {
     isLast?: boolean;
 }
 export default function DonationCard({ record, onViewCertificate, isLast = false }: Props) {
+    const { language, t, td } = useLanguage();
     const verified = record.status === 'verified';
     return <View style={s.entry}>
         <View style={s.rail} accessible={false}>
@@ -19,20 +21,20 @@ export default function DonationCard({ record, onViewCertificate, isLast = false
         </View>
         <View style={[s.content, !isLast && s.separator]}>
             <View style={s.dateRow}>
-                <Text style={s.date}>{formatDate(record.donatedAt)}</Text>
+                <Text style={s.date}>{formatDate(record.donatedAt, language)}</Text>
                 <View style={s.status}>
                     <Ionicons name={verified ? 'checkmark-circle-outline' : 'time-outline'} size={15} color={verified ? c.success : c.warning} />
-                    <Text style={[s.statusText, { color: verified ? c.success : c.warning }]}>{verified ? 'Verified' : 'Pending'}</Text>
+                    <Text style={[s.statusText, { color: verified ? c.success : c.warning }]}>{verified ? t('donationCard.verified') : t('donationCard.pending')}</Text>
                 </View>
             </View>
             <Text style={s.hospital}>{record.hospitalName}</Text>
-            <Text style={s.meta}>{record.donationType}, {record.volumeMl} mL</Text>
+            <Text style={s.meta}>{td(record.donationType)}, {record.volumeMl} mL</Text>
             {!!record.note && <Text style={s.note}>{record.note}</Text>}
             <Pressable onPress={() => onViewCertificate(record)} accessibilityRole="button"
-                accessibilityLabel={`View certificate for donation at ${record.hospitalName}`}
+                accessibilityLabel={t('donationCard.viewCertificateA11y', { hospital: record.hospitalName })}
                 style={({ pressed }) => [s.certificate, pressed && { opacity: 0.65 }]}>
                 <Ionicons name="document-text-outline" size={17} color={c.primary} />
-                <Text style={s.action}>View certificate</Text><Ionicons name="chevron-forward" size={16} color={c.primary} />
+                <Text style={s.action}>{t('donationCard.viewCertificate')}</Text><Ionicons name="chevron-forward" size={16} color={c.primary} />
             </Pressable>
         </View>
     </View>;

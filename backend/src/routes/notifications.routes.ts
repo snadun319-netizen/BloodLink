@@ -3,11 +3,14 @@ import { authenticate, requireRole } from '../middleware/auth.middleware';
 import { listNotifications, readAllNotifications, readNotification, clearNotifications, registerPushDevice, unregisterPushDevice } from '../controllers/notifications.controller';
 import { validateRouteIds } from '../middleware/validation.middleware';
 import { donorHealthAlert } from '../controllers/healthAlerts.controller';
+import { donorCampDetails, donorCampFlyerDownload } from '../controllers/bloodCamps.controller';
 
 const router = Router();
 router.use(authenticate, requireRole('donor'));
 router.get('/', listNotifications);
 router.get('/:id/health-message', validateRouteIds, donorHealthAlert);
+router.get('/:id/camp', validateRouteIds, donorCampDetails);
+router.get('/:id/camp/flyer', validateRouteIds, donorCampFlyerDownload);
 router.patch('/read-all', readAllNotifications);
 router.patch('/clear-all', clearNotifications);
 router.patch('/:id/clear', validateRouteIds, clearNotifications);

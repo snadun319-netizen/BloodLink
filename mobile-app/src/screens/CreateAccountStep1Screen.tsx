@@ -6,6 +6,7 @@ import { AuthFooterLink, AuthLayout, authStyles as s } from '../components/auth/
 import { AppBottomSheet } from '../components/ui/AppBottomSheet';
 import { AppButton, AppTextInput } from '../components/ui';
 import { BirthDatePicker } from '../components/BirthDatePicker';
+import { useLanguage } from '../i18n';
 import { normalizeSriLankanMobile, toLocalSriLankanMobile } from '../utils/phone';
 import { birthDateToString, formatBirthDateInput, getBirthDateError, latestBirthDate, parseBirthDate } from '../utils/birthDate';
 import { isValidEmail, isValidNic } from '../utils/authValidation';
@@ -14,6 +15,7 @@ const DISTRICTS = ['Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo',
 type Details = { fullName: string; email: string; phone: string; dob: string; nic: string; district: string };
 interface CreateAccountStep1ScreenProps { onBack: () => void; onContinue: (data: Details) => void; onSignIn: () => void; initialData?: Partial<Details>; }
 export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initialData }: CreateAccountStep1ScreenProps) {
+  const { language, t, tDistrict } = useLanguage();
   const [data, setData] = useState<Details>({ fullName: initialData?.fullName || '', email: initialData?.email || '', phone: toLocalSriLankanMobile(initialData?.phone || ''), dob: initialData?.dob || '', nic: initialData?.nic || '', district: initialData?.district || '' });
   const [errors, setErrors] = useState<Partial<Details>>({});
   const [datePicker, setDatePicker] = useState(false);
@@ -25,26 +27,27 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
   }
   function submit() {
     const next: Partial<Details> = {};
-    if (!data.fullName.trim() || data.fullName.trim().length > 255 || /[\x00-\x1f\x7f<>]/.test(data.fullName)) next.fullName = 'Enter your full name without special markup.';
-    if (!isValidEmail(data.email)) next.email = 'Enter a valid email address.';
+    if (!data.fullName.trim() || data.fullName.trim().length > 255 || /[\x00-\x1f\x7f<>]/.test(data.fullName)) next.fullName = t('register.step1.errorFullName');
+    if (!isValidEmail(data.email)) next.email = t('login.errorInvalidEmail');
     const phone = normalizeSriLankanMobile(data.phone);
-    if (!phone) next.phone = 'Enter a valid Sri Lankan mobile number, e.g. 077 123 4567.';
-    const dobError = getBirthDateError(data.dob);
+    if (!phone) next.phone = t('register.step1.errorPhone');
+    const dobError = getBirthDateError(data.dob, new Date(), language);
     if (dobError) next.dob = dobError;
-    if (!isValidNic(data.nic)) next.nic = 'Use 9 digits followed by V or X, or your 12-digit NIC.';
-    if (!DISTRICTS.includes(data.district)) next.district = 'Select your district.';
+    if (!isValidNic(data.nic)) next.nic = t('register.step1.errorNic');
+    if (!DISTRICTS.includes(data.district)) next.district = t('register.step1.errorDistrict');
     setErrors(next);
     if (Object.keys(next).length || !phone) return;
     onContinue({ ...data, fullName: data.fullName.trim(), email: data.email.trim().toLowerCase(), phone: toLocalSriLankanMobile(phone), nic: data.nic.trim().toUpperCase() });
   }
+  const districtDisplay = data.district ? tDistrict(data.district) : t('register.step1.selectDistrict');
   return <AuthLayout
-    title="Become a donor"
-    description="Start with your personal details. All fields are required unless marked optional."
+    title={t('register.step1.title')}
+    description={t('register.step1.description')}
     onBack={onBack}
     step={1}>
     <AppTextInput
-      label="Full name"
-      placeholder="Your full name"
+      label={t('register.step1.fullNameLabel')}
+      placeholder={t('register.step1.fullNamePlaceholder')}
       value={data.fullName}
       onChangeText={v => update('fullName', v)}
       error={errors.fullName}
@@ -54,8 +57,8 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
       onSubmitEditing={() => emailRef.current?.focus()} />
     <AppTextInput
       ref={emailRef}
-      label="Email address"
-      placeholder="you@example.com"
+      label={t('login.emailLabel')}
+      placeholder={t('login.emailPlaceholder')}
       value={data.email}
       onChangeText={v => update('email', v)}
       error={errors.email}
@@ -64,11 +67,11 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
       autoCapitalize="none"
       returnKeyType="next"
       onSubmitEditing={() => phoneRef.current?.focus()}
-      helperText="We will send a verification code to this email." />
+      helperText={t('register.step1.emailHelper')} />
     <AppTextInput
       ref={phoneRef}
-      label="Mobile number"
-      placeholder="077 123 4567"
+      label={t('login.phoneLabel')}
+      placeholder={t('register.step1.phonePlaceholder')}
       value={data.phone}
       onChangeText={v => update('phone', v)}
       error={errors.phone}
@@ -78,28 +81,28 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
       onSubmitEditing={() => dobRef.current?.focus()} />
     <AppTextInput
       ref={dobRef}
-      label="Date of birth (optional)"
-      placeholder="YYYY-MM-DD"
+      label={t('register.step1.dobLabel')}
+      placeholder={t('register.step1.dobPlaceholder')}
       value={data.dob}
       onChangeText={v => update('dob', formatBirthDateInput(v))}
       error={errors.dob}
       keyboardType="number-pad"
       maxLength={10}
-      helperText="You must be at least 16 to create an account."
-      onBlur={() => setErrors(previous => ({ ...previous, dob: getBirthDateError(data.dob) || undefined }))}
+      helperText={t('register.step1.dobHelper')}
+      onBlur={() => setErrors(previous => ({ ...previous, dob: getBirthDateError(data.dob, new Date(), language) || undefined }))}
       returnKeyType="next"
       onSubmitEditing={() => nicRef.current?.focus()}
       trailingIcon={<AppButton
         label=""
-        accessibilityLabel="Choose date"
+        accessibilityLabel={t('register.step1.chooseDate')}
         style={{ width: dimensions.touch, paddingHorizontal: 0 }}
         variant="text"
         onPress={() => setDatePicker(true)}
         icon={color => <Ionicons name="calendar-outline" size={20} color={color} />} />} />
     <AppTextInput
       ref={nicRef}
-      label="NIC number"
-      placeholder="9 digits + V/X, or 12 digits"
+      label={t('register.step1.nicLabel')}
+      placeholder={t('register.step1.nicPlaceholder')}
       value={data.nic}
       onChangeText={v => update('nic', v.toUpperCase())}
       autoCapitalize="characters"
@@ -107,15 +110,15 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
       error={errors.nic}
       maxLength={12} />
     <View style={{ gap: spacing.sm }}>
-      <Text style={s.label}>District</Text>
+      <Text style={s.label}>{t('register.step1.districtLabel')}</Text>
       <AppButton
-        label={data.district || 'Select district'}
-        accessibilityLabel={`District: ${data.district || 'Select district'}`}
+        label={districtDisplay}
+        accessibilityLabel={t('register.step1.districtA11y', { district: districtDisplay })}
         variant="outlined"
         onPress={() => setDistrictPicker(true)}
         icon={color => <Ionicons name="chevron-down" size={18} color={color} />} />{errors.district && <Text accessibilityRole="alert" style={{ ...s.text, color: c.error }}>{errors.district}</Text>}</View>
-    <AppButton label="Continue" onPress={submit} />
-    <AuthFooterLink prompt="Already registered?" actionLabel="Sign in" onPress={onSignIn} />
+    <AppButton label={t('common.continue')} onPress={submit} />
+    <AuthFooterLink prompt={t('register.alreadyRegistered')} actionLabel={t('common.signIn')} onPress={onSignIn} />
     {datePicker && <BirthDatePicker
       value={parseBirthDate(data.dob) || latestBirthDate()}
       maximumDate={latestBirthDate()}
@@ -127,17 +130,17 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
     <AppBottomSheet
       visible={districtPicker}
       onClose={() => setDistrictPicker(false)}
-      accessibilityLabel="Choose district"
+      accessibilityLabel={t('register.step1.chooseDistrict')}
       maxHeight="78%"
       sheetStyle={styles.sheet}
     >
       <View style={styles.sheetHeader}>
-        <Text accessibilityRole="header" style={s.label}>Choose your district</Text>
-        <AppButton label="Cancel" variant="text" onPress={() => setDistrictPicker(false)} />
+        <Text accessibilityRole="header" style={s.label}>{t('register.step1.chooseYourDistrict')}</Text>
+        <AppButton label={t('common.cancel')} variant="text" onPress={() => setDistrictPicker(false)} />
       </View>
       <ScrollView keyboardShouldPersistTaps="handled">{DISTRICTS.map(district => <AppButton
         key={district}
-        label={district}
+        label={tDistrict(district)}
         variant={data.district === district ? 'secondary' : 'text'}
         accessibilityState={{ selected: data.district === district }}
         onPress={() => {

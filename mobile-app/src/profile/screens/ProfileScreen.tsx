@@ -1,5 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { api } from '../../services/api';
 import { CurrentLocationPreference } from '../../location/CurrentLocationContext';
+import { LanguagePreferenceSection, useLanguage } from '../../i18n';
 import { typography } from '../../theme/tokens';
 import * as DocumentPicker from 'expo-document-picker';
 import React, { useEffect, useRef, useState } from 'react';
@@ -51,6 +53,7 @@ export default function ProfileScreen({
     isAuthenticated = true,
     onSignIn,
 }: Props) {
+    const { language, t, td, tDistrict } = useLanguage();
     const [availabilityBusy, setAvailabilityBusy] = useState(false);
     const [availabilityFeedback, setAvailabilityFeedback] = useState('');
     const [availabilityFailed, setAvailabilityFailed] = useState(false);
@@ -63,12 +66,20 @@ export default function ProfileScreen({
     const [restrictions, setRestrictions] = useState<ActiveClinicalRestriction[]>([]);
     const [healthAlertsLoading, setHealthAlertsLoading] = useState(false);
     const [selectedAlert, setSelectedAlert] = useState<PrivateHealthMessage | null>(null);
+    const [campConsent, setCampConsent] = useState(false);
+    const [campConsentBusy, setCampConsentBusy] = useState(false);
+    const [campConsentError, setCampConsentError] = useState('');
     const { profile, loading, refreshing, uploading, error } = state;
 
     useEffect(() => {
         if (!isAuthenticated || !profile) return;
         let active = true;
         setHealthAlertsLoading(true);
+        api.authGet<{ communicationsConsent?: boolean }>('/donors/me/consent')
+            .then((res) => {
+                if (active) setCampConsent(res.data?.communicationsConsent === true);
+            })
+            .catch(() => {});
         fetchDonorHealthAlerts()
             .then((res) => {
                 if (!active) return;
@@ -87,13 +98,13 @@ export default function ProfileScreen({
         availabilityInFlight.current = true;
         setAvailabilityBusy(true);
         setAvailabilityFailed(false);
-        setAvailabilityFeedback('Updating availability...');
+        setAvailabilityFeedback(t('profile.updatingAvailability'));
         try {
             await state.toggleAvailability(value);
-            setAvailabilityFeedback('Availability saved.');
+            setAvailabilityFeedback(t('profile.availabilitySaved'));
         } catch (error) {
             setAvailabilityFailed(true);
-            setAvailabilityFeedback(error instanceof Error ? error.message : 'Could not update availability. Please try again.');
+            setAvailabilityFeedback(error instanceof Error ? td(error.message) : t('profile.availabilityError'));
         } finally {
             availabilityInFlight.current = false;
             setAvailabilityBusy(false);
@@ -114,18 +125,18 @@ export default function ProfileScreen({
             const mimeType = asset.mimeType ?? 'application/octet-stream';
 
             if (!ALLOWED_TYPES.includes(mimeType)) {
-                Alert.alert('Unsupported file', 'Please upload a PDF, JPG or PNG file.');
+                Alert.alert(t('profile.unsupportedFileTitle'), t('profile.unsupportedFileBody'));
                 return;
             }
             if (size > MAX_FILE_BYTES) {
-                Alert.alert('File too large', 'The document must be 5 MB or smaller.');
+                Alert.alert(t('profile.fileTooLargeTitle'), t('profile.fileTooLargeBody'));
                 return;
             }
 
             await state.uploadDocument({ uri: asset.uri, name: asset.name, size, mimeType });
-            Alert.alert('Document submitted', 'An administrator will review it shortly.');
+            Alert.alert(t('profile.docSubmittedTitle'), t('profile.docSubmittedBody'));
         } catch (e) {
-            Alert.alert('Upload failed', e instanceof Error ? e.message : 'Please try again.');
+            Alert.alert(t('profile.uploadFailedTitle'), e instanceof Error ? td(e.message) : t('profile.pleaseTryAgain'));
         }
     };
 
@@ -137,7 +148,7 @@ export default function ProfileScreen({
         try {
             await onSignOut();
         } catch {
-            setSignOutError('Could not sign out. Please try again.');
+            setSignOutError(t('profile.signOutError'));
         } finally {
             signOutInFlight.current = false;
             setSignOutBusy(false);
@@ -147,17 +158,17 @@ export default function ProfileScreen({
     return (
         <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
             <View style={styles.titleRow}>
-                <Text style={styles.title}>Profile</Text>
+                <Text style={styles.title}>{t('profile.title')}</Text>
             </View>
 
             {!isAuthenticated && !profile && !loading ? (
                 <View style={styles.center}>
                     <Ionicons name="person-circle-outline" size={64} color={colors.textMuted} style={{ marginBottom: 12 }} />
-                    <Text style={styles.errorTitle}>Please sign in to view your profile</Text>
-                    <Text style={styles.errorText}>Sign in to view your real donation credentials, verification badges, and status.</Text>
+                    <Text style={styles.errorTitle}>{t('profile.signInPromptTitle')}</Text>
+                    <Text style={styles.errorText}>{t('profile.signInPromptBody')}</Text>
                     {onSignIn && (
                         <Pressable style={styles.retry} onPress={onSignIn} accessibilityRole="button">
-                            <Text style={styles.retryText}>Sign in</Text>
+                            <Text style={styles.retryText}>{t('common.signIn')}</Text>
                         </Pressable>
                     )}
                 </View>
@@ -167,10 +178,10 @@ export default function ProfileScreen({
                 </View>
             ) : error && !profile ? (
                 <View style={styles.center}>
-                    <Text style={styles.errorTitle}>Could not load your profile</Text>
-                    <Text style={styles.errorText}>{error}</Text>
+                    <Text style={styles.errorTitle}>{t('profile.loadErrorTitle')}</Text>
+                    <Text style={styles.errorText}>{td(error)}</Text>
                     <Pressable style={styles.retry} onPress={state.reload} accessibilityRole="button">
-                        <Text style={styles.retryText}>Try again</Text>
+                        <Text style={styles.retryText}>{t('common.tryAgain')}</Text>
                     </Pressable>
                 </View>
             ) : profile ? (
@@ -181,34 +192,35 @@ export default function ProfileScreen({
                         <RefreshControl refreshing={refreshing} onRefresh={state.refresh} tintColor={colors.primary} />
                     }
                 >
-                    {error && <Text accessibilityRole="alert" style={styles.inlineError}>{error}</Text>}
+                    {error && <Text accessibilityRole="alert" style={styles.inlineError}>{td(error)}</Text>}
                     <ProfileHeaderCard profile={profile} onEdit={onEdit} />
+                    <LanguagePreferenceSection />
                     <CurrentLocationPreference />
 
                     <View style={styles.section}>
                         <View style={styles.row}>
                             <View style={styles.flex}>
-                                <Text style={styles.sectionTitle}>Donation availability</Text>
-                                <Text style={styles.status}>{profile.isAvailable ? 'Available to donate' : 'Availability paused'}</Text>
-                                <Text style={styles.secondary}>{profile.isAvailable ? 'Receive matched emergency requests' : 'Emergency request alerts are paused'}</Text>
+                                <Text style={styles.sectionTitle}>{t('profile.availabilityTitle')}</Text>
+                                <Text style={styles.status}>{profile.isAvailable ? t('profile.availableToDonate') : t('profile.availabilityPaused')}</Text>
+                                <Text style={styles.secondary}>{profile.isAvailable ? t('profile.receiveMatchedAlerts') : t('profile.alertsPaused')}</Text>
                             </View>
-                            {availabilityBusy && <ActivityIndicator color={colors.primary} accessibilityLabel="Updating availability" />}
+                            {availabilityBusy && <ActivityIndicator color={colors.primary} accessibilityLabel={t('profile.updatingAvailabilityA11y')} />}
                             <Switch value={profile.isAvailable} onValueChange={handleToggleAvailability} disabled={availabilityBusy}
                                 {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
                                 trackColor={{ false: '#C9CED3', true: colors.primary }} thumbColor="#FFFFFF"
-                                accessibilityLabel="Available to donate" accessibilityState={{ disabled: availabilityBusy, busy: availabilityBusy }} />
+                                accessibilityLabel={t('profile.availableToDonate')} accessibilityState={{ disabled: availabilityBusy, busy: availabilityBusy }} />
                         </View>
                         {!!availabilityFeedback && <Text accessibilityLiveRegion="polite" accessibilityRole={availabilityFailed ? 'alert' : undefined}
                             style={[styles.feedback, availabilityFailed && styles.inlineError]}>{availabilityFeedback}</Text>}
                     </View>
 
                     <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>Donation record</Text>
+                        <Text style={styles.sectionTitle}>{t('profile.donationRecordTitle')}</Text>
                         <View style={styles.statistics}>
-                            <View style={styles.totalBlock}><Text style={styles.total}>{profile.totalDonations}</Text><Text style={styles.secondary}>Total donations</Text></View>
+                            <View style={styles.totalBlock}><Text style={styles.total}>{profile.totalDonations}</Text><Text style={styles.secondary}>{t('profile.totalDonations')}</Text></View>
                             <View style={styles.lastBlock}><Ionicons name="time-outline" size={20} color={colors.primary} />
-                                <Text style={styles.label}>Last donation</Text>
-                                <Text style={styles.value}>{profile.lastDonationDate ? formatDate(profile.lastDonationDate) : 'No donations yet'}</Text>
+                                <Text style={styles.label}>{t('profile.lastDonation')}</Text>
+                                <Text style={styles.value}>{profile.lastDonationDate ? formatDate(profile.lastDonationDate, language) : t('profile.noDonationsYet')}</Text>
                                 {!!profile.lastDonationPlace && <Text style={styles.secondary}>{profile.lastDonationPlace}</Text>}
                             </View>
                         </View>
@@ -218,38 +230,38 @@ export default function ProfileScreen({
 
                     <View style={styles.section}>
                         <View style={styles.sectionHeading}>
-                            <Text style={styles.sectionTitle}>Health alerts &amp; follow-up</Text>
+                            <Text style={styles.sectionTitle}>{t('profile.healthAlertsTitle')}</Text>
                             <Ionicons name="medkit-outline" size={18} color={colors.primary} />
                         </View>
                         {restrictions.map((r) => (
                             <View key={r.id} style={{ backgroundColor: colors.dangerSoft, borderRadius: 10, padding: 10, marginBottom: 8 }}>
                                 <Text style={[styles.label, { color: colors.danger }]}>
-                                    {r.restriction_type === 'permanent_deferral' ? 'Permanent donation deferral' : 'Temporary donation deferral'} · {r.organization_name}
+                                    {r.restriction_type === 'permanent_deferral' ? t('profile.permanentDeferral') : t('profile.temporaryDeferral')} · {r.organization_name}
                                 </Text>
-                                <Text style={styles.secondary}>{r.reason}{r.review_date ? ` (Review: ${formatDate(r.review_date)})` : ''}</Text>
+                                <Text style={styles.secondary}>{r.reason}{r.review_date ? t('profile.reviewDateSuffix', { date: formatDate(r.review_date, language) }) : ''}</Text>
                             </View>
                         ))}
                         {healthAlertsLoading && healthAlerts.length === 0 ? (
-                            <Text style={styles.secondary}>Loading health alerts...</Text>
+                            <Text style={styles.secondary}>{t('profile.loadingHealthAlerts')}</Text>
                         ) : healthAlerts.length === 0 ? (
-                            <Text style={styles.secondary}>No confidential health alerts have been issued to your account.</Text>
+                            <Text style={styles.secondary}>{t('profile.noHealthAlerts')}</Text>
                         ) : (
                             healthAlerts.map((item) => (
                                 <Pressable
                                     key={item.id ?? item.created_at}
                                     accessibilityRole="button"
-                                    accessibilityLabel={`Open health alert: ${item.subject}`}
+                                    accessibilityLabel={t('profile.openHealthAlertA11y', { subject: item.subject })}
                                     onPress={() => setSelectedAlert(item)}
                                     style={({ pressed }) => [styles.locationAction, { marginTop: 8 }, pressed && styles.pressed]}
                                 >
                                     <View style={{ flex: 1, gap: 2 }}>
                                         <Text style={styles.value}>{item.subject}</Text>
                                         <Text style={styles.secondary}>
-                                            {item.severity || 'Informational'} · {item.institution} · {formatDate(item.created_at)}
-                                            {item.donation_date ? ` · Donation ${formatDate(item.donation_date)}` : ''}
+                                            {td(item.severity || 'Informational')} · {item.institution} · {formatDate(item.created_at, language)}
+                                            {item.donation_date ? t('profile.donationDateSuffix', { date: formatDate(item.donation_date, language) }) : ''}
                                         </Text>
                                         <Text style={styles.caption}>
-                                            {item.alert_status || 'Published'} · {item.acknowledgement_status || 'Unacknowledged'}
+                                            {td(item.alert_status || 'Published')} · {td(item.acknowledgement_status || 'Unacknowledged')}
                                         </Text>
                                     </View>
                                     <Ionicons name="chevron-forward" size={18} color={colors.primary} />
@@ -259,38 +271,74 @@ export default function ProfileScreen({
                     </View>
 
                     <View style={styles.section}>
-                        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Personal information</Text>
-                            <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit personal information"
+                        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{t('profile.personalInfoTitle')}</Text>
+                            <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={t('profile.editPersonalInfoA11y')}
                                 style={({ pressed }) => [styles.editAction, pressed && styles.pressed]}>
-                                <Ionicons name="create-outline" size={17} color={colors.primary} /><Text style={styles.actionText}>Edit profile</Text>
+                                <Ionicons name="create-outline" size={17} color={colors.primary} /><Text style={styles.actionText}>{t('profile.editProfile')}</Text>
                             </Pressable>
                         </View>
-                        <InformationRow label="Full name" value={profile.fullName} />
-                        <InformationRow label="Mobile number" value={profile.phone || 'Not provided'} />
-                        <InformationRow label="District" value={profile.district || 'Not provided'} />
+                        <InformationRow label={t('profile.fullName')} value={profile.fullName} />
+                        <InformationRow label={t('profile.mobileNumber')} value={profile.phone || t('common.notProvided')} />
+                        <InformationRow label={t('profile.district')} value={profile.district ? tDistrict(profile.district) : t('common.notProvided')} />
                     </View>
 
                     <VerificationSection profile={profile} uploading={uploading} onUpload={handleUpload} />
 
                     <View style={styles.section}>
-                        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Home location</Text><Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} /></View>
-                        <Text style={styles.value}>{profile.homeLocationConfirmedAt ? 'Saved home location' : 'Add home location'}</Text>
-                        <Text style={styles.secondary}>{profile.homeLocationConfirmedAt ? profile.address : 'Choose your home pin for nearby blood requests.'}</Text>
-                        <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit home location"
+                        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{t('profile.homeLocationTitle')}</Text><Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} /></View>
+                        <Text style={styles.value}>{profile.homeLocationConfirmedAt ? t('profile.savedHomeLocation') : t('profile.addHomeLocation')}</Text>
+                        <Text style={styles.secondary}>{profile.homeLocationConfirmedAt ? profile.address : t('profile.chooseHomePinPrompt')}</Text>
+                        <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={t('profile.editHomeLocation')}
                             style={({ pressed }) => [styles.locationAction, pressed && styles.pressed]}>
-                            <Ionicons name="location-outline" size={19} color={colors.primary} /><Text style={styles.actionText}>Edit home location</Text>
+                            <Ionicons name="location-outline" size={19} color={colors.primary} /><Text style={styles.actionText}>{t('profile.editHomeLocation')}</Text>
                             <Ionicons name="chevron-forward" size={17} color={colors.primary} />
                         </Pressable>
-                        <Text style={styles.caption}>Private to your account. Used to match nearby requests.</Text>
+                        <Text style={styles.caption}>{t('profile.homePrivacyCaption')}</Text>
                     </View>
 
-                    <Pressable onPress={() => { setSignOutError(''); setSignOutVisible(true); }} style={styles.signOut} accessibilityRole="button" accessibilityLabel="Sign out">
+                    <View style={styles.section}>
+                        <View style={styles.sectionHeading}>
+                            <Text style={styles.sectionTitle}>{t('profile.commPrefsTitle')}</Text>
+                            <Ionicons name="megaphone-outline" size={18} color={colors.primary} />
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.value}>{t('profile.bloodCampAnnouncements')}</Text>
+                                <Text style={styles.secondary}>
+                                    {t('profile.bloodCampDesc')}
+                                </Text>
+                            </View>
+                            <Switch
+                                value={campConsent}
+                                disabled={campConsentBusy}
+                                accessibilityLabel={t('profile.bloodCampAnnouncements')}
+                                onValueChange={async (nextValue) => {
+                                    if (campConsentBusy) return;
+                                    setCampConsentBusy(true);
+                                    setCampConsentError('');
+                                    try {
+                                        await api.authPatch('/donors/me/consent', { communicationsConsent: nextValue });
+                                        setCampConsent(nextValue);
+                                    } catch (e) {
+                                        setCampConsentError(
+                                            e instanceof Error ? td(e.message) : t('profile.commPrefError'),
+                                        );
+                                    } finally {
+                                        setCampConsentBusy(false);
+                                    }
+                                }}
+                            />
+                        </View>
+                        {!!campConsentError && <Text style={styles.inlineError}>{campConsentError}</Text>}
+                    </View>
+
+                    <Pressable onPress={() => { setSignOutError(''); setSignOutVisible(true); }} style={styles.signOut} accessibilityRole="button" accessibilityLabel={t('common.signOut')}>
                         <Ionicons name="log-out-outline" size={20} color={colors.text} />
-                        <Text style={styles.signOutText}>Sign out</Text>
+                        <Text style={styles.signOutText}>{t('common.signOut')}</Text>
                     </Pressable>
 
                     <Text style={styles.footer}>
-                        BloodLink v1.0 | Protected under the Personal Data Protection Act No. 9 of 2022
+                        {t('profile.pdpaFooter')}
                     </Text>
                 </ScrollView>
             ) : null}
@@ -299,20 +347,20 @@ export default function ProfileScreen({
                 onClose={() => { if (!signOutBusy) setSignOutVisible(false); }}
                 busy={signOutBusy}
                 dismissOnBackdropPress={!signOutBusy}
-                accessibilityLabel="Sign out of BloodLink?"
+                accessibilityLabel={t('profile.signOutModalTitle')}
                 cardStyle={styles.confirmCard}
             >
-                <Text style={styles.sectionTitle} accessibilityRole="header">Sign out of BloodLink?</Text>
-                <Text style={styles.secondary}>You can sign in again whenever you need.</Text>
+                <Text style={styles.sectionTitle} accessibilityRole="header">{t('profile.signOutModalTitle')}</Text>
+                <Text style={styles.secondary}>{t('profile.signOutModalBody')}</Text>
                 {!!signOutError && <Text accessibilityRole="alert" style={styles.inlineError}>{signOutError}</Text>}
-                <Pressable accessibilityRole="button" accessibilityLabel="Confirm sign out"
+                <Pressable accessibilityRole="button" accessibilityLabel={t('profile.confirmSignOutA11y')}
                     accessibilityState={{ disabled: signOutBusy, busy: signOutBusy }}
                     disabled={signOutBusy} onPress={confirmSignOut} style={styles.retry}>
-                    <Text style={styles.retryText}>{signOutBusy ? 'Signing out...' : 'Sign out'}</Text>
+                    <Text style={styles.retryText}>{signOutBusy ? t('profile.signingOut') : t('common.signOut')}</Text>
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Cancel sign out" disabled={signOutBusy}
+                <Pressable accessibilityRole="button" accessibilityLabel={t('profile.cancelSignOutA11y')} disabled={signOutBusy}
                     onPress={() => setSignOutVisible(false)} style={styles.signOut}>
-                    <Text style={styles.signOutText}>Cancel</Text>
+                    <Text style={styles.signOutText}>{t('common.cancel')}</Text>
                 </Pressable>
             </AppCenterModal>
             <DonorBottomNav
@@ -351,13 +399,14 @@ function InformationRow({ label, value }: { label: string; value: string }) {
 }
 
 function EligibilitySection({ nextEligibleDate }: { nextEligibleDate?: string }) {
+    const { language, t } = useLanguage();
     const days = nextEligibleDate ? daysUntilCalendarDate(nextEligibleDate) : null;
     const known = days !== null;
     return <View style={styles.interval}>
-        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Recorded interval</Text><Ionicons name="calendar-outline" size={20} color={colors.primary} /></View>
-        <Text style={styles.intervalValue}>{!known ? 'Not recorded' : days === 0 ? 'Interval passed' : `In ${days} day${days === 1 ? '' : 's'}`}</Text>
-        {known && nextEligibleDate && <Text style={styles.secondary}>Next eligible date: {formatDate(nextEligibleDate)}</Text>}
-        <Text style={styles.caption}>Eligibility reminders are informational only. Final donation eligibility is determined by qualified blood-bank personnel.</Text>
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{t('profile.recordedIntervalTitle')}</Text><Ionicons name="calendar-outline" size={20} color={colors.primary} /></View>
+        <Text style={styles.intervalValue}>{!known ? t('profile.notRecorded') : days === 0 ? t('profile.intervalPassed') : t(days === 1 ? 'profile.inDaysOne' : 'profile.inDaysOther', { days })}</Text>
+        {known && nextEligibleDate && <Text style={styles.secondary}>{t('profile.nextEligibleLine', { date: formatDate(nextEligibleDate, language) })}</Text>}
+        <Text style={styles.caption}>{t('profile.eligibilityDisclaimer')}</Text>
     </View>;
 }
 

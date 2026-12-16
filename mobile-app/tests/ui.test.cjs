@@ -33,6 +33,20 @@ function harness(os = 'ios') {
       };
       if (name === 'react-native-safe-area-context') return { SafeAreaView: 'SafeAreaView' };
       if (name === '@expo/vector-icons') return { Ionicons: 'Icon' };
+      if (name === '../../i18n' || name.endsWith('/i18n')) {
+        const tr = load('i18n/translations.ts');
+        return {
+          useLanguage: () => ({
+            language: 'en',
+            isSinhala: false,
+            setLanguage: () => {},
+            toggleLanguage: () => {},
+            t: (k, p) => tr.translate('en', k, p),
+            td: (v) => tr.translateDynamic('en', v),
+            tDistrict: (d) => tr.translateDistrict('en', d),
+          }),
+        };
+      }
       const relative = path.resolve(path.dirname(file), name);
       const resolved = ['.ts','.tsx'].map(ext => relative + ext).find(fs.existsSync);
       assert.ok(resolved, `Unexpected import: ${name}`);

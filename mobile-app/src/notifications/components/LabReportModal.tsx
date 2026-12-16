@@ -15,6 +15,7 @@ import { ColorPalette, radius, useTheme } from '../../profile/theme';
 import { formatDate } from '../../profile/utils/format';
 import { sharePdf } from '../../shared/pdf/pdfService';
 import { buildLabReportHtml } from '../../shared/pdf/pdfTemplates';
+import { useLanguage } from '../../i18n';
 import { AppNotification } from '../types/notifications';
 
 const FONT_CAP = 1.2;
@@ -33,14 +34,17 @@ function displayDate(iso: string): string {
 
 export default function LabReportModal({ visible, notification, donorName, isMock, onClose }: Props) {
   const { colors } = useTheme();
+  const { language, t } = useLanguage();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [busy, setBusy] = useState(false);
 
   const report = notification?.labReport;
   if (!notification || !report) return null;
 
-  const dateText = displayDate(notification.createdAt);
-  const name = donorName && donorName.trim() ? donorName.trim() : 'Valued Donor';
+  const dateText = Number.isNaN(new Date(notification.createdAt).getTime())
+    ? notification.createdAt
+    : formatDate(notification.createdAt, language);
+  const name = donorName && donorName.trim() ? donorName.trim() : t('home.valuedDonor');
 
   const handleShare = async () => {
     setBusy(true);
@@ -55,22 +59,22 @@ export default function LabReportModal({ visible, notification, donorName, isMoc
         allClear: report.allClear,
         doctorMessage: report.doctorMessage,
         isMock,
-      });
-      await sharePdf(html, 'BloodLink screening summary', 'portrait');
+      }, language);
+      await sharePdf(html, t('labModal.pdfShareTitle'), 'portrait');
     } catch {
-      Alert.alert('Could not create the PDF', 'Please try again in a moment.');
+      Alert.alert(t('labModal.pdfErrorTitle'), t('labModal.pdfErrorBody'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <AppBottomSheet visible={visible} onClose={onClose} busy={busy} accessibilityLabel="Screening summary" maxHeight="88%" sheetStyle={styles.sheet}>
+    <AppBottomSheet visible={visible} onClose={onClose} busy={busy} accessibilityLabel={t('labModal.title')} maxHeight="88%" sheetStyle={styles.sheet}>
           <View style={styles.headerRow}>
             <Text style={styles.title} maxFontSizeMultiplier={FONT_CAP} numberOfLines={1}>
-              Screening summary
+              {t('labModal.title')}
             </Text>
-            <Pressable onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close screening summary">
+            <Pressable onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel={t('labModal.closeA11y')}>
               <Ionicons name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
@@ -79,51 +83,50 @@ export default function LabReportModal({ visible, notification, donorName, isMoc
             {isMock && (
               <View style={styles.sample}>
                 <Text style={styles.sampleText} maxFontSizeMultiplier={FONT_CAP}>
-                  SAMPLE DATA - demo only
+                  {t('labModal.sampleBanner')}
                 </Text>
               </View>
             )}
 
             <View style={styles.card}>
               <Text style={styles.cardTitle} maxFontSizeMultiplier={FONT_CAP}>
-                Post-Donation Screening Summary
+                {t('labModal.cardTitle')}
               </Text>
-              <Row styles={styles} label="Donor" value={name} />
-              <Row styles={styles} label="Donation date" value={dateText} />
-              <Row styles={styles} label="Reported by" value={notification.subtitle || '-'} />
+              <Row styles={styles} label={t('labModal.donor')} value={name} />
+              <Row styles={styles} label={t('labModal.donationDate')} value={dateText} />
+              <Row styles={styles} label={t('labModal.reportedBy')} value={notification.subtitle || '-'} />
             </View>
 
             <View style={styles.card}>
-              <Row styles={styles} label="Hemoglobin" value={report.hemoglobin || '-'} />
+              <Row styles={styles} label={t('labModal.hemoglobin')} value={report.hemoglobin || '-'} />
               <Row
                 styles={styles}
-                label="Volume"
+                label={t('labModal.volume')}
                 value={Number.isFinite(report.volumeMl) ? `${report.volumeMl} mL` : '-'}
               />
-              <Row styles={styles} label="HIV / HBV / HCV" value={report.infectiousDiseases || '-'} />
+              <Row styles={styles} label={t('labModal.infectiousMarkers')} value={report.infectiousDiseases || '-'} />
               <View style={styles.statusRow}>
-                <Text style={styles.rowLabel} maxFontSizeMultiplier={FONT_CAP}>Overall status</Text>
+                <Text style={styles.rowLabel} maxFontSizeMultiplier={FONT_CAP}>{t('labModal.overallStatus')}</Text>
                 <View style={[styles.badge, { backgroundColor: report.allClear ? colors.successSoft : colors.warningSoft }]}>
                   <Text
                     style={[styles.badgeText, { color: report.allClear ? colors.success : colors.warning }]}
                     maxFontSizeMultiplier={FONT_CAP}
                   >
-                    {report.allClear ? 'All clear' : 'Review required'}
+                    {report.allClear ? t('labModal.allClear') : t('labModal.reviewRequired')}
                   </Text>
                 </View>
               </View>
             </View>
 
             <View style={[styles.card, styles.noteCard]}>
-              <Text style={styles.noteTitle} maxFontSizeMultiplier={FONT_CAP}>Doctor&apos;s note</Text>
+              <Text style={styles.noteTitle} maxFontSizeMultiplier={FONT_CAP}>{t('labModal.doctorsNote')}</Text>
               <Text style={styles.note} maxFontSizeMultiplier={FONT_CAP}>
                 &ldquo;{report.doctorMessage || '-'}&rdquo;
               </Text>
             </View>
 
             <Text style={styles.disclaimer} maxFontSizeMultiplier={FONT_CAP}>
-              Screening markers are for transfusion safety, not a diagnosis. Final donor eligibility is
-              decided by qualified blood-bank staff.
+              {t('labModal.disclaimer')}
             </Text>
 
             <Pressable
@@ -131,14 +134,14 @@ export default function LabReportModal({ visible, notification, donorName, isMoc
               disabled={busy}
               style={[styles.shareButton, busy && { opacity: 0.6 }]}
               accessibilityRole="button"
-              accessibilityLabel="Share or save the screening summary as a PDF"
+              accessibilityLabel={t('labModal.shareA11y')}
             >
               {busy ? (
                 <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <>
                   <Ionicons name="share-outline" size={18} color={colors.onPrimary} />
-                  <Text style={styles.shareText} maxFontSizeMultiplier={FONT_CAP}>Share / Save PDF</Text>
+                  <Text style={styles.shareText} maxFontSizeMultiplier={FONT_CAP}>{t('labModal.shareBtn')}</Text>
                 </>
               )}
             </Pressable>

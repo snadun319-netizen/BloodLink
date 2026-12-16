@@ -1,5 +1,6 @@
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_SI = ['ජන', 'පෙබ', 'මාර්තු', 'අප්‍රේල්', 'මැයි', 'ජූනි', 'ජූලි', 'අගෝ', 'සැප්', 'ඔක්', 'නොවැ', 'දෙසැ'];
 export const COLOMBO_TIMEZONE = 'Asia/Colombo';
 
 function colomboParts(d: Date): { y: number; m: number; d: number } {
@@ -40,15 +41,17 @@ export function daysUntilCalendarDate(targetDate: string, now: Date = new Date()
     return Math.max(0, Math.round((targetUtc - todayUtc) / 86400000));
 }
 
-export function formatDate(input: string | Date): string {
+export function formatDate(input: string | Date, locale: 'en' | 'si' = 'en'): string {
     const p = calendarParts(input);
     if (!p) return String(input);
+    if (locale === 'si') return `${p.y} ${MONTHS_SI[p.m - 1]} ${p.d}`;
     return `${p.d} ${MONTHS[p.m - 1]} ${p.y}`;
 }
 
-export function formatMonthYear(input: string | Date): string {
+export function formatMonthYear(input: string | Date, locale: 'en' | 'si' = 'en'): string {
     const p = calendarParts(input);
     if (!p) return String(input);
+    if (locale === 'si') return `${p.y} ${MONTHS_SI[p.m - 1]}`;
     return `${MONTHS[p.m - 1]} ${p.y}`;
 }
 

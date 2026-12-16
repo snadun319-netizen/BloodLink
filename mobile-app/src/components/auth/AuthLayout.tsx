@@ -4,11 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppButton } from '../ui';
 import { StepIndicator } from '../StepIndicator';
+import { LanguageTogglePill, useLanguage } from '../../i18n';
 import { borders, dimensions, radii, spacing, typography, uiColors as c } from '../../theme/tokens';
 
 export function AuthLayout({ title, description, onBack, step, totalSteps = 4, children }: {
   title: string; description: string; onBack?: () => void; step?: number; totalSteps?: number; children: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   return <SafeAreaView style={s.root}>
     <StatusBar barStyle="dark-content" backgroundColor={c.surface} />
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -24,11 +26,14 @@ export function AuthLayout({ title, description, onBack, step, totalSteps = 4, c
               />
               <Text style={s.brandText}>BloodLink</Text>
             </View>
-            {onBack && <AppButton
-              label="Back"
-              variant="text"
-              onPress={onBack}
-              icon={color => <Ionicons name="arrow-back" size={18} color={color} />} />}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <LanguageTogglePill tone="surface" />
+              {onBack && <AppButton
+                label={t('common.back')}
+                variant="text"
+                onPress={onBack}
+                icon={color => <Ionicons name="arrow-back" size={18} color={color} />} />}
+            </View>
           </View>
           <View style={s.heading}>
             <Text accessibilityRole="header" style={s.title}>{title}</Text>

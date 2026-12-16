@@ -11,10 +11,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthBrand, entry } from '../components/auth/AuthBrand';
+import { useLanguage } from '../i18n';
 import { radii, spacing, typography, uiColors as c } from '../theme/tokens';
 
 export function SplashScreen({ onFinish }: { onFinish?: () => void }) {
   const [position] = useState(() => new Animated.Value(0));
+  const { t } = useLanguage();
 
   useEffect(() => {
     const timer = setTimeout(() => onFinish?.(), 2500);
@@ -53,19 +55,19 @@ export function SplashScreen({ onFinish }: { onFinish?: () => void }) {
         style={s.screen}
         onPress={onFinish}
         accessibilityRole="button"
-        accessibilityLabel="Continue to BloodLink"
+        accessibilityLabel={t('app.continueToBloodLink')}
       >
         <View style={s.center}>
           <AuthBrand />
           <View
             style={s.track}
             accessibilityRole="progressbar"
-            accessibilityLabel="Loading BloodLink"
+            accessibilityLabel={t('app.loadingBloodLink')}
           >
             <Animated.View style={[s.fill, { transform: [{ translateX: position }] }]} />
           </View>
         </View>
-        <Text style={s.footer}>Sri Lanka · {new Date().getFullYear()}</Text>
+        <Text style={s.footer}>{t('app.sriLankaYear', { year: new Date().getFullYear() })}</Text>
       </Pressable>
     </SafeAreaView>
   );

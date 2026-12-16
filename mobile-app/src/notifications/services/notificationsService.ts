@@ -84,6 +84,37 @@ export async function fetchDonorHealthAlertDetail(id: number): Promise<PrivateHe
   return { ...data.alert, disclaimer: data.disclaimer };
 }
 
+export interface BloodCampDetails {
+  id: string;
+  title: string;
+  organizationName: string;
+  eventDate: string;
+  startTime: string;
+  endTime: string;
+  venueName: string;
+  venueAddress: string;
+  district: string;
+  latitude: number;
+  longitude: number;
+  description: string;
+  status: 'Draft' | 'Published' | 'Cancelled' | 'Completed';
+  cancellationReason: string | null;
+  flyer: { id: string; fileName: string; mimeType: string } | null;
+}
+
+export async function fetchCampDetails(notificationId: string): Promise<BloodCampDetails> {
+  const { data } = await api.authGet<{ camp: BloodCampDetails }>(
+    `/notifications/${encodeURIComponent(notificationId)}/camp`,
+  );
+  return data.camp;
+}
+
+export async function fetchCampFlyerBlob(
+  notificationId: string,
+): Promise<{ blob: Blob; mimeType: string }> {
+  return api.authGetBlob(`/notifications/${encodeURIComponent(notificationId)}/camp/flyer`);
+}
+
 export async function acknowledgeHealthAlert(
   id: number,
 ): Promise<{ id: number; acknowledgement_status: 'Acknowledged'; acknowledged_at: string }> {

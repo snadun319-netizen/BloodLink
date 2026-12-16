@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { typography as t, uiColors as c } from '../../theme/tokens';
+import { useLanguage } from '../../i18n';
 import { AppNotification } from '../types/notifications';
 import { AlertRequestItem } from '../../requests/types/requests';
 import { unavailableReason } from '../../requests/utils/requestProgress';
@@ -27,6 +28,7 @@ export default function NotificationCard({
   onClear,
   clearing,
 }: Props) {
+  const { t, td } = useLanguage();
   const health = n.hasPrivateMessage || n.kind === 'lab_result';
   const linked = !!n.requestId && !health;
   const live = linked && request && !unavailableReason(request) && feedReady ? request : undefined;
@@ -34,78 +36,88 @@ export default function NotificationCard({
     live && (live.priority === 'Emergency' || live.priority === 'Urgent' || live.isUrgent);
   const advisory = n.kind === 'health_advisory';
   const profile = n.kind === 'profile_synced';
+  const camp = n.kind === 'blood_camp' || n.kind === 'blood_camp_cancelled';
+  const campCancelled = n.kind === 'blood_camp_cancelled';
   const donation = n.kind === 'community_impact' && n.title === 'Donation recorded';
   const category = health
-    ? 'Private message'
+    ? t('notifications.card.privateMessage')
     : linked
       ? active
-        ? 'Active mission'
+        ? t('notifications.card.activeMission')
         : urgent
           ? live.priority === 'Emergency'
-            ? 'Emergency request'
-            : 'Urgent request'
-          : 'Blood request'
-      : advisory
-        ? 'Health advisory'
-        : profile
-          ? 'Profile'
-          : donation
-            ? 'Donation'
-            : n.honor
-              ? 'Achievement'
-              : 'Update';
+            ? t('notifications.card.emergencyRequest')
+            : t('notifications.card.urgentRequest')
+          : t('notifications.card.bloodRequest')
+      : camp
+        ? campCancelled
+          ? t('notifications.card.campCancelled')
+          : t('notifications.card.bloodCamp')
+        : advisory
+          ? t('notifications.card.healthAdvisory')
+          : profile
+            ? t('notifications.card.profile')
+            : donation
+              ? t('notifications.card.donation')
+              : n.honor
+                ? t('notifications.card.achievement')
+                : t('notifications.card.update');
   const icon = health
     ? 'lock-closed-outline'
     : linked
       ? 'water-outline'
-      : advisory
-        ? 'heart-outline'
-        : profile
-          ? 'person-outline'
-          : donation
-            ? 'checkmark-circle-outline'
-            : n.honor
-              ? 'ribbon-outline'
-              : 'notifications-outline';
+      : camp
+        ? 'calendar-outline'
+        : advisory
+          ? 'heart-outline'
+          : profile
+            ? 'person-outline'
+            : donation
+              ? 'checkmark-circle-outline'
+              : n.honor
+                ? 'ribbon-outline'
+                : 'notifications-outline';
   const title = health
     ? n.kind === 'lab_result'
-      ? 'Screening update'
-      : 'Health alert'
+      ? t('notifications.card.screeningUpdate')
+      : t('notifications.card.healthAlert')
     : live
-      ? live.unitsNeeded + ' ' + (live.unitsNeeded === 1 ? 'unit' : 'units') + ' requested'
-      : n.title;
+      ? t(live.unitsNeeded === 1 ? 'notifications.card.unitsRequestedOne' : 'notifications.card.unitsRequestedOther', { count: live.unitsNeeded })
+      : td(n.title);
   const body = health
     ? n.hasPrivateMessage || n.labReport
-      ? 'Open to read your confidential update.'
-      : 'Details are unavailable.'
+      ? t('notifications.card.openConfidential')
+      : t('notifications.card.detailsUnavailable')
     : live
       ? [live.hospitalName, live.department].filter(Boolean).join(' \u00b7 ')
       : linked
         ? active
-          ? 'You accepted this request.'
+          ? t('notifications.card.youAccepted')
           : feedReady
-            ? 'This request is no longer in your available matches.'
-            : 'Open the request to check its status.'
-        : n.body;
+            ? t('notifications.card.noLongerMatched')
+            : t('notifications.card.openToCheckStatus')
+        : td(n.body);
   const action = health
     ? n.hasPrivateMessage
-      ? 'View health alert'
+      ? t('notifications.card.viewHealthAlert')
       : n.labReport
-        ? 'View screening summary'
+        ? t('notifications.card.viewScreeningSummary')
         : null
     : linked
       ? active
-        ? 'View active mission'
-        : 'View request'
-      : profile
-        ? 'View profile'
-        : donation
-          ? 'View history'
-          : n.honor
-            ? 'Share achievement'
-            : advisory && n.eligibleInDays != null
-              ? 'View guidelines'
-              : null;
+        ? t('notifications.card.viewActiveMission')
+        : t('notifications.card.viewRequest')
+      : camp
+        ? t('notifications.card.viewCampDetails')
+        : profile
+          ? t('notifications.card.viewProfile')
+          : donation
+            ? t('notifications.card.viewHistory')
+            : n.honor
+              ? t('notifications.card.shareAchievement')
+              : advisory && n.eligibleInDays != null
+                ? t('notifications.card.viewGuidelines')
+                : null;
   const tone = urgent ? c.surface : donation ? c.success : linked ? c.crimson : c.info;
   const group = live?.bloodGroup.split(' ')[0];
   return (
@@ -113,8 +125,8 @@ export default function NotificationCard({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={action || (n.isRead ? '' : 'Unread. ') + title}
-        accessibilityHint={(n.isRead ? '' : 'Unread. ') + title + '. ' + (body ?? '') + ' ' + time}
+        accessibilityLabel={action || (n.isRead ? '' : t('notifications.card.unreadPrefix')) + title}
+        accessibilityHint={(n.isRead ? '' : t('notifications.card.unreadPrefix')) + title + '. ' + (body ?? '') + ' ' + time}
         style={({ pressed }) => [s.content, pressed && { opacity: 0.72 }]}
       >
         <View style={s.metadata}>
@@ -148,7 +160,7 @@ export default function NotificationCard({
               </Text>
             )}
             {!health && advisory && n.eligibleInDays != null && (
-              <Text style={s.body}>Eligible in {n.eligibleInDays} days</Text>
+              <Text style={s.body}>{t('notifications.card.eligibleInDays', { days: n.eligibleInDays })}</Text>
             )}
           </View>
         </View>
@@ -156,7 +168,7 @@ export default function NotificationCard({
           <View style={s.distance}>
             <Ionicons name="location-outline" size={16} color={tone} />
             <Text style={[s.place, urgent && s.light]}>
-              {[live.distance, n.location].filter(Boolean).join(' \u00b7 ')}
+              {[live.distance ? td(live.distance) : null, n.location].filter(Boolean).join(' \u00b7 ')}
             </Text>
           </View>
         )}
@@ -173,9 +185,9 @@ export default function NotificationCard({
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={
-          'Clear notification: ' + (health ? 'Confidential health message' : n.title)
-        }
+        accessibilityLabel={t('notifications.card.clearA11y', {
+          title: health ? t('notifications.card.confidentialTitle') : td(n.title),
+        })}
         disabled={clearing}
         onPress={onClear}
         style={({ pressed }) => [s.clear, pressed && { opacity: 0.5 }]}

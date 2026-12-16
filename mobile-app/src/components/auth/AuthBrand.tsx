@@ -1,10 +1,12 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
+import { useLanguage } from '../../i18n';
 import { dimensions, shadows, spacing, typography, uiColors as c } from '../../theme/tokens';
 
 export const brandLogo = require('../../../assets/images/logo.png');
 
 export function AuthBrand() {
+  const { t } = useLanguage();
   return (
     <View style={s.brand}>
       <View style={s.halo}>
@@ -29,7 +31,7 @@ export function AuthBrand() {
       <Text accessibilityRole="header" style={s.name}>
         BloodLink
       </Text>
-      <Text style={s.tagline}>Smart blood donation</Text>
+      <Text style={s.tagline}>{t('app.tagline')}</Text>
     </View>
   );
 }

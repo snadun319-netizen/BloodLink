@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
+import { useLanguage } from '../../i18n';
 import { bankDirectionsUrl, validPin } from '../utils/directions';
 
 type Destination = Parameters<typeof bankDirectionsUrl>[0];
@@ -30,9 +31,16 @@ export async function currentPosition() {
 }
 
 export function useDirections(destination: Destination) {
+  const { t } = useLanguage();
   const [locating, setLocating] = useState(false);
   const [directionsError, setDirectionsError] = useState<string | null>(null);
   const pending = useRef<symbol | null>(null);
+  const localizeLocationMessage = (msg: string) => {
+    if (msg === permissionMessage) return t('directions.permissionError');
+    if (msg === retryMessage) return t('directions.retryError');
+    if (msg.includes('HTTPS or localhost')) return t('directions.httpsError');
+    return msg;
+  };
   useEffect(() => {
     setLocating(false);
     setDirectionsError(null);
@@ -42,7 +50,7 @@ export function useDirections(destination: Destination) {
   const handleOpenDirections = async () => {
     if (pending.current) return;
     if (!validPin(destination)) {
-      setDirectionsError('This bank has no map pin. Please contact the bank for directions.');
+      setDirectionsError(t('directions.noPinError'));
       return;
     }
     const request = Symbol();
@@ -55,17 +63,17 @@ export function useDirections(destination: Destination) {
       const url = bankDirectionsUrl(destination, coords);
       if (!url || !Number.isFinite(timestamp) || Math.abs(Date.now() - timestamp) > 30000
         || coords.accuracy == null || !Number.isFinite(coords.accuracy) || coords.accuracy < 0 || coords.accuracy > 100) {
-        setDirectionsError('Your location is too approximate. Enable precise location or move outdoors and try again.');
+        setDirectionsError(t('directions.approxError'));
         return;
       }
       try {
         if (Platform.OS === 'web') window.open(url, '_self');
         else await Linking.openURL(url);
       } catch {
-        if (pending.current === request) setDirectionsError('Could not open Google Maps. Try again or call the bank.');
+        if (pending.current === request) setDirectionsError(t('directions.openMapsError'));
       }
     } catch (error) {
-      if (pending.current === request) setDirectionsError(error instanceof LocationProblem ? error.message : retryMessage);
+      if (pending.current === request) setDirectionsError(error instanceof LocationProblem ? localizeLocationMessage(error.message) : t('directions.retryError'));
     } finally {
       if (pending.current === request) {
         pending.current = null;

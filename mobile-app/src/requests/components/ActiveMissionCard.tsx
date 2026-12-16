@@ -3,6 +3,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { typography } from '../../theme/tokens';
+import { useLanguage } from '../../i18n';
 import { ActiveMission } from '../types/requests';
 
 interface ActiveMissionCardProps {
@@ -18,14 +19,15 @@ export const ActiveMissionCard: React.FC<ActiveMissionCardProps> = ({
   onDirectionsPress,
   onCoordinatorPress,
 }) => {
+  const { t, td } = useLanguage();
   return (
     <View style={styles.card}>
       {/* Top Header Row */}
       <View style={styles.topRow}>
-        <Text style={styles.sectionSubtitle}>ACTIVE DISPATCH MISSION</Text>
+        <Text style={styles.sectionSubtitle}>{t('mission.activeDispatch')}</Text>
         <View style={styles.statusBadge}>
           <View style={styles.statusDot} />
-          <Text style={styles.statusBadgeText}>{mission.status}</Text>
+          <Text style={styles.statusBadgeText}>{td(mission.status)}</Text>
         </View>
       </View>
 
@@ -41,17 +43,20 @@ export const ActiveMissionCard: React.FC<ActiveMissionCardProps> = ({
             <Ionicons name="water" size={16} color="#961426" />
           </View>
           <View style={styles.requiredTextCol}>
-            <Text style={styles.requiredLabel}>REQUIRED</Text>
+            <Text style={styles.requiredLabel}>{t('mission.required')}</Text>
             <Text style={styles.requiredValue} numberOfLines={1}>
-              {mission.bloodGroup} · {mission.unitsNeeded} {mission.unitsNeeded === 1 ? 'Unit' : 'Units'}
+              {t(mission.unitsNeeded === 1 ? 'mission.unitsOne' : 'mission.unitsOther', {
+                group: td(mission.bloodGroup),
+                count: mission.unitsNeeded,
+              })}
             </Text>
           </View>
         </View>
 
         {/* Right Box: Arrival Time */}
         <View style={styles.arrivalBox}>
-          <Text style={styles.arrivalLabel}>ARRIVAL</Text>
-          <Text style={styles.arrivalValue}>{mission.estimatedArrival}</Text>
+          <Text style={styles.arrivalLabel}>{t('mission.arrival')}</Text>
+          <Text style={styles.arrivalValue}>{td(mission.estimatedArrival)}</Text>
         </View>
       </View>
 
@@ -63,10 +68,10 @@ export const ActiveMissionCard: React.FC<ActiveMissionCardProps> = ({
           onPress={onDirectionsPress}
           disabled={locating}
           accessibilityRole="button"
-          accessibilityLabel="Get directions to hospital"
+          accessibilityLabel={t('mission.directionsToHospitalA11y')}
         >
           <Feather name="navigation" size={15} color="#FFFFFF" style={styles.btnIcon} />
-          <Text style={styles.directionsButtonText}>{locating ? 'Locating…' : 'Directions'}</Text>
+          <Text style={styles.directionsButtonText}>{locating ? t('mission.locating') : t('mission.directions')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -74,10 +79,10 @@ export const ActiveMissionCard: React.FC<ActiveMissionCardProps> = ({
           activeOpacity={0.8}
           onPress={onCoordinatorPress}
           accessibilityRole="button"
-          accessibilityLabel="Call hospital coordinator"
+          accessibilityLabel={t('mission.callCoordinatorA11y')}
         >
           <Ionicons name="call-outline" size={16} color="#1E293B" style={styles.btnIcon} />
-          <Text style={styles.coordinatorButtonText}>Coordinator</Text>
+          <Text style={styles.coordinatorButtonText}>{t('mission.coordinator')}</Text>
         </TouchableOpacity>
       </View>
     </View>

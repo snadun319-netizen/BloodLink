@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { LanguageProvider } from './src/i18n/LanguageProvider';
+import { useLanguage } from './src/i18n';
 import { CurrentLocationProvider } from './src/location/CurrentLocationContext';
 import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -36,19 +38,22 @@ import { PushTargetScreen, startPushNotificationListeners } from './src/services
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <CurrentLocationProvider>
-        <DonorActivityProvider>
-          <AppContent />
-        </DonorActivityProvider>
-        </CurrentLocationProvider>
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <CurrentLocationProvider>
+            <DonorActivityProvider>
+              <AppContent />
+            </DonorActivityProvider>
+          </CurrentLocationProvider>
+        </AuthProvider>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }
 
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
+  const { t } = useLanguage();
   const [splashFinished, setSplashFinished] = useState(false);
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('Splash');
   const [homeTab, setHomeTab] = useState<DonorTab>('Home');
@@ -110,7 +115,7 @@ function AppContent() {
   const renderScreen = () => {
     switch (currentScreen) {
       case 'Splash':
-        if (splashFinished && isLoading) return <AppLoadingState label="Restoring your session…" />;
+        if (splashFinished && isLoading) return <AppLoadingState label={t('app.restoringSession')} />;
         return (
           <SplashScreen
             onFinish={() => setSplashFinished(true)}

@@ -13,7 +13,8 @@ export function registrationResendSeconds(sentAt: number | undefined, now = Date
   return sentAt === undefined ? 0 : Math.max(0, Math.ceil((sentAt + RESEND_COOLDOWN_MS - now) / 1000));
 }
 
-export function maskRegistrationEmail(email: string): string {
+export function maskRegistrationEmail(email: string, locale: 'en' | 'si' = 'en'): string {
   const [name, domain] = email.trim().split('@');
-  return name && domain ? name.charAt(0) + '***@' + domain : 'your email address';
+  if (name && domain) return name.charAt(0) + '***@' + domain;
+  return locale === 'si' ? 'ඔබගේ විද්‍යුත් තැපැල් ලිපිනය' : 'your email address';
 }

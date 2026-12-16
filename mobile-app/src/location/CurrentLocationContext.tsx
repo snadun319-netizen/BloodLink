@@ -4,16 +4,31 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { currentPosition } from '../requests/hooks/useDirections';
+import { useLanguage } from '../i18n';
 import { typography, uiColors } from '../theme/tokens';
 
-const Context = createContext({ consented: false, busy: false, message: '', update: async (_enabled: boolean) => { } });
+type LocationStatusKey =
+  | ''
+  | 'liveLocation.msgShared'
+  | 'liveLocation.msgUnavailableFallback'
+  | 'liveLocation.msgOffFallback'
+  | 'liveLocation.msgSaveError'
+  | 'liveLocation.msgLoadError';
+
+const Context = createContext<{
+  consented: boolean;
+  busy: boolean;
+  messageKey: LocationStatusKey;
+  update: (enabled: boolean) => Promise<void>;
+}>({ consented: false, busy: false, messageKey: '', update: async () => {} });
+
 export function CurrentLocationProvider({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated } = useAuth();
   const account = isAuthenticated ? String(user?.id || '') : '';
   const owner = useRef(account); owner.current = account;
   const [consented, setConsented] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [messageKey, setMessageKey] = useState<LocationStatusKey>('');
   const flight = useRef(false);
   const lastAttempt = useRef(0);
   const refresh = useCallback(async (enabled: boolean) => {
@@ -37,17 +52,17 @@ export function CurrentLocationProvider({ children }: { children: React.ReactNod
       await api.authPatch('/donors/me/current-location', payload);
       if (owner.current === account) {
         setConsented(enabled);
-        setMessage(fix ? 'Current position shared for nearby matching.' : enabled ? 'Current position unavailable. Your confirmed home pin is used.' : 'Current position sharing is off. Your confirmed home pin is used.');
+        setMessageKey(fix ? 'liveLocation.msgShared' : enabled ? 'liveLocation.msgUnavailableFallback' : 'liveLocation.msgOffFallback');
       }
     } catch {
-      if (owner.current === account) setMessage('Could not save location settings. Retry when connected; any previously shared fix expires automatically.');
+      if (owner.current === account) setMessageKey('liveLocation.msgSaveError');
     } finally { flight.current = false; if (owner.current === account) setBusy(false); }
   }, [account]);
   useEffect(() => {
-    setConsented(false); setBusy(false); setMessage('');
+    setConsented(false); setBusy(false); setMessageKey('');
     if (account) api.authGet<{ consented: boolean }>('/donors/me/current-location').then(value => {
       if (owner.current === account) setConsented(value.data?.consented === true);
-    }).catch(() => { if (owner.current === account) setMessage('Could not load location preferences. Retry when connected.'); });
+    }).catch(() => { if (owner.current === account) setMessageKey('liveLocation.msgLoadError'); });
   }, [account]);
   useEffect(() => {
     if (!consented) return;
@@ -57,29 +72,30 @@ export function CurrentLocationProvider({ children }: { children: React.ReactNod
     const listener = AppState.addEventListener('change', state => { if (state === 'active') update(); });
     return () => { clearInterval(timer); listener.remove(); };
   }, [consented, refresh]);
-  return <Context.Provider value={{ consented, busy, message, update: refresh }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ consented, busy, messageKey, update: refresh }}>{children}</Context.Provider>;
 }
 export function CurrentLocationPreference() {
   const state = useContext(Context);
-  const isError = state.message.startsWith('Could not');
+  const { t } = useLanguage();
+  const isError = state.messageKey === 'liveLocation.msgSaveError' || state.messageKey === 'liveLocation.msgLoadError';
 
   return (
     <View style={styles.section}>
       <View style={styles.row}>
         <View style={styles.textCol}>
-          <Text style={styles.title}>Live location matching</Text>
+          <Text style={styles.title}>{t('liveLocation.title')}</Text>
           <Text style={styles.status}>
-            {state.consented ? 'Sharing current location' : 'Using saved home pin'}
+            {state.consented ? t('liveLocation.sharing') : t('liveLocation.usingHome')}
           </Text>
           <Text style={styles.subtitle}>
-            Find closer urgent requests while the app is open.
+            {t('liveLocation.subtitle')}
           </Text>
         </View>
         {state.busy && (
           <ActivityIndicator
             size="small"
             color={uiColors.crimson}
-            accessibilityLabel="Updating location preference"
+            accessibilityLabel={t('liveLocation.updatingA11y')}
           />
         )}
         <Switch
@@ -89,12 +105,12 @@ export function CurrentLocationPreference() {
           {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
           trackColor={{ false: '#C9CED3', true: uiColors.crimson }}
           thumbColor="#FFFFFF"
-          accessibilityLabel="Share current location for nearby requests"
+          accessibilityLabel={t('liveLocation.switchA11y')}
           accessibilityState={{ disabled: state.busy, busy: state.busy }}
         />
       </View>
 
-      {!!state.message && (
+      {!!state.messageKey && (
         <View style={[styles.messageBox, isError && styles.messageError]}>
           <Ionicons
             name={isError ? 'alert-circle-outline' : 'information-circle-outline'}
@@ -105,7 +121,7 @@ export function CurrentLocationPreference() {
             accessibilityRole="alert"
             style={[styles.messageText, isError && styles.messageTextError]}
           >
-            {state.message}
+            {t(state.messageKey)}
           </Text>
         </View>
       )}

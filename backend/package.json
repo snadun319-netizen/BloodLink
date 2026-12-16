@@ -14,7 +14,7 @@
     "test:matching": "ts-node src/test_donor_matching.ts",
     "migrate": "ts-node src/migrate.ts",
     "type-check": "tsc --noEmit",
-    "test": "ts-node src/test_rate_limits.ts && ts-node src/test_auth_flows.ts && ts-node src/test_donor_matching.ts && node --test tests/mobile-api.test.cjs tests/requests-api.test.cjs && npm run test:postgis && npm run test:timezone && npm run test:push && npm run test:health-alerts",
+    "test": "ts-node src/test_rate_limits.ts && ts-node src/test_auth_flows.ts && ts-node src/test_donor_matching.ts && node --test tests/mobile-api.test.cjs tests/requests-api.test.cjs && npm run test:postgis && npm run test:timezone && npm run test:push && npm run test:health-alerts && npm run test:camps",
     "test:auth": "ts-node src/test_auth_flows.ts",
     "test:rate-limits": "ts-node src/test_rate_limits.ts",
     "build": "tsc",
@@ -25,7 +25,8 @@
     "test:timezone": "ts-node src/test_timezone_eligibility.ts",
     "test:push": "ts-node src/test_push_delivery.ts",
     "test:security": "ts-node src/test_security_hardening.ts",
-    "test:health-alerts": "ts-node src/test_health_alerts.ts"
+    "test:health-alerts": "ts-node src/test_health_alerts.ts",
+    "test:camps": "ts-node src/test_blood_camps.ts"
   },
   "keywords": [],
   "author": "",

@@ -1,15 +1,17 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { LockIcon } from './Icons';
+import { useLanguage } from '../i18n';
 
 export const SecurityBadge: React.FC = () => {
+  const { t } = useLanguage();
   return (
     <View style={styles.container}>
       <View style={styles.iconWrapper}>
         <LockIcon size={14} color="#64748B" />
       </View>
       <Text style={styles.text}>
-        Bank-grade encryption ensures your donor records and credentials remain protected.
+        {t('security.encryptionNote')}
       </Text>
     </View>
   );

@@ -13,6 +13,7 @@ import { typography } from '../../theme/tokens';
 import { ColorPalette } from '../../profile/theme';
 import { notificationColors as colors } from './notificationPresentation';
 import { PrivateHealthMessage, acknowledgeHealthAlert } from '../services/notificationsService';
+import { useLanguage } from '../../i18n';
 
 interface Props {
   visible: boolean;
@@ -49,6 +50,7 @@ export function HealthAlertDetailModal({
   onRetry,
   onAcknowledged,
 }: Props) {
+  const { t, td } = useLanguage();
   const styles = createStyles(colors);
   const [ackBusy, setAckBusy] = useState(false);
   const [ackError, setAckError] = useState('');
@@ -62,7 +64,7 @@ export function HealthAlertDetailModal({
       onAcknowledged?.(alert.id, updated.acknowledged_at);
     } catch (err) {
       setAckError(
-        err instanceof Error ? err.message : 'Could not record acknowledgement. Please try again.',
+        err instanceof Error ? td(err.message) : t('healthModal.ackError'),
       );
     } finally {
       setAckBusy(false);
@@ -77,16 +79,16 @@ export function HealthAlertDetailModal({
       visible={visible}
       onClose={onClose}
       busy={ackBusy}
-      accessibilityLabel={alert?.subject || 'Confidential health alert'}
+      accessibilityLabel={alert?.subject || t('healthModal.a11yDefault')}
       cardStyle={styles.card}
     >
       <View style={styles.header}>
             <View style={styles.headerTitleWrap}>
-              <Text style={styles.eyebrow}>Private health alert</Text>
+              <Text style={styles.eyebrow}>{t('healthModal.eyebrow')}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close health alert"
+              accessibilityLabel={t('healthModal.closeA11y')}
               onPress={onClose}
               style={styles.closeIcon}
             >
@@ -97,14 +99,14 @@ export function HealthAlertDetailModal({
           {loading ? (
             <View style={styles.center}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.muted}>Loading confidential details...</Text>
+              <Text style={styles.muted}>{t('healthModal.loading')}</Text>
             </View>
           ) : error ? (
             <View>
               <Text accessibilityRole="alert" style={styles.errorText}>
-                {error}
+                {td(error)}
               </Text>
-              {onRetry && <AppButton label="Try again" onPress={onRetry} />}
+              {onRetry && <AppButton label={t('common.tryAgain')} onPress={onRetry} />}
             </View>
           ) : alert ? (
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
@@ -112,13 +114,13 @@ export function HealthAlertDetailModal({
               <View style={styles.badgeRow}>
                 {!!alert.severity && (
                   <View style={[styles.badge, { backgroundColor: tone.bg }]}>
-                    <Text style={[styles.badgeText, { color: tone.text }]}>{alert.severity}</Text>
+                    <Text style={[styles.badgeText, { color: tone.text }]}>{td(alert.severity)}</Text>
                   </View>
                 )}
                 {!!alert.alert_status && (
                   <View style={[styles.badge, { backgroundColor: colors.background }]}>
                     <Text style={[styles.badgeText, { color: colors.text }]}>
-                      {alert.alert_status}
+                      {td(alert.alert_status)}
                     </Text>
                   </View>
                 )}
@@ -126,24 +128,24 @@ export function HealthAlertDetailModal({
 
               <View style={styles.metaGrid}>
                 <Text style={styles.metaLine}>
-                  <Text style={styles.metaLabel}>Issuing institution: </Text>
+                  <Text style={styles.metaLabel}>{t('healthModal.issuingInstitution')}</Text>
                   {alert.institution}
                 </Text>
                 {!!alert.donation_date && (
                   <Text style={styles.metaLine}>
-                    <Text style={styles.metaLabel}>Related donation: </Text>
+                    <Text style={styles.metaLabel}>{t('healthModal.relatedDonation')}</Text>
                     {alert.donation_date}
                   </Text>
                 )}
                 {!!alert.screening_status && (
                   <Text style={styles.metaLine}>
-                    <Text style={styles.metaLabel}>Screening status: </Text>
-                    {alert.screening_status}
+                    <Text style={styles.metaLabel}>{t('healthModal.screeningStatus')}</Text>
+                    {td(alert.screening_status)}
                   </Text>
                 )}
                 {!!alert.review_date && (
                   <Text style={styles.metaLine}>
-                    <Text style={styles.metaLabel}>Follow-up / review date: </Text>
+                    <Text style={styles.metaLabel}>{t('healthModal.reviewDate')}</Text>
                     {alert.review_date}
                   </Text>
                 )}
@@ -155,27 +157,27 @@ export function HealthAlertDetailModal({
 
               {!!alert.resolution_notes && (
                 <View style={styles.detailBlock}>
-                  <Text style={styles.blockTitle}>Resolution notes</Text>
+                  <Text style={styles.blockTitle}>{t('healthModal.resolutionNotes')}</Text>
                   <Text style={styles.blockBody}>{alert.resolution_notes}</Text>
                 </View>
               )}
               {!!alert.recommended_actions && (
                 <View style={styles.detailBlock}>
-                  <Text style={styles.blockTitle}>Recommended next steps</Text>
+                  <Text style={styles.blockTitle}>{t('healthModal.recommendedSteps')}</Text>
                   <Text style={styles.blockBody}>{alert.recommended_actions}</Text>
                 </View>
               )}
 
               {!!alert.follow_up_instructions && (
                 <View style={styles.detailBlock}>
-                  <Text style={styles.blockTitle}>Follow-up instructions</Text>
+                  <Text style={styles.blockTitle}>{t('healthModal.followUpInstructions')}</Text>
                   <Text style={styles.blockBody}>{alert.follow_up_instructions}</Text>
                 </View>
               )}
 
               {!!alert.contact_details && (
                 <View style={styles.detailBlock}>
-                  <Text style={styles.blockTitle}>Authorized blood bank contact</Text>
+                  <Text style={styles.blockTitle}>{t('healthModal.authorizedContact')}</Text>
                   <Text style={styles.blockBody}>{alert.contact_details}</Text>
                 </View>
               )}
@@ -183,8 +185,7 @@ export function HealthAlertDetailModal({
               <View style={styles.disclaimerBox}>
                 <Ionicons name="information-circle-outline" size={18} color={colors.textMuted} />
                 <Text style={styles.disclaimerText}>
-                  {alert.disclaimer ||
-                    'An initial or reactive screening result is not a confirmed diagnosis and requires further clinical evaluation by qualified blood-bank personnel.'}
+                  {alert.disclaimer || t('healthModal.defaultDisclaimer')}
                 </Text>
               </View>
 
@@ -199,17 +200,19 @@ export function HealthAlertDetailModal({
                   <View style={styles.ackBanner}>
                     <Ionicons name="checkmark-circle" size={18} color={colors.success} />
                     <Text style={styles.ackBannerText}>
-                      Receipt acknowledged
-                      {alert.acknowledged_at
-                        ? ` on ${new Date(alert.acknowledged_at).toLocaleDateString('en-GB', { timeZone: 'Asia/Colombo' })}`
-                        : ''}
-                      . Acknowledgement confirms you viewed this notice and is not a diagnosis.
+                      {t('healthModal.ackConfirmed', {
+                        datePart: alert.acknowledged_at
+                          ? t('healthModal.ackOnDate', {
+                              date: new Date(alert.acknowledged_at).toLocaleDateString('en-GB', { timeZone: 'Asia/Colombo' }),
+                            })
+                          : '',
+                      })}
                     </Text>
                   </View>
                 ) : (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Acknowledge receipt of health alert"
+                    accessibilityLabel={t('healthModal.ackButtonA11y')}
                     disabled={ackBusy}
                     onPress={handleAcknowledge}
                     style={({ pressed }) => [
@@ -223,7 +226,7 @@ export function HealthAlertDetailModal({
                       <Ionicons name="checkmark-outline" size={18} color={colors.onPrimary} />
                     )}
                     <Text style={styles.ackButtonText}>
-                      {ackBusy ? 'Recording acknowledgement...' : 'Acknowledge receipt'}
+                      {ackBusy ? t('healthModal.recordingAck') : t('healthModal.ackButton')}
                     </Text>
                   </Pressable>
                 )
@@ -232,7 +235,7 @@ export function HealthAlertDetailModal({
           ) : null}
 
           <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
-            <Text style={styles.closeButtonText}>Close</Text>
+            <Text style={styles.closeButtonText}>{t('common.close')}</Text>
           </Pressable>
     </AppCenterModal>
   );

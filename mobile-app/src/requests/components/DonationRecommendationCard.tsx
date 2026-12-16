@@ -2,14 +2,16 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../../i18n';
 import { typography } from '../../theme/tokens';
 
 export const DonationRecommendationCard: React.FC = () => {
+  const { t } = useLanguage();
   return (
     <View style={styles.container}>
       <Ionicons name="heart-outline" size={22} color="#64748B" style={styles.icon} />
       <Text style={styles.text}>
-        Only respond when you are available and feeling well. Blood bank staff will confirm donation eligibility.
+        {t('requests.recommendation')}
       </Text>
     </View>
   );

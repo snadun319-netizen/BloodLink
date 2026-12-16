@@ -3,6 +3,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { typography } from '../../theme/tokens';
+import { useLanguage } from '../../i18n';
 import { AlertRequestItem } from '../types/requests';
 
 interface AlertRequestCardProps {
@@ -11,8 +12,11 @@ interface AlertRequestCardProps {
 }
 
 export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPress }) => {
+  const { t, td } = useLanguage();
   const isUrgent = item.isUrgent || item.type === 'urgent';
   const isScheduled = item.type === 'scheduled';
+  const priorityLabel = item.priority === 'Emergency' ? t('requests.priorityEmergency') : t('requests.priorityUrgent');
+  const distText = td(item.distance);
 
   return (
     <View style={styles.card}>
@@ -25,11 +29,11 @@ export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPres
             <Feather name="navigation" size={12} color="#64748B" style={styles.tagIcon} />
           )}
           <Text style={[styles.tagText, isUrgent ? styles.urgentTagText : styles.standardTagText]}>
-            {isUrgent ? `${item.priority === 'Emergency' ? 'Emergency' : 'Urgent'} · ${item.distance}` : item.distance}
+            {isUrgent ? `${priorityLabel} · ${distText}` : distText}
           </Text>
         </View>
 
-        <Text style={styles.timeAgoText}>{item.timeAgo}</Text>
+        <Text style={styles.timeAgoText}>{td(item.timeAgo)}</Text>
       </View>
 
       {/* Hospital Name */}
@@ -45,7 +49,12 @@ export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPres
           <Ionicons name="water-outline" size={15} color="#961426" style={styles.reqIcon} />
         )}
         <Text style={styles.requirementText}>
-          {item.requirementLabel || `${item.bloodGroup} · ${item.unitsNeeded} ${item.unitsNeeded === 1 ? 'Unit' : 'Units'} needed`}
+          {item.requirementLabel
+            ? td(item.requirementLabel)
+            : t(item.unitsNeeded === 1 ? 'requests.unitsNeededOne' : 'requests.unitsNeededOther', {
+                group: item.bloodGroup,
+                count: item.unitsNeeded,
+              })}
         </Text>
       </View>
 
@@ -56,9 +65,15 @@ export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPres
           activeOpacity={0.85}
           onPress={() => onPress(item)}
           accessibilityRole="button"
-          accessibilityLabel={item.canAccept===false?`View details for ${item.hospitalName}`:`View details and respond to ${item.hospitalName}`}
+          accessibilityLabel={
+            item.canAccept === false
+              ? t('requests.viewDetailsForA11y', { hospital: item.hospitalName })
+              : t('requests.viewDetailsAndRespondA11y', { hospital: item.hospitalName })
+          }
         >
-          <Text style={styles.urgentActionText}>{item.canAccept===false?'View Details':'View Details & Respond'}</Text>
+          <Text style={styles.urgentActionText}>
+            {item.canAccept === false ? t('requests.viewDetails') : t('requests.viewDetailsAndRespond')}
+          </Text>
           <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={styles.actionArrow} />
         </TouchableOpacity>
       ) : (
@@ -67,9 +82,9 @@ export const AlertRequestCard: React.FC<AlertRequestCardProps> = ({ item, onPres
           activeOpacity={0.8}
           onPress={() => onPress(item)}
           accessibilityRole="button"
-          accessibilityLabel={`View details for ${item.hospitalName}`}
+          accessibilityLabel={t('requests.viewDetailsForA11y', { hospital: item.hospitalName })}
         >
-          <Text style={styles.standardActionText}>View Details</Text>
+          <Text style={styles.standardActionText}>{t('requests.viewDetails')}</Text>
           <Ionicons name="chevron-forward" size={15} color="#475569" style={styles.actionChevron} />
         </TouchableOpacity>
       )}

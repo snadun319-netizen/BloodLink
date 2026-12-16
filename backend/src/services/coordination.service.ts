@@ -120,6 +120,7 @@ export async function queueNotificationPush(client: PoolClient, notificationIds:
     LEFT JOIN donor_profiles dp ON dp.user_id=n.donor_id LEFT JOIN blood_requests r ON r.id=n.request_id
     WHERE n.id = ANY($1::integer[]) AND n.dismissed_at IS NULL AND NOT COALESCE(dp.is_simulated,false) AND NOT COALESCE(r.is_simulated,false)
       AND (n.request_id IS NULL OR COALESCE(dp.emergency_notifications_consent, true))
+      AND (n.blood_camp_id IS NULL OR (COALESCE(dp.communications_consent, false) AND COALESCE(dp.data_processing_consent, true)))
     ON CONFLICT DO NOTHING`, [notificationIds]);
 }
 

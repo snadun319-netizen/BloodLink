@@ -1,13 +1,15 @@
 import React, { forwardRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLanguage } from '../../i18n';
 import { borders, dimensions, radii, spacing, typography, uiColors as c } from '../../theme/tokens';
 
 /** One real input preserves paste, autofill, backspace and screen-reader order. */
 export const OtpInput = forwardRef<TextInput, { value: string; onChangeText: (value: string) => void; disabled?: boolean; onSubmit?: () => void }>(
   function OtpInput({ value, onChangeText, disabled, onSubmit }, ref) {
     const [focused, setFocused] = useState(false);
+    const { t } = useLanguage();
     return <View style={{ gap: spacing.sm }}>
-      <Text style={{ ...typography.label, color: c.text }}>Verification code</Text>
+      <Text style={{ ...typography.label, color: c.text }}>{t('otp.label')}</Text>
       <View style={[s.frame, focused && { borderColor: c.burgundy }, disabled && { opacity: 0.55 }]}>
         <View
           pointerEvents="none"
@@ -24,8 +26,8 @@ export const OtpInput = forwardRef<TextInput, { value: string; onChangeText: (va
           value={value}
           onChangeText={text => onChangeText(text.replace(/\D/g, '').slice(0, 6))}
 
-          accessibilityLabel="Six-digit verification code"
-          accessibilityHint="Enter or paste the six digits from your email."
+          accessibilityLabel={t('otp.a11yLabel')}
+          accessibilityHint={t('otp.a11yHint')}
 
           autoComplete="one-time-code"
           textContentType="oneTimeCode"

@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import { AppButton, AppConfirmationDialog } from '../../components/ui';
+import { useLanguage } from '../../i18n';
 import { dimensions, radii, typography as t, uiColors as c } from '../../theme/tokens';
 import { AlertRequestItem } from '../types/requests';
 import { useDirections } from '../hooks/useDirections';
@@ -62,6 +63,7 @@ export function RequestDetailModal({
   onRefresh,
   onNavigate,
 }: Props) {
+  const { language, t, td } = useLanguage();
   const [confirm, setConfirm] = useState(false);
   const { locating, directionsError, handleOpenDirections } = useDirections(r?.location);
   const [, tick] = useState(0);
@@ -82,8 +84,8 @@ export function RequestDetailModal({
     return () => clearTimeout(timer);
   }, [deadline]);
   const reason = r
-    ? unavailableReason(r)
-    : 'This request is no longer available to you. Check Requests for updates.';
+    ? unavailableReason(r, language)
+    : t('requestDetail.noLongerAvailable');
   const group = r?.bloodGroup.split(' ')[0];
   const progress = r && requestProgress(r.unitsNeeded, r.collectedUnits);
   const validTotal = r && Number.isSafeInteger(r.unitsNeeded) && r.unitsNeeded > 0;
@@ -97,7 +99,7 @@ export function RequestDetailModal({
       <SafeAreaView edges={['top', 'left', 'right']} style={s.top}>
         <View style={[s.width, s.toolbar]}>
           <Pressable
-            accessibilityLabel="Back to requests"
+            accessibilityLabel={t('requestDetail.backToRequestsA11y')}
             accessibilityRole="button"
             disabled={!!responding}
             onPress={onClose}
@@ -107,7 +109,7 @@ export function RequestDetailModal({
           </Pressable>
           <View style={s.badge}>
             <Ionicons name={urgent ? 'pulse' : 'water-outline'} size={17} color={c.surface} />
-            <Text style={s.badgeText}>{urgent ? priority : 'Blood'} request</Text>
+            <Text style={s.badgeText}>{urgent && priority ? t('requestDetail.priorityRequest', { priority: td(priority) }) : t('requestDetail.bloodRequest')}</Text>
           </View>
           <View style={{ width: 44 }} />
         </View>
@@ -127,16 +129,16 @@ export function RequestDetailModal({
                   <Text style={s.group}>{group}</Text>
                 </View>
                 <View style={s.flex}>
-                  {!reason && !feedError && <Text style={s.match}>Your blood group matches</Text>}
+                  {!reason && !feedError && <Text style={s.match}>{t('requestDetail.bloodGroupMatches')}</Text>}
                   <Text accessibilityRole="header" style={s.title}>
                     {reason || feedError
-                      ? 'Request details'
+                      ? t('requestDetail.titleDetails')
                       : urgent
-                        ? 'Blood needed now'
-                        : 'Blood donation needed'}
+                        ? t('requestDetail.titleUrgent')
+                        : t('requestDetail.titleStandard')}
                   </Text>
                   <Text style={s.meta}>
-                    #BL-{r.id} · {r.timeAgo}
+                    #BL-{r.id} · {td(r.timeAgo)}
                   </Text>
                 </View>
               </View>
@@ -146,10 +148,10 @@ export function RequestDetailModal({
             {feedError && (
               <View style={s.card}>
                 <Text accessibilityRole="alert" style={s.error}>
-                  {feedError}
+                  {td(feedError)}
                 </Text>
                 <AppButton
-                  label="Try again"
+                  label={t('common.tryAgain')}
                   variant="outlined"
                   loading={refreshing}
                   onPress={onRefresh}
@@ -164,7 +166,7 @@ export function RequestDetailModal({
                   <Text accessibilityRole="alert" style={s.heading}>
                     {reason}
                   </Text>
-                  <AppButton label="View requests" onPress={onClose} />
+                  <AppButton label={t('requestDetail.viewRequestsBtn')} onPress={onClose} />
                 </View>
               )
             )}
@@ -181,15 +183,15 @@ export function RequestDetailModal({
                       {r.verifiedInstitution && (
                         <View style={s.verified}>
                           <Ionicons name="shield-checkmark" size={14} color={c.success} />
-                          <Text style={s.verifiedText}>Verified institution</Text>
+                          <Text style={s.verifiedText}>{t('requestDetail.verifiedInstitution')}</Text>
                         </View>
                       )}
                     </View>
                   </View>
                   <View style={[s.row, s.divider]}>
                     <View style={s.flex}>
-                      <Text style={s.address}>{r.address || 'Address unavailable'}</Text>
-                      <Text style={s.note}>{r.distance || 'Distance unavailable'}</Text>
+                      <Text style={s.address}>{r.address ? td(r.address) : t('requestDetail.addressUnavailable')}</Text>
+                      <Text style={s.note}>{r.distance ? td(r.distance) : t('requestDetail.distanceUnavailable')}</Text>
                       {!!r.contactNumber && (
                         <Text selectable style={s.note}>
                           {r.contactNumber}
@@ -198,7 +200,7 @@ export function RequestDetailModal({
                     </View>
                     {validPin(r.location) && (
                       <AppButton
-                        label="Open Maps"
+                        label={t('requestDetail.openMaps')}
                         variant="secondary"
                         style={s.map}
                         icon={(color) => (
@@ -216,26 +218,26 @@ export function RequestDetailModal({
                   )}
                 </View>
                 <View style={s.card}>
-                  <Text style={s.heading}>Clinical requirements</Text>
+                  <Text style={s.heading}>{t('requestDetail.clinicalRequirements')}</Text>
                   <Fact
                     icon="water"
                     label={
-                      r.bloodGroups && r.bloodGroups.length > 1 ? 'Blood groups' : 'Blood group'
+                      r.bloodGroups && r.bloodGroups.length > 1 ? t('requestDetail.bloodGroups') : t('requestDetail.bloodGroup')
                     }
-                    value={r.bloodGroups?.join(', ') || r.bloodGroup}
+                    value={r.bloodGroups?.join(', ') || td(r.bloodGroup)}
                   />
                   <View style={s.divider}>
                     <Fact
                       icon="medkit-outline"
-                      label="Units needed"
-                      value={validTotal ? String(r.unitsNeeded) : 'Unavailable'}
+                      label={t('requestDetail.unitsNeeded')}
+                      value={validTotal ? String(r.unitsNeeded) : t('common.unavailable')}
                     />
                     {progress ? (
                       <>
                         <View
                           style={s.track}
                           accessibilityRole="progressbar"
-                          accessibilityLabel="Units collected"
+                          accessibilityLabel={t('requestDetail.unitsCollectedA11y')}
                           accessibilityValue={{
                             min: 0,
                             max: r.unitsNeeded,
@@ -247,19 +249,19 @@ export function RequestDetailModal({
                           />
                         </View>
                         <View style={s.stats}>
-                          <Text style={s.note}>{progress.collected} collected</Text>
-                          <Text style={s.remaining}>{progress.remaining} remaining</Text>
+                          <Text style={s.note}>{t('requestDetail.collectedCount', { count: progress.collected })}</Text>
+                          <Text style={s.remaining}>{t('requestDetail.remainingCount', { count: progress.remaining })}</Text>
                         </View>
                       </>
                     ) : (
-                      <Text style={s.note}>Collection progress unavailable</Text>
+                      <Text style={s.note}>{t('requestDetail.progressUnavailable')}</Text>
                     )}
                   </View>
                   {Number.isFinite(deadline) && (
                     <View style={s.divider}>
                       <Fact
                         icon="time-outline"
-                        label="Respond by"
+                        label={t('requestDetail.respondBy')}
                         value={new Intl.DateTimeFormat('en-GB', {
                           timeZone: 'Asia/Colombo',
                           day: 'numeric',
@@ -273,7 +275,7 @@ export function RequestDetailModal({
                   )}
                   {priority && (
                     <View style={s.divider}>
-                      <Fact icon="pulse-outline" label="Priority" value={priority} />
+                      <Fact icon="pulse-outline" label={t('requestDetail.priority')} value={td(priority)} />
                     </View>
                   )}
                   {!!r.patientCase && r.patientCase !== 'Institution blood donation request' && (
@@ -284,20 +286,21 @@ export function RequestDetailModal({
                   <View style={s.actions}>
                     {r.canAccept === false && (
                       <Text style={s.warning}>
-                        {r.acceptanceBlockedReason ||
-                          'You cannot accept this request right now. Check your eligibility in Profile.'}
+                        {r.acceptanceBlockedReason
+                          ? td(r.acceptanceBlockedReason)
+                          : t('requestDetail.cannotAcceptFallback')}
                       </Text>
                     )}
                     {!!error && (
                       <Text accessibilityRole="alert" style={s.error}>
-                        {error}
+                        {td(error)}
                       </Text>
                     )}
                     <AppButton
                       label={
                         r.canAccept === false
-                          ? 'Acceptance unavailable'
-                          : 'Accept request & coordinate'
+                          ? t('requestDetail.acceptanceUnavailable')
+                          : t('requestDetail.acceptAndCoordinate')
                       }
                       style={s.primary}
                       icon={(color) => <Ionicons name="checkmark" size={21} color={color} />}
@@ -306,22 +309,22 @@ export function RequestDetailModal({
                       onPress={() => onRespond(r, 'accepted')}
                     />
                     <AppButton
-                      label="Unable to donate right now"
+                      label={t('requestDetail.unableToDonate')}
                       variant="outlined"
                       disabled={blocked}
                       loading={responding === 'declined'}
                       onPress={() => setConfirm(true)}
                     />
                     <Text style={s.reminder}>
-                      Only accept if you feel well and meet the donation eligibility criteria.
+                      {t('requestDetail.eligibilityReminder')}
                     </Text>
                   </View>
                 )}
                 <AppConfirmationDialog
                   visible={confirm && !blocked}
-                  title="Decline this request?"
-                  message="This request will be removed from your alerts."
-                  confirmLabel="Decline request"
+                  title={t('requestDetail.declineTitle')}
+                  message={t('requestDetail.declineMessage')}
+                  confirmLabel={t('requestDetail.declineConfirm')}
                   onCancel={() => setConfirm(false)}
                   onConfirm={() => {
                     setConfirm(false);

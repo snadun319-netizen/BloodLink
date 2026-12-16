@@ -2,6 +2,7 @@ import React from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { dimensions, radii, shadows, spacing, typography, uiColors as c } from '../../theme/tokens';
+import { useLanguage } from '../../i18n';
 import { AppButton } from './AppButton';
 import { useCenterModalTransition } from './AppCenterModal';
 
@@ -12,8 +13,9 @@ export interface AppConfirmationDialogProps {
   onConfirm: () => void; onCancel: () => void;
 }
 /** Controlled dialog: the caller owns the write, error and closing on success. */
-export function AppConfirmationDialog({ visible, title, message, confirmLabel, cancelLabel = 'Cancel',
+export function AppConfirmationDialog({ visible, title, message, confirmLabel, cancelLabel,
   destructive = false, loading = false, error, testID, onConfirm, onCancel }: AppConfirmationDialogProps) {
+  const { t } = useLanguage();
   const { mounted, hasAnimated, progress, scale } = useCenterModalTransition(visible);
   const dismiss = () => { if (!loading) onCancel(); };
   if (!mounted) return null;
@@ -32,7 +34,7 @@ export function AppConfirmationDialog({ visible, title, message, confirmLabel, c
               {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
             </ScrollView>
             <View style={s.actions}>
-              <AppButton label={cancelLabel} variant="outlined" onPress={dismiss} disabled={loading} style={s.action} />
+              <AppButton label={cancelLabel ?? t('common.cancel')} variant="outlined" onPress={dismiss} disabled={loading} style={s.action} />
               <AppButton label={confirmLabel} variant={destructive ? 'destructive' : 'primary'} onPress={onConfirm} loading={loading} style={s.action} />
             </View>
           </AnimatedView>

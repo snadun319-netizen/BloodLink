@@ -16,14 +16,21 @@ import { useAuth } from '../../context/AuthContext';
 import { useDonorActivity } from '../../context/DonorActivityContext';
 import DonorBottomNav, { DonorTab } from '../../components/DonorBottomNav';
 import { AppButton, AppConfirmationDialog } from '../../components/ui';
-import { dimensions, typography as t, uiColors as c } from '../../theme/tokens';
+import { dimensions, typography as typo, uiColors as c } from '../../theme/tokens';
 import { FilterChips, GuidelinesModal, LabReportModal, NotificationCard } from '../components';
+import { CampDetailModal } from '../components/CampDetailModal';
 import { HealthAlertDetailModal } from '../components/HealthAlertDetailModal';
 import { NotificationsState } from '../hooks/useNotifications';
-import { fetchPrivateHealthMessage, PrivateHealthMessage } from '../services/notificationsService';
+import {
+  BloodCampDetails,
+  fetchCampDetails,
+  fetchPrivateHealthMessage,
+  PrivateHealthMessage,
+} from '../services/notificationsService';
 import { AppNotification } from '../types/notifications';
 import { FILTERS } from '../utils/kindConfig';
 import { inboxTime } from '../utils/timeAgo';
+import { useLanguage } from '../../i18n';
 
 interface Props {
   state: NotificationsState;
@@ -46,6 +53,7 @@ export default function NotificationsScreen({
 }: Props) {
   const { items, unreadCount, loading, error, refreshing } = state;
   const { user } = useAuth();
+  const { language, t, td } = useLanguage();
   const activity = useDonorActivity();
   const [filter, setFilter] = useState('all');
   const [guidelines, setGuidelines] = useState(false);
@@ -53,6 +61,12 @@ export default function NotificationsScreen({
   const [message, setMessage] = useState<PrivateHealthMessage | null>(null);
   const [opened, setOpened] = useState<AppNotification | null>(null);
   const [privateError, setPrivateError] = useState('');
+  const [campModal, setCampModal] = useState<{
+    notificationId: string;
+    camp: BloodCampDetails | null;
+    loading: boolean;
+    error: string;
+  } | null>(null);
   const pending = useRef<symbol | null>(null);
   const [clearTarget, setClearTarget] = useState<{ id: string } | { throughId: number } | null>(
     null,
@@ -67,10 +81,29 @@ export default function NotificationsScreen({
       else await state.clearAll(clearTarget.throughId);
       setClearTarget(null);
     } catch (e) {
-      setClearError(e instanceof Error ? e.message : 'Unable to clear notifications. Try again.');
+      setClearError(e instanceof Error ? td(e.message) : t('notifications.errorClear'));
+    }
+  }
+  async function openCamp(notificationId: string) {
+    setCampModal({ notificationId, camp: null, loading: true, error: '' });
+    try {
+      const camp = await fetchCampDetails(notificationId);
+      setCampModal({ notificationId, camp, loading: false, error: '' });
+      void state.markRead(notificationId);
+    } catch (e) {
+      setCampModal({
+        notificationId,
+        camp: null,
+        loading: false,
+        error: e instanceof Error ? td(e.message) : t('notifications.errorLoadCamp'),
+      });
     }
   }
   async function open(n: AppNotification) {
+    if (n.kind === 'blood_camp' || n.kind === 'blood_camp_cancelled') {
+      await openCamp(n.id);
+      return;
+    }
     if (n.hasPrivateMessage) {
       if (pending.current) return;
       const token = Symbol();
@@ -86,7 +119,7 @@ export default function NotificationsScreen({
       } catch (e) {
         if (pending.current === token)
           setPrivateError(
-            e instanceof Error ? e.message : 'Could not open this message. Please try again.',
+            e instanceof Error ? td(e.message) : t('notifications.errorOpenPrivate'),
           );
       } finally {
         if (pending.current === token) pending.current = null;
@@ -109,13 +142,20 @@ export default function NotificationsScreen({
     else if (n.kind === 'health_advisory' && n.eligibleInDays != null) setGuidelines(true);
   }
 
+  const filterLabels: Record<string, string> = {
+    all: t('notifications.filterAll'),
+    urgent: t('notifications.filterRequests'),
+    doctor: t('notifications.filterHealth'),
+    system: t('notifications.filterUpdates'),
+  };
+  const localizedFilters = FILTERS.map((f) => ({ ...f, label: filterLabels[f.key] ?? f.label }));
   const compact = useWindowDimensions().width < 365;
   const now = new Date();
   const requests = new Map(activity.data?.alerts.map((r) => [r.id, r]));
   const groups = new Map<string, { item: AppNotification; time: string }[]>();
   for (const item of items) {
     if (filter !== 'all' && category(item) !== filter) continue;
-    const { section, label } = inboxTime(item.createdAt, now);
+    const { section, label } = inboxTime(item.createdAt, now, language);
     if (!groups.has(section)) groups.set(section, []);
     groups.get(section)!.push({ item, time: label });
   }
@@ -127,25 +167,25 @@ export default function NotificationsScreen({
           <Pressable
             onPress={onBack}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('common.goBack')}
             style={({ pressed }) => [s.back, pressed && s.pressed]}
           >
             <Ionicons name="arrow-back" size={22} color={c.text} />
           </Pressable>
           <View style={s.heading}>
-            <Text style={[s.title, compact && t.section]} accessibilityRole="header">
-              Notifications
+            <Text style={[s.title, compact && typo.section]} accessibilityRole="header">
+              {t('notifications.title')}
             </Text>
             {!!unreadCount && (
               <Text style={s.count} accessibilityLiveRegion="polite">
-                {unreadCount} unread
+                {t('notifications.unreadCount', { count: unreadCount })}
               </Text>
             )}
           </View>
           {(unreadCount > 0 || state.readingAll) && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Mark all notifications as read"
+              accessibilityLabel={t('notifications.markAllReadA11y')}
               disabled={state.readingAll || state.clearing}
               onPress={state.markAllRead}
               style={({ pressed }) => [s.read, pressed && s.pressed]}
@@ -155,11 +195,11 @@ export default function NotificationsScreen({
               ) : (
                 !compact && <Ionicons name="checkmark-done" size={18} color={c.crimson} />
               )}
-              <Text style={s.link}>Mark all read</Text>
+              <Text style={s.link}>{t('notifications.markAllRead')}</Text>
             </Pressable>
           )}
         </View>
-        {!empty && <FilterChips filters={FILTERS} selected={filter} onSelect={setFilter} />}
+        {!empty && <FilterChips filters={localizedFilters} selected={filter} onSelect={setFilter} />}
       </View>
       <ScrollView
         contentContainerStyle={[s.width, s.content]}
@@ -170,13 +210,13 @@ export default function NotificationsScreen({
       >
         {!!state.readError && (
           <Text accessibilityRole="alert" style={s.error}>
-            {state.readError}
+            {td(state.readError)}
           </Text>
         )}
         {empty && (loading || refreshing) ? (
           <View style={s.center}>
             <ActivityIndicator size="large" color={c.crimson} />
-            <Text style={s.muted}>Loading notifications...</Text>
+            <Text style={s.muted}>{t('notifications.loading')}</Text>
           </View>
         ) : (
           <>
@@ -184,10 +224,10 @@ export default function NotificationsScreen({
               <View style={empty ? s.center : s.banner}>
                 <Ionicons name="cloud-offline-outline" size={28} color={c.crimson} />
                 <Text accessibilityRole="alert" style={s.muted}>
-                  {error}
+                  {td(error)}
                 </Text>
                 <AppButton
-                  label="Try again"
+                  label={t('common.tryAgain')}
                   onPress={state.reload}
                   loading={refreshing}
                   variant="outlined"
@@ -199,15 +239,15 @@ export default function NotificationsScreen({
                 <View style={s.bell}>
                   <Ionicons name="notifications-outline" color={c.crimson} size={32} />
                 </View>
-                <Text style={s.empty}>No notifications here</Text>
+                <Text style={s.empty}>{t('notifications.emptyTitle')}</Text>
                 <Text style={s.muted}>
                   {filter === 'all'
-                    ? 'New blood requests, donation updates and private health alerts will appear here.'
-                    : 'There are no updates in this category.'}
+                    ? t('notifications.emptyAll')
+                    : t('notifications.emptyCategory')}
                 </Text>
                 {filter !== 'all' && (
                   <AppButton
-                    label="View all notifications"
+                    label={t('notifications.viewAllBtn')}
                     variant="text"
                     onPress={() => setFilter('all')}
                   />
@@ -223,7 +263,7 @@ export default function NotificationsScreen({
                   {index === 0 && filter === 'all' && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Clear all notifications"
+                      accessibilityLabel={t('notifications.clearAllA11y')}
                       disabled={state.clearing || state.readingAll}
                       style={s.clear}
                       onPress={() => {
@@ -232,7 +272,7 @@ export default function NotificationsScreen({
                       }}
                     >
                       <Ionicons name="trash-outline" size={15} color={c.textSecondary} />
-                      <Text style={s.clearText}>Clear all</Text>
+                      <Text style={s.clearText}>{t('notifications.clearAll')}</Text>
                     </Pressable>
                   )}
                 </View>
@@ -256,7 +296,7 @@ export default function NotificationsScreen({
             ))}
             {state.hasMore && (
               <AppButton
-                label="Load earlier notifications"
+                label={t('notifications.loadEarlier')}
                 variant="outlined"
                 onPress={state.loadMore}
                 loading={state.loadingMore}
@@ -269,13 +309,9 @@ export default function NotificationsScreen({
       <DonorBottomNav activeTab={null} onSelect={onNavigateTab} />
       <AppConfirmationDialog
         visible={!!clearTarget}
-        title={single ? 'Clear this notification?' : 'Clear all notifications?'}
-        message={
-          'Remove ' +
-          (single ? 'this notice' : 'all current notices') +
-          ' from your inbox. Your requests and donation history will stay available.'
-        }
-        confirmLabel="Clear notifications"
+        title={single ? t('notifications.clearOneTitle') : t('notifications.clearAllTitle')}
+        message={single ? t('notifications.clearOneMessage') : t('notifications.clearAllMessage')}
+        confirmLabel={t('notifications.clearConfirmBtn')}
         onConfirm={confirmClear}
         onCancel={() => setClearTarget(null)}
         loading={state.clearing}
@@ -301,6 +337,17 @@ export default function NotificationsScreen({
                 : prev,
             )
           }
+        />
+      )}
+      {campModal && (
+        <CampDetailModal
+          visible
+          notificationId={campModal.notificationId}
+          camp={campModal.camp}
+          loading={campModal.loading}
+          error={campModal.error}
+          onRetry={() => void openCamp(campModal.notificationId)}
+          onClose={() => setCampModal(null)}
         />
       )}
       {guidelines && <GuidelinesModal visible onClose={() => setGuidelines(false)} />}
@@ -337,10 +384,10 @@ const s = StyleSheet.create({
     backgroundColor: c.background,
   },
   heading: { flexGrow: 1, flexShrink: 1, minWidth: 126 },
-  title: { ...t.pageTitle, color: c.text },
-  count: { ...t.caption, color: c.textSecondary },
+  title: { ...typo.pageTitle, color: c.text },
+  count: { ...typo.caption, color: c.textSecondary },
   read: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, marginLeft: 'auto' },
-  link: { ...t.inputLabel, color: c.crimson },
+  link: { ...typo.inputLabel, color: c.crimson },
   pressed: { opacity: 0.6 },
   content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 24, backgroundColor: c.background },
   section: { gap: 12, marginBottom: 10 },
@@ -352,9 +399,9 @@ const s = StyleSheet.create({
     marginBottom: -10,
     marginTop: 4,
   },
-  sectionTitle: { ...t.label, color: c.text },
+  sectionTitle: { ...typo.label, color: c.text },
   clear: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  clearText: { ...t.caption, color: c.textSecondary },
+  clearText: { ...typo.caption, color: c.textSecondary },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 },
   bell: {
     width: 68,
@@ -364,8 +411,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  empty: { ...t.section, color: c.text, textAlign: 'center' },
-  muted: { ...t.description, color: c.textSecondary, textAlign: 'center' },
-  error: { ...t.description, color: c.error, paddingVertical: 12 },
+  empty: { ...typo.section, color: c.text, textAlign: 'center' },
+  muted: { ...typo.description, color: c.textSecondary, textAlign: 'center' },
+  error: { ...typo.description, color: c.error, paddingVertical: 12 },
   banner: { padding: 16, alignItems: 'center', gap: 8 },
 });

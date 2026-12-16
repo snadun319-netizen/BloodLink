@@ -4,6 +4,7 @@ import { useDonorActivity } from '../../context/DonorActivityContext';
 import { Alert, Linking } from 'react-native';
 import { unavailableReason } from '../utils/requestProgress';
 import { useDirections } from './useDirections';
+import { useLanguage } from '../../i18n';
 import { RequestTabType, AlertRequestItem } from '../types/requests';
 import {
   respondToAlertRequest,
@@ -11,6 +12,7 @@ import {
 } from '../services/requestsService';
 
 export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialRequestId?: string) {
+  const { language, t, td } = useLanguage();
   const [activeTab, setActiveTab] = useState<RequestTabType>(initialTab);
   useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
   const { data, loading, error, refresh: reloadFeed } = useDonorActivity();
@@ -49,9 +51,11 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialR
   };
 
   const handleRespondToRequest = async (request: AlertRequestItem, status: 'accepted' | 'declined' = 'accepted') => {
-    if (pending.current || refreshing || error || unavailableReason(request)) return;
+    if (pending.current || refreshing || error || unavailableReason(request, language)) return;
     if (status === 'accepted' && request.canAccept === false) {
-      setResponseError(request.acceptanceBlockedReason || 'Your recorded donation interval has not passed. See your next eligible date in Profile.');
+      setResponseError(
+        request.acceptanceBlockedReason ? td(request.acceptanceBlockedReason) : t('home.intervalNotPassedError'),
+      );
       return;
     }
     pending.current = true;
@@ -63,17 +67,17 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialR
       if (status === 'declined') return;
       setActiveTab('active');
       Alert.alert(
-        'Mission Initiated',
-        `Thank you for responding! You have been marked en route to ${request.hospitalName}.`,
+        t('mission.initiatedTitle'),
+        t('mission.initiatedBody', { hospital: request.hospitalName }),
         [
           {
-            text: 'View Active Mission',
+            text: t('mission.viewActiveMissionBtn'),
             onPress: () => setActiveTab('active'),
           },
         ]
       );
     } catch (err) {
-      setResponseError(err instanceof Error ? err.message : 'Your response could not be saved. Please try again.');
+      setResponseError(err instanceof Error ? td(err.message) : t('home.responseSaveError'));
     } finally {
       pending.current = false;
       setResponding(null);
@@ -82,16 +86,16 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialR
 
   const handleCallCoordinator = () => {
     const phone = data?.activeMission?.coordinatorPhone;
-    if (!phone) { Alert.alert('Contact unavailable', 'This institution has not provided a coordinator phone number.'); return; }
+    if (!phone) { Alert.alert(t('mission.contactUnavailableTitle'), t('mission.contactUnavailableBody')); return; }
     Alert.alert(
-      'Contact Coordinator',
-      `Call Hospital Dispatch Coordinator at ${phone}?`,
+      t('mission.contactCoordinatorTitle'),
+      t('mission.contactCoordinatorBody', { phone }),
       [
         {
-          text: 'Call Now',
+          text: t('mission.callNow'),
           onPress: () => Linking.openURL(`tel:${phone}`).catch(() => {}),
         },
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
       ]
     );
   };
@@ -101,9 +105,9 @@ export function useBloodRequests(initialTab: RequestTabType = 'alerts', initialR
       try {
         await notifyMissionCoordinator(data.activeMission.id, reason);
         setIsCoordinatorModalOpen(false);
-        Alert.alert('Notification Sent', 'The hospital coordinator has been notified of your status.');
+        Alert.alert(t('mission.notificationSentTitle'), t('mission.notificationSentBody'));
       } catch {
-        Alert.alert('Error', 'Unable to send notification to coordinator. Please try again.');
+        Alert.alert(t('mission.notificationErrorTitle'), t('mission.notificationErrorBody'));
       }
     }
   };

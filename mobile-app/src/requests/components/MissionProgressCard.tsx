@@ -2,6 +2,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../../i18n';
 import { typography } from '../../theme/tokens';
 import { MissionStep } from '../types/requests';
 
@@ -10,9 +11,13 @@ interface MissionProgressCardProps {
 }
 
 export const MissionProgressCard: React.FC<MissionProgressCardProps> = ({ steps }) => {
+  const { t, td } = useLanguage();
+  const s1 = steps?.[0];
+  const s2 = steps?.[1];
+  const s3 = steps?.[2];
   return (
     <View style={styles.card}>
-      <Text style={styles.sectionSubtitle}>MISSION PROGRESS</Text>
+      <Text style={styles.sectionSubtitle}>{t('mission.progressHeading')}</Text>
 
       <View style={styles.timelineContainer}>
         {/* Step 1: Accepted Request */}
@@ -25,8 +30,8 @@ export const MissionProgressCard: React.FC<MissionProgressCardProps> = ({ steps 
           </View>
 
           <View style={styles.contentRow}>
-            <Text style={styles.stepTitleCompleted}>Accepted Request</Text>
-            <Text style={styles.stepTime}>14:10</Text>
+            <Text style={styles.stepTitleCompleted}>{s1?.title ? td(s1.title) : t('mission.step1Title')}</Text>
+            <Text style={styles.stepTime}>{s1?.time || '14:10'}</Text>
           </View>
         </View>
 
@@ -40,9 +45,9 @@ export const MissionProgressCard: React.FC<MissionProgressCardProps> = ({ steps 
           </View>
 
           <View style={styles.contentRow}>
-            <Text style={styles.stepTitleInProgress}>En Route to Hospital</Text>
+            <Text style={styles.stepTitleInProgress}>{s2?.title ? td(s2.title) : t('mission.step2Title')}</Text>
             <View style={styles.inProgressBadge}>
-              <Text style={styles.inProgressBadgeText}>In Progress</Text>
+              <Text style={styles.inProgressBadgeText}>{s2?.badgeText ? td(s2.badgeText) : t('mission.step2Badge')}</Text>
             </View>
           </View>
         </View>
@@ -56,8 +61,8 @@ export const MissionProgressCard: React.FC<MissionProgressCardProps> = ({ steps 
           </View>
 
           <View style={styles.contentRow}>
-            <Text style={styles.stepTitleUpcoming}>Arrive &amp; Donate</Text>
-            <Text style={styles.stepUpcomingText}>Upcoming</Text>
+            <Text style={styles.stepTitleUpcoming}>{s3?.title ? td(s3.title) : t('mission.step3Title')}</Text>
+            <Text style={styles.stepUpcomingText}>{s3?.badgeText ? td(s3.badgeText) : t('mission.step3Badge')}</Text>
           </View>
         </View>
       </View>

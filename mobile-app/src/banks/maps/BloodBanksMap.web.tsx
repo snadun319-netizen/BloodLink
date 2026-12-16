@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BankMapProps, mappableBanks } from './mapModel';
 import { GoogleMaps, loadGoogleMaps, WebMap, WebMarker } from './googleMaps.web';
 import MapStatus from './MapStatus';
+import { useLanguage } from '../../i18n';
 import { colors } from '../../theme/colors';
 
 function createBankPin(selected: boolean) {
@@ -31,6 +32,7 @@ function createBankPin(selected: boolean) {
 }
 
 export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapProps) {
+  const { t, td } = useLanguage();
   const points = useMemo(() => mappableBanks(banks), [banks]);
   const element = useRef<HTMLDivElement>(null), map = useRef<WebMap | null>(null);
   const select = useRef(onSelect), previousSelection = useRef(selectedId);
@@ -40,7 +42,7 @@ export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapPr
     setGoogle(null); setError('');
     if (!points.length) return;
     let live = true;
-    const authFailure = () => setError('The map is unavailable right now. You can still open directions from the blood bank list.');
+    const authFailure = () => setError(t('banks.map.unavailableNow'));
     window.addEventListener('bloodlink-mobile-map-error', authFailure);
     loadGoogleMaps().then(api => {
       if (!live || !element.current) return;
@@ -78,11 +80,11 @@ export default function BloodBanksMap({ banks, selectedId, onSelect }: BankMapPr
     const bank = points.find(point => point.id === selectedId);
     if (bank && map.current) { map.current.panTo({ lat: bank.latitude, lng: bank.longitude }); map.current.setZoom(13); }
   }, [selectedId, points]);
-  if (!points.length) return <MapStatus message={banks.length ? 'These blood banks have no saved map locations yet. Their contact details are listed below.' : 'No blood banks match these filters.'} />;
+  if (!points.length) return <MapStatus message={banks.length ? t('banks.map.noSavedLocations') : t('banks.map.noFilterMatches')} />;
   return <View style={styles.fill}>
-    <div ref={element} aria-label="Blood bank map" style={{ height: '100%', width: '100%' }} />
-    {google && !error && <Pressable accessibilityRole="button" accessibilityLabel="Show all blood banks on the map" style={styles.showAll} onPress={showAll}><Text style={styles.showAllText}>Show all banks</Text></Pressable>}
-    {(!google || !!error) && <MapStatus loading={!error} message={error || 'Loading blood bank map…'} onRetry={error ? () => { setGoogle(null); setError(''); setAttempt(n => n + 1); } : undefined} />}
+    <div ref={element} aria-label={t('banks.mapTitle')} style={{ height: '100%', width: '100%' }} />
+    {google && !error && <Pressable accessibilityRole="button" accessibilityLabel={t('banks.map.showAllA11y')} style={styles.showAll} onPress={showAll}><Text style={styles.showAllText}>{t('banks.map.showAllBtn')}</Text></Pressable>}
+    {(!google || !!error) && <MapStatus loading={!error} message={error ? td(error) : t('banks.map.loading')} onRetry={error ? () => { setGoogle(null); setError(''); setAttempt(n => n + 1); } : undefined} />}
   </View>;
 }
 const styles = StyleSheet.create({

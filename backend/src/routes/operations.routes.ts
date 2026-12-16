@@ -6,6 +6,18 @@ import { listHealthAlerts, healthAlertRecipients, sendHealthAlert, updateHealthA
 import { listInstitutionDonors } from '../controllers/institutionDonors.controller';
 import { requestDonorSuspension } from '../controllers/donorSuspension.controller';
 import { donorVisitDetails, lookupVisitDonor, startDonorVisit, recordVisitOutcome } from '../controllers/donorVisits.controller';
+import { uploadLimiter } from '../middleware/rateLimiter.middleware';
+import {
+  campFlyerUpload,
+  cancelCamp,
+  createCamp,
+  downloadInstitutionCampFlyer,
+  listCamps,
+  previewCampRecipients,
+  publishCamp,
+  updateCamp,
+  uploadCampFlyer,
+} from '../controllers/bloodCamps.controller';
 
 export const institutionRoutes = Router();
 institutionRoutes.use(authenticate, requireRole('hospital_staff', 'bloodbank_staff'));
@@ -24,6 +36,14 @@ institutionRoutes.get('/health-alerts/:id/events', validateRouteIds, listHealthA
 institutionRoutes.get('/staff', listTeammates);
 institutionRoutes.post('/staff', createTeammate);
 institutionRoutes.patch('/staff/:id/status', validateRouteIds, setTeammateStatus);
+institutionRoutes.get('/camps', requireRole('bloodbank_staff'), listCamps);
+institutionRoutes.post('/camps/flyer', requireRole('bloodbank_staff'), uploadLimiter, campFlyerUpload, uploadCampFlyer);
+institutionRoutes.get('/camps/flyer/:flyerId', requireRole('bloodbank_staff'), downloadInstitutionCampFlyer);
+institutionRoutes.post('/camps/preview-recipients', requireRole('bloodbank_staff'), previewCampRecipients);
+institutionRoutes.post('/camps', requireRole('bloodbank_staff'), createCamp);
+institutionRoutes.patch('/camps/:id', requireRole('bloodbank_staff'), validateRouteIds, updateCamp);
+institutionRoutes.post('/camps/:id/publish', requireRole('bloodbank_staff'), validateRouteIds, publishCamp);
+institutionRoutes.post('/camps/:id/cancel', requireRole('bloodbank_staff'), validateRouteIds, cancelCamp);
 
 export const stockRoutes = Router();
 stockRoutes.use(authenticate, requireRole('hospital_staff', 'bloodbank_staff'));

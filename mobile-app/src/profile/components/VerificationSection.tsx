@@ -5,6 +5,7 @@ import { ColorPalette } from '../theme';
 import { profileColors as colors } from './profilePresentation';
 import { DonorProfile, VerificationStatus } from '../types/profile';
 import { formatFileSize, formatMonthYear, maskNic } from '../utils/format';
+import { LanguageContextValue, useLanguage } from '../../i18n';
 
 interface Props {
     profile: DonorProfile;
@@ -13,6 +14,8 @@ interface Props {
 }
 
 export default function VerificationSection({ profile, uploading, onUpload }: Props) {
+    const lang = useLanguage();
+    const { t } = lang;
     const doc = profile.document;
     const needsAction =
         doc?.status === 'rejected' ||
@@ -20,7 +23,7 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
         profile.bloodGroupVerification === 'rejected';
     const uploadDisabled = uploading || doc?.status === 'pending';
 
-    const bg = describeBloodGroup(profile);
+    const bg = describeBloodGroup(profile, lang);
 
     const statusColor = (s: VerificationStatus) =>
         s === 'approved' ? colors.success : s === 'pending' ? colors.warning : colors.danger;
@@ -32,10 +35,10 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
     return (
         <View style={styles.card}>
             <View style={styles.headerRow}>
-                <Text style={styles.sectionTitle}>Verification</Text>
+                <Text style={styles.sectionTitle}>{t('verification.title')}</Text>
                 {needsAction && (
                     <View style={styles.actionPill}>
-                        <Text style={styles.actionPillText}>Action required</Text>
+                        <Text style={styles.actionPillText}>{t('verification.actionRequired')}</Text>
                     </View>
                 )}
             </View>
@@ -68,9 +71,9 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                     </View>
                     <View style={{ flex: 1 }}>
                         <Text style={styles.badgeTitle}>
-                            {profile.nicVerified ? 'National identity verified' : 'National identity not verified'}
+                            {profile.nicVerified ? t('verification.nicVerified') : t('verification.nicNotVerified')}
                         </Text>
-                        <Text style={styles.badgeSub}>NIC: {maskNic(profile.nicNumber)}</Text>
+                        <Text style={styles.badgeSub}>{t('verification.nicMask', { nic: maskNic(profile.nicNumber) })}</Text>
                     </View>
                 </View>
             )}
@@ -92,12 +95,12 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                                 {doc.fileName}
                             </Text>
                             <Text style={styles.docMeta}>
-                                {formatFileSize(doc.sizeBytes)} • {docStatusText(doc.status)}
+                                {formatFileSize(doc.sizeBytes)} • {docStatusText(doc.status, t)}
                             </Text>
                         </View>
                         <View style={[styles.docTag, { borderColor: statusColor(doc.status) + '55' }]}>
                             <Text style={[styles.docTagText, { color: statusColor(doc.status) }]}>
-                                {doc.status === 'approved' ? 'Approved' : doc.status === 'pending' ? 'Pending' : 'Rejected'}
+                                {doc.status === 'approved' ? t('verification.statusApproved') : doc.status === 'pending' ? t('verification.statusPending') : t('verification.statusRejected')}
                             </Text>
                         </View>
                     </View>
@@ -106,10 +109,10 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                         <View style={styles.reasonBox}>
                             <View style={styles.reasonHeader}>
                                 <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
-                                <Text style={styles.reasonTitle}>Document rejected – resubmission required</Text>
+                                <Text style={styles.reasonTitle}>{t('verification.docRejectedTitle')}</Text>
                             </View>
                             <Text style={styles.reasonText}>
-                                {doc.rejectionReason ?? 'The document could not be verified. Please upload a new one.'}
+                                {doc.rejectionReason ?? t('verification.docRejectedFallback')}
                             </Text>
                         </View>
                     )}
@@ -120,7 +123,7 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                 onPress={onUpload}
                 disabled={uploadDisabled}
                 accessibilityRole="button"
-                accessibilityLabel="Upload verification document"
+                accessibilityLabel={t('verification.uploadA11y')}
                 accessibilityState={{ disabled: uploadDisabled, busy: uploading }}
                 style={({ pressed }) => [
                     styles.uploadButton,
@@ -133,39 +136,39 @@ export default function VerificationSection({ profile, uploading, onUpload }: Pr
                     <>
                         <Ionicons name="cloud-upload-outline" size={20} color={colors.onDark} />
                         <Text style={styles.uploadText}>
-                            {doc?.status === 'pending' ? 'Document under review' : doc ? 'Upload new verification document' : 'Upload verification document'}
+                            {doc?.status === 'pending' ? t('verification.docUnderReview') : doc ? t('verification.uploadNewDoc') : t('verification.uploadDoc')}
                         </Text>
                     </>
                 )}
             </Pressable>
-            <Text style={styles.helper}>Document uploads are currently unavailable. Existing verification records are shown above.</Text>
+            <Text style={styles.helper}>{t('verification.uploadsUnavailableHelper')}</Text>
             {doc?.status === 'pending' && (
-                <Text style={styles.helper}>Your document is under review by an administrator.</Text>
+                <Text style={styles.helper}>{t('verification.pendingReviewHelper')}</Text>
             )}
         </View>
     );
 }
 
-function describeBloodGroup(p: DonorProfile): { title: string; subtitle: string } {
+function describeBloodGroup(p: DonorProfile, { language, t, td }: LanguageContextValue): { title: string; subtitle: string } {
     switch (p.bloodGroupVerification) {
         case 'approved':
             return {
-                title: `Blood group ${p.bloodGroup} confirmed`,
-                subtitle: `${p.verifiedBy ?? 'Administrator'}${p.verifiedAt ? ` • ${formatMonthYear(p.verifiedAt)}` : ''}`,
+                title: t('verification.bgConfirmedTitle', { group: p.bloodGroup }),
+                subtitle: `${p.verifiedBy ? td(p.verifiedBy) : t('verification.administrator')}${p.verifiedAt ? ` • ${formatMonthYear(p.verifiedAt, language)}` : ''}`,
             };
         case 'pending':
-            return { title: `Blood group ${p.bloodGroup} pending review`, subtitle: 'Waiting for administrator approval' };
+            return { title: t('verification.bgPendingTitle', { group: p.bloodGroup }), subtitle: t('verification.bgPendingSub') };
         case 'rejected':
-            return { title: 'Blood group verification rejected', subtitle: 'Please upload a new document' };
+            return { title: t('verification.bgRejectedTitle'), subtitle: t('verification.bgRejectedSub') };
         default:
-            return { title: 'Blood group not verified', subtitle: 'Upload a document to get verified' };
+            return { title: t('verification.bgNoneTitle'), subtitle: t('verification.bgNoneSub') };
     }
 }
 
-function docStatusText(s: VerificationStatus): string {
-    if (s === 'approved') return 'Verification passed';
-    if (s === 'pending') return 'Under review';
-    return 'Verification failed';
+function docStatusText(s: VerificationStatus, t: LanguageContextValue['t']): string {
+    if (s === 'approved') return t('verification.docPassed');
+    if (s === 'pending') return t('verification.docUnderReviewShort');
+    return t('verification.docFailed');
 }
 
 const createStyles = (c: ColorPalette) =>

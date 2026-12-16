@@ -26,6 +26,7 @@ import {
   RequestDetailModal,
 } from '../components';
 import { useBloodRequests } from '../hooks/useBloodRequests';
+import { useLanguage } from '../../i18n';
 import { RequestTabType } from '../types/requests';
 
 interface RequestsScreenProps {
@@ -41,6 +42,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
   onNavigateTab,
   onNavigateToProfile,
 }) => {
+  const { t, td } = useLanguage();
   const {
     activeTab,
     setActiveTab,
@@ -126,7 +128,7 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
             />
           }
         >
-          {error ? <View style={styles.emptyMissionCard}><Text accessibilityRole="alert" style={styles.emptyMissionDesc}>{error}</Text><TouchableOpacity accessibilityRole="button" onPress={refresh}><Text style={styles.browseButtonText}>Try again</Text></TouchableOpacity></View> : null}
+          {error ? <View style={styles.emptyMissionCard}><Text accessibilityRole="alert" style={styles.emptyMissionDesc}>{td(error)}</Text><TouchableOpacity accessibilityRole="button" onPress={refresh}><Text style={styles.browseButtonText}>{t('common.tryAgain')}</Text></TouchableOpacity></View> : null}
           {activeTab === 'alerts' ? (
             /* ================= WINDOW 1: NEW ALERTS ================= */
             <View style={styles.alertsContainer}>
@@ -139,9 +141,9 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
               ))}
 
               {!error && data && !data.alerts.length ? <View style={styles.emptyMissionCard}>
-                <Text style={styles.emptyMissionTitle}>{data.emptyState?.title || 'No matching requests right now'}</Text>
-                <Text style={styles.emptyMissionDesc}>{data.emptyState?.message || 'Open, approved requests matching your profile will appear here.'}</Text>
-                {data.emptyState?.action ? <TouchableOpacity accessibilityRole="button" style={styles.browseButton} onPress={() => data.emptyState?.action === 'active' ? setActiveTab('active') : onNavigateToProfile?.()}><Text style={styles.browseButtonText}>{data.emptyState.action === 'active' ? 'View active request' : 'Open profile'}</Text></TouchableOpacity> : null}
+                <Text style={styles.emptyMissionTitle}>{data.emptyState?.title ? td(data.emptyState.title) : t('requests.noMatchingTitle')}</Text>
+                <Text style={styles.emptyMissionDesc}>{data.emptyState?.message ? td(data.emptyState.message) : t('requests.noMatchingDesc')}</Text>
+                {data.emptyState?.action ? <TouchableOpacity accessibilityRole="button" style={styles.browseButton} onPress={() => data.emptyState?.action === 'active' ? setActiveTab('active') : onNavigateToProfile?.()}><Text style={styles.browseButtonText}>{data.emptyState.action === 'active' ? t('home.viewActiveRequest') : t('home.openProfile')}</Text></TouchableOpacity> : null}
               </View> : null}
 
               {/* Bottom Reminder Note */}
@@ -169,13 +171,13 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
 
                   {/* Unable to make it? Notify Coordinator footer */}
                   <View style={styles.footerLinkContainer}>
-                    <Text style={styles.footerLinkText}>Unable to make it? </Text>
+                    <Text style={styles.footerLinkText}>{t('requests.unableToMakeIt')}</Text>
                     <TouchableOpacity
                       onPress={() => setIsCoordinatorModalOpen(true)}
                       activeOpacity={0.7}
                       accessibilityRole="button"
                     >
-                      <Text style={styles.notifyLinkText}>Notify Coordinator</Text>
+                      <Text style={styles.notifyLinkText}>{t('requests.notifyCoordinator')}</Text>
                     </TouchableOpacity>
                   </View>
                 </>
@@ -184,16 +186,16 @@ export const RequestsScreen: React.FC<RequestsScreenProps> = ({
                   <View style={styles.emptyIconCircle}>
                     <Ionicons name="shield-checkmark-outline" size={38} color="#94A3B8" />
                   </View>
-                  <Text style={styles.emptyMissionTitle}>No Active Mission</Text>
+                  <Text style={styles.emptyMissionTitle}>{t('requests.noActiveMissionTitle')}</Text>
                   <Text style={styles.emptyMissionDesc}>
-                    When you accept an urgent blood request alert, your dispatch mission and real-time hospital coordinator details will appear here.
+                    {t('requests.noActiveMissionDesc')}
                   </Text>
                   <TouchableOpacity
                     style={styles.browseButton}
                     onPress={() => setActiveTab('alerts')}
                     activeOpacity={0.85}
                   >
-                    <Text style={styles.browseButtonText}>Browse Available Alerts</Text>
+                    <Text style={styles.browseButtonText}>{t('requests.browseAvailableAlerts')}</Text>
                   </TouchableOpacity>
                 </View>
               )}

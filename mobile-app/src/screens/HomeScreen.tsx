@@ -22,6 +22,7 @@ import DonorBottomNav, { DonorTab } from '../components/DonorBottomNav';
 import { api } from '../services/api';
 import { useForegroundRefresh } from '../hooks/useForegroundRefresh';
 import { useDonorActivity } from '../context/DonorActivityContext';
+import { useLanguage } from '../i18n';
 import type { RequestAcceptance, RequestTabType } from '../requests/types/requests';
 import { colors } from '../theme/colors';
 import { AppBottomSheet } from '../components/ui/AppBottomSheet';
@@ -76,7 +77,7 @@ interface HomeScreenProps {
 
 type TabKey = DonorTab;
 
-function HomeMetricCard({ title, value, detail, share, tone, icon, stacked, onPress }: {
+function HomeMetricCard({ title, value, detail, share, tone, icon, stacked, accessibilityHint, onPress }: {
   title: string;
   value: number;
   detail: string;
@@ -84,6 +85,7 @@ function HomeMetricCard({ title, value, detail, share, tone, icon, stacked, onPr
   tone: 'donations' | 'requests';
   icon: React.ComponentProps<typeof Ionicons>['name'];
   stacked: boolean;
+  accessibilityHint?: string;
   onPress?: () => void;
 }) {
   const isDonation = tone === 'donations';
@@ -97,7 +99,7 @@ function HomeMetricCard({ title, value, detail, share, tone, icon, stacked, onPr
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={isDonation ? detail : `${value.toLocaleString()} ${title.toLowerCase()}, ${detail}`}
-      accessibilityHint={onPress ? (isDonation ? 'Opens donation history' : 'Opens blood requests') : undefined}
+      accessibilityHint={onPress ? accessibilityHint : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.homeMetric,
@@ -150,6 +152,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenNotifications,
 }) => {
   const { width, fontScale } = useWindowDimensions();
+  const { t, td } = useLanguage();
   const stackMetrics = width / fontScale < 300;
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [showEmergencyCard, setShowEmergencyCard] = useState(true);
@@ -194,12 +197,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         setLoadError(null);
       }
     } catch (err: any) {
-      setLoadError(err?.message || 'We could not load your dashboard. Please try again.');
+      setLoadError(err?.message ? td(err.message) : t('home.loadError'));
     } finally {
       setIsLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t, td]);
   const isEmergencyEnRoute =
     emergencyMatch?.status === 'en_route' ||
     (!!emergencyMatch?.requestId && emergencyMatch.requestId === activity?.activeMission?.id);
@@ -212,15 +215,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [loadDashboardData]);
 
   const currentDonor: DonorProfileData = donor || {
-    name: 'Valued Donor',
+    name: t('home.valuedDonor'),
     initials: 'VD',
     isVerified: false,
     bloodGroup: '—',
-    rhGroup: 'Not loaded',
+    rhGroup: td('Not loaded'),
     authorityVerified: false,
-    lastDonationDate: 'None',
-    nextEligibleStatus: 'Not loaded',
-    qualificationInterval: 'Not loaded',
+    lastDonationDate: td('None'),
+    nextEligibleStatus: td('Not loaded'),
+    qualificationInterval: td('Not loaded'),
     totalDonations: 0,
     urgentRequestsCount: 0,
     matchedRequestsCount: 0,
@@ -237,7 +240,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (responding) return;
     const request=selectedRequest?.id===requestId?selectedRequest:emergencyMatch?.requestId===requestId?emergencyMatch:null;
     if (request?.canAccept===false) {
-      setResponseError(request.acceptanceBlockedReason || 'Your recorded donation interval has not passed. See your next eligible date in Profile.');
+      setResponseError(request.acceptanceBlockedReason ? td(request.acceptanceBlockedReason) : t('home.intervalNotPassedError'));
       return;
     }
     setResponding(true); setResponseError(null);
@@ -245,7 +248,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       await api.authPost(`/donors/requests/${requestId}/respond`, { status: 'en_route' });
       await Promise.all([loadDashboardData(false, true), refreshActivity()]);
     } catch (err) {
-      setResponseError(err instanceof Error ? err.message : 'Your response could not be saved. Please try again.');
+      setResponseError(err instanceof Error ? td(err.message) : t('home.responseSaveError'));
       return;
     } finally {
       setResponding(false);
@@ -260,9 +263,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     setResponseModalVisible(false);
     setEmergencyModalVisible(false);
     Alert.alert(
-      'En Route Confirmed',
-      'The hospital staff has been alerted that you are on your way. Thank you for saving lives!',
-      [{ text: 'OK' }]
+      t('home.enRouteConfirmedTitle'),
+      t('home.enRouteConfirmedBody'),
+      [{ text: t('common.ok') }]
     );
   };
 
@@ -280,7 +283,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#961426" />
-          <Text style={styles.loadingText}>Connecting to BloodLink network...</Text>
+          <Text style={styles.loadingText}>{t('home.connecting')}</Text>
         </View>
         <DonorBottomNav activeTab={activeTab} onSelect={handleTabPress} />
       </SafeAreaView>
@@ -289,7 +292,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   if (!donor && loadError) {
     return <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <View style={styles.loadingContainer}><Text accessibilityRole="alert" style={{ color: '#961426', padding: 20, textAlign: 'center' }}>{loadError}</Text><TouchableOpacity accessibilityRole="button" onPress={() => loadDashboardData(true)}><Text style={{ color: '#961426', padding: 16 }}>Try again</Text></TouchableOpacity></View>
+      <View style={styles.loadingContainer}><Text accessibilityRole="alert" style={{ color: '#961426', padding: 20, textAlign: 'center' }}>{loadError}</Text><TouchableOpacity accessibilityRole="button" onPress={() => loadDashboardData(true)}><Text style={{ color: '#961426', padding: 16 }}>{t('common.tryAgain')}</Text></TouchableOpacity></View>
       <DonorBottomNav activeTab={activeTab} onSelect={handleTabPress} />
     </SafeAreaView>;
   }
@@ -301,7 +304,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {/* TOP HEADER */}
       <View style={styles.headerContainer}>
         <View style={styles.headerLeft}>
-          <Text style={styles.welcomeSubtext}>Welcome back</Text>
+          <Text style={styles.welcomeSubtext}>{t('home.welcomeBack')}</Text>
           <View style={styles.userNameRow}>
             <Text style={styles.userNameText}>{currentDonor.name}</Text>
             {currentDonor.isVerified && (
@@ -316,13 +319,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <TouchableOpacity
             style={styles.notificationBellBtn}
             accessibilityRole="button"
-            accessibilityLabel={`Notifications, ${activity?.unreadNotificationsCount ?? currentDonor.unreadNotificationsCount ?? 0} unread`}
+            accessibilityLabel={t('home.notificationsA11y', { count: activity?.unreadNotificationsCount ?? currentDonor.unreadNotificationsCount ?? 0 })}
             activeOpacity={0.75}
             onPress={() => {
               if (onOpenNotifications) {
                 onOpenNotifications();
               } else {
-                Alert.alert('Notifications', `You have ${currentDonor.unreadNotificationsCount || 0} unread blood request notification(s).`);
+                Alert.alert(
+                  t('home.notificationsAlertTitle'),
+                  t('home.notificationsAlertBody', { count: currentDonor.unreadNotificationsCount || 0 }),
+                );
               }
             }}
           >
@@ -333,7 +339,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <TouchableOpacity
             style={styles.userAvatarBtn}
             accessibilityRole="button"
-            accessibilityLabel="Open your profile"
+            accessibilityLabel={t('home.openProfileA11y')}
             activeOpacity={0.8}
             onPress={() => handleTabPress('Profile')}
           >
@@ -365,21 +371,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               style={styles.noticeActionBtn}
               onPress={() => loadDashboardData(true)}
             >
-              <Text style={styles.noticeActionText}>Try again</Text>
+              <Text style={styles.noticeActionText}>{t('common.tryAgain')}</Text>
             </TouchableOpacity>
           </View>
         ) : null}
         {!emergencyMatch && activity?.emptyState?.action && activity.emptyState.title !== 'Recorded donation interval has not passed' ? (
           <View style={styles.noticeCard}>
-            <Text style={styles.noticeCardTitle}>{activity.emptyState.title}</Text>
-            <Text style={styles.noticeCardDesc}>{activity.emptyState.message}</Text>
+            <Text style={styles.noticeCardTitle}>{td(activity.emptyState.title)}</Text>
+            <Text style={styles.noticeCardDesc}>{td(activity.emptyState.message)}</Text>
             <TouchableOpacity
               accessibilityRole="button"
               style={styles.noticeActionBtn}
               onPress={activity.emptyState.action === 'active' ? () => onNavigateToRequests?.('active') : onNavigateToProfile}
             >
               <Text style={styles.noticeActionText}>
-                {activity.emptyState.action === 'active' ? 'View active request' : 'Open profile'}
+                {activity.emptyState.action === 'active' ? t('home.viewActiveRequest') : t('home.openProfile')}
               </Text>
               <Ionicons name="chevron-forward" size={14} color="#961426" />
             </TouchableOpacity>
@@ -397,14 +403,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <View style={styles.emergencyTopRow}>
                   <View style={styles.emergencyPillBadge}>
                     <View style={styles.pulsingWhiteDot} />
-                    <Text style={styles.emergencyPillText}>EMERGENCY MATCH</Text>
+                    <Text style={styles.emergencyPillText}>{t('home.emergencyMatch')}</Text>
                     <Ionicons name="location-sharp" size={11} color="#FFFFFF" style={styles.pinIcon} />
-                    <Text style={styles.emergencyPillText}>{emergencyMatch.distance}</Text>
+                    <Text style={styles.emergencyPillText}>{td(emergencyMatch.distance)}</Text>
                   </View>
 
                   <View style={styles.bloodTypeNeededBadge}>
                     <Text style={styles.bloodTypeNeededText}>{emergencyMatch.bloodGroup}</Text>
-                    <Text style={styles.neededLabelText}>NEEDED</Text>
+                    <Text style={styles.neededLabelText}>{t('home.needed')}</Text>
                   </View>
                 </View>
 
@@ -415,7 +421,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <View style={styles.emergencyDetailsRow}>
                   <View style={styles.amberWarningDot} />
                   <Text style={styles.emergencyDetailsText}>
-                    {emergencyMatch.details}
+                    {td(emergencyMatch.details)}
                   </Text>
                 </View>
               </View>
@@ -426,12 +432,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <TouchableOpacity
                     style={styles.respondNowButton}
                     accessibilityRole="button"
-                    accessibilityLabel={emergencyMatch.canAccept===false?'View Request':'Respond Now'}
+                    accessibilityLabel={emergencyMatch.canAccept===false?t('home.viewRequest'):t('home.respondNow')}
                     activeOpacity={0.9}
                     onPress={() => onNavigateToRequests ? onNavigateToRequests('alerts') : setEmergencyModalVisible(true)}
                   >
                     <Text style={styles.respondNowButtonText}>
-                      {emergencyMatch.canAccept===false ? 'View Request' : 'Respond Now'}
+                      {emergencyMatch.canAccept===false ? t('home.viewRequest') : t('home.respondNow')}
                     </Text>
                     <Ionicons name="arrow-forward" size={16} color="#961426" style={styles.arrowIcon} />
                   </TouchableOpacity>
@@ -439,7 +445,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <TouchableOpacity
                     style={styles.dismissEmergencyBtn}
                     accessibilityRole="button"
-                    accessibilityLabel="Dismiss emergency request"
+                    accessibilityLabel={t('home.dismissEmergencyA11y')}
                     activeOpacity={0.7}
                     onPress={() => setShowEmergencyCard(false)}
                   >
@@ -453,7 +459,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           return isEmergencyEnRoute ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`View active request at ${emergencyMatch.hospitalName}`}
+              accessibilityLabel={t('home.viewActiveAtA11y', { hospital: emergencyMatch.hospitalName })}
               onPress={() => onNavigateToRequests?.('active')}
               style={({ pressed }) => [
                 styles.emergencyCard,
@@ -477,13 +483,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <View style={styles.eligibilityTopRow}>
               <View style={styles.eligibilityLabelRow}>
                 <Ionicons name="checkmark-circle-outline" size={16} color="#10B981" />
-                <Text style={styles.eligibilityLabelText}>DONATION ELIGIBILITY</Text>
+                <Text style={styles.eligibilityLabelText}>{t('home.donationEligibility')}</Text>
               </View>
 
               <View style={styles.qualifiedBadge}>
                 <View style={styles.greenQualifiedDot} />
                 <Text style={styles.qualifiedBadgeText}>
-                  {currentDonor.qualificationInterval}
+                  {td(currentDonor.qualificationInterval)}
                 </Text>
               </View>
             </View>
@@ -492,12 +498,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <TouchableOpacity
               style={styles.checkStatusButton}
               accessibilityRole="button"
-              accessibilityLabel="Check Your Donation Status"
-              accessibilityHint="Opens your profile to review donation status"
+              accessibilityLabel={t('home.checkStatus')}
+              accessibilityHint={t('home.checkStatusHint')}
               activeOpacity={0.85}
               onPress={() => handleTabPress('Profile')}
             >
-              <Text style={styles.checkStatusButtonText}>Check Your Donation Status</Text>
+              <Text style={styles.checkStatusButtonText}>{t('home.checkStatus')}</Text>
               <Ionicons name="arrow-forward" size={16} color="#34D399" />
             </TouchableOpacity>
 
@@ -516,16 +522,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <View style={styles.donorGroupInfo}>
                 <View style={styles.donorGroupNameRow}>
-                  <Text style={styles.donorGroupNameText}>Universal Donor Group</Text>
+                  <Text style={styles.donorGroupNameText}>
+                    {currentDonor.bloodGroup === 'O-' ? t('home.universalDonorGroup') : t('home.donorBloodGroupLabel')}
+                  </Text>
                   <View style={styles.rhPillBadge}>
-                    <Text style={styles.rhPillText}>{currentDonor.rhGroup}</Text>
+                    <Text style={styles.rhPillText}>{td(currentDonor.rhGroup)}</Text>
                   </View>
                 </View>
 
                 <View style={styles.authorityVerifiedRow}>
-                  <Ionicons name="checkmark-circle" size={13} color="#10B981" />
+                  <Ionicons name="checkmark-circle" size={13} color={currentDonor.authorityVerified ? '#10B981' : '#94A3B8'} />
                   <Text style={styles.authorityVerifiedText}>
-                    Verified by Health Authority
+                    {currentDonor.authorityVerified ? t('home.verifiedByAuthority') : t('home.pendingAuthorityVerification')}
                   </Text>
                 </View>
               </View>
@@ -535,21 +543,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           {/* Date Information Footer Strip */}
           <View style={styles.eligibilityDateRow}>
             <View style={styles.lastDonationBox}>
-              <Text style={styles.dateLabelMuted}>LAST DONATION</Text>
+              <Text style={styles.dateLabelMuted}>{t('home.lastDonation')}</Text>
               <View style={styles.dateValueRow}>
                 <View style={styles.grayDot} />
                 <Text style={styles.dateValueTextWhite}>
-                  {currentDonor.lastDonationDate}
+                  {td(currentDonor.lastDonationDate)}
                 </Text>
               </View>
             </View>
 
             <View style={styles.nextEligibleBox}>
-              <Text style={styles.nextDateLabelGreen}>NEXT ELIGIBLE DATE</Text>
+              <Text style={styles.nextDateLabelGreen}>{t('home.nextEligibleDate')}</Text>
               <View style={styles.dateValueRow}>
                 <View style={styles.brightGreenDot} />
                 <Text style={styles.nextDateValueGreen}>
-                  {currentDonor.nextEligibleStatus}
+                  {td(currentDonor.nextEligibleStatus)}
                 </Text>
               </View>
             </View>
@@ -558,34 +566,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         <View style={[styles.statsGridRow, stackMetrics && styles.statsGridStack]}>
           <HomeMetricCard
-            title="Total Donations"
+            title={t('home.totalDonationsTitle')}
             value={currentDonor.totalDonations}
-            detail={`${currentDonor.totalDonations.toLocaleString()} ${currentDonor.totalDonations === 1 ? 'donation' : 'donations'} total`}
+            detail={t(currentDonor.totalDonations === 1 ? 'home.totalDonationsDetailOne' : 'home.totalDonationsDetailOther', { count: currentDonor.totalDonations.toLocaleString() })}
             tone="donations"
             stacked={stackMetrics}
             icon="water-outline"
+            accessibilityHint={t('home.opensHistoryHint')}
             onPress={onNavigateToHistory}
           />
           <HomeMetricCard
-            title="Urgent Requests"
+            title={t('home.urgentRequestsTitle')}
             value={currentDonor.urgentRequestsCount}
-            detail={`${currentDonor.matchedRequestsCount.toLocaleString()} ${currentDonor.matchedRequestsCount === 1 ? 'match' : 'matches'} total`}
+            detail={t(currentDonor.matchedRequestsCount === 1 ? 'home.matchesDetailOne' : 'home.matchesDetailOther', { count: currentDonor.matchedRequestsCount.toLocaleString() })}
             share={currentDonor.matchedRequestsCount > 0 ? Math.min(1, currentDonor.urgentRequestsCount / currentDonor.matchedRequestsCount) : 0}
             tone="requests"
             stacked={stackMetrics}
             icon="pulse-outline"
+            accessibilityHint={t('home.opensRequestsHint')}
             onPress={() => onNavigateToRequests?.()}
           />
         </View>
 
         {/* 4. ACTIVE BLOOD REQUESTS NEARBY SECTION */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitleText}>Active Blood Requests Nearby</Text>
+          <Text style={styles.sectionTitleText}>{t('home.activeNearbyTitle')}</Text>
           <TouchableOpacity
             activeOpacity={0.7}
-            onPress={() => onNavigateToRequests ? onNavigateToRequests() : Alert.alert('Nearby Requests', `Showing ${requestsList.length} active verified blood requests.`)}
+            onPress={() => onNavigateToRequests ? onNavigateToRequests() : Alert.alert(t('home.nearbyAlertTitle'), t('home.nearbyAlertBody', { count: requestsList.length }))}
           >
-            <Text style={styles.seeAllLinkText}>See all ({requestsList.length})</Text>
+            <Text style={styles.seeAllLinkText}>{t('home.seeAll', { count: requestsList.length })}</Text>
           </TouchableOpacity>
         </View>
 
@@ -594,9 +604,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           {requestsList.length === 0 ? (
             <View style={styles.emptyRequestsBox}>
               <Ionicons name="checkmark-done-circle-outline" size={36} color="#10B981" />
-              <Text style={styles.emptyRequestsTitle}>No Active Requests Nearby</Text>
+              <Text style={styles.emptyRequestsTitle}>{t('home.noActiveNearbyTitle')}</Text>
               <Text style={styles.emptyRequestsSubtitle}>
-                All blood requirements in your area are currently fulfilled. Pull down to refresh anytime.
+                {t('home.noActiveNearbySubtitle')}
               </Text>
             </View>
           ) : (
@@ -629,10 +639,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             isCritical ? styles.priorityTextCritical : styles.priorityTextEmergency,
                           ]}
                         >
-                          {item.priority}
+                          {td(item.priority)}
                         </Text>
                       </View>
-                      <Text style={styles.distanceMutedText}>{item.distance}</Text>
+                      <Text style={styles.distanceMutedText}>{td(item.distance)}</Text>
                     </View>
                   </View>
 
@@ -641,17 +651,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     {isEnRoute ? (
                       <View style={styles.enRouteBadge}>
                         <View style={styles.enRouteGreenDot} />
-                        <Text style={styles.enRouteText}>EN ROUTE</Text>
+                        <Text style={styles.enRouteText}>{t('home.enRouteBadge')}</Text>
                       </View>
                     ) : (
                       <TouchableOpacity
                         style={styles.respondLinkBtn}
                         accessibilityRole="button"
-                        accessibilityLabel={`Respond to ${item.hospitalName}`}
+                        accessibilityLabel={t('home.respondToA11y', { hospital: item.hospitalName })}
                         activeOpacity={0.7}
                         onPress={() => handleRespondToRequest(item)}
                       >
-                        <Text style={styles.respondLinkText}>{item.canAccept===false?'View':'Respond'}</Text>
+                        <Text style={styles.respondLinkText}>{item.canAccept===false?t('home.view'):t('home.respond')}</Text>
                         <Ionicons name="chevron-forward" size={14} color="#961426" />
                       </TouchableOpacity>
                     )}
@@ -672,19 +682,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onClose={() => { if (!responding) setEmergencyModalVisible(false); }}
         busy={responding}
         dismissOnBackdropPress={!responding}
-        accessibilityLabel="Emergency match confirmation"
+        accessibilityLabel={t('home.emergencySheetA11y')}
         maxHeight="88%"
       >
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalContentCard}>
             <View style={styles.modalHeaderRow}>
               <View style={styles.modalEmergencyBadge}>
-                <Text style={styles.modalEmergencyBadgeText}>EMERGENCY MATCH</Text>
+                <Text style={styles.modalEmergencyBadgeText}>{t('home.emergencyMatch')}</Text>
               </View>
               <TouchableOpacity
                 onPress={() => setEmergencyModalVisible(false)}
                 style={styles.modalCloseBtn}
                 accessibilityRole="button"
-                accessibilityLabel="Close request details"
+                accessibilityLabel={t('home.closeDetailsA11y')}
               >
                 <Ionicons name="close" size={20} color="#64748B" />
               </TouchableOpacity>
@@ -694,26 +704,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {emergencyMatch?.hospitalName}
             </Text>
             <Text style={styles.modalDescription}>
-              {emergencyMatch?.details || 'Open the request to view institution details.'}
+              {emergencyMatch?.details ? td(emergencyMatch.details) : t('home.openToViewDetails')}
             </Text>
 
             <View style={styles.modalInfoBox}>
               <View style={styles.modalInfoItem}>
                 <Ionicons name="location" size={16} color="#961426" />
-                <Text style={styles.modalInfoText}>Distance: {emergencyMatch?.distance || 'Nearby'}</Text>
+                <Text style={styles.modalInfoText}>{t('home.distanceLine', { distance: emergencyMatch?.distance ? td(emergencyMatch.distance) : t('home.nearby') })}</Text>
               </View>
               <View style={styles.modalInfoItem}>
                 <Ionicons name="water" size={16} color="#961426" />
-                <Text style={styles.modalInfoText}>Target Group: {emergencyMatch?.bloodGroup} ({currentDonor.bloodGroup === 'O-' ? 'Universal Donor' : 'Matching Group'})</Text>
+                <Text style={styles.modalInfoText}>{t('home.targetGroupLine', { group: emergencyMatch?.bloodGroup || '', role: currentDonor.bloodGroup === 'O-' ? t('home.universalDonor') : t('home.matchingGroup') })}</Text>
               </View>
               <View style={styles.modalInfoItem}>
                 <Ionicons name="shield-checkmark" size={16} color="#10B981" />
-                <Text style={styles.modalInfoText}>Blood bank staff confirm donation eligibility.</Text>
+                <Text style={styles.modalInfoText}>{t('home.staffConfirmEligibility')}</Text>
               </View>
             </View>
 
             <View style={styles.modalActionButtons}>
-              {emergencyMatch?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{emergencyMatch.acceptanceBlockedReason}</Text> : null}
+              {emergencyMatch?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{emergencyMatch.acceptanceBlockedReason ? td(emergencyMatch.acceptanceBlockedReason) : t('home.intervalNotPassedError')}</Text> : null}
               {responseError ? <Text accessibilityRole="alert" style={{ color: '#961426', marginBottom: 12 }}>{responseError}</Text> : null}
               <TouchableOpacity
                 style={[styles.modalConfirmBtn,emergencyMatch?.canAccept===false && {opacity:0.5}]}
@@ -722,7 +732,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 disabled={responding || !emergencyMatch?.requestId || emergencyMatch.canAccept===false}
                 onPress={() => emergencyMatch?.requestId && handleConfirmEnRoute(emergencyMatch.requestId)}
               >
-                <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : emergencyMatch?.canAccept===false ? 'Recorded interval has not passed' : 'Accept request & go en route'}</Text>
+                <Text style={styles.modalConfirmBtnText}>{responding ? t('home.savingResponse') : emergencyMatch?.canAccept===false ? t('home.recordedIntervalNotPassedBtn') : t('home.acceptAndGoEnRoute')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -731,7 +741,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 activeOpacity={0.8}
                 onPress={() => setEmergencyModalVisible(false)}
               >
-                <Text style={styles.modalCancelBtnText}>Decline for Now</Text>
+                <Text style={styles.modalCancelBtnText}>{t('home.declineForNow')}</Text>
               </TouchableOpacity>
             </View>
         </ScrollView>
@@ -743,7 +753,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onClose={() => { if (!responding) setResponseModalVisible(false); }}
         busy={responding}
         dismissOnBackdropPress={!responding}
-        accessibilityLabel="Blood request response"
+        accessibilityLabel={t('home.responseSheetA11y')}
         maxHeight="88%"
       >
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalContentCard}>
@@ -764,14 +774,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       : styles.priorityTextEmergency,
                   ]}
                 >
-                  {selectedRequest?.priority} REQUEST
+                  {t('home.priorityRequestBadge', { priority: selectedRequest?.priority ? td(selectedRequest.priority) : '' })}
                 </Text>
               </View>
               <TouchableOpacity
                 onPress={() => setResponseModalVisible(false)}
                 style={styles.modalCloseBtn}
                 accessibilityRole="button"
-                accessibilityLabel="Close request details"
+                accessibilityLabel={t('home.closeDetailsA11y')}
               >
                 <Ionicons name="close" size={20} color="#64748B" />
               </TouchableOpacity>
@@ -781,22 +791,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {selectedRequest?.hospitalName}
             </Text>
             <Text style={styles.modalDescription}>
-              This institution has requested {selectedRequest?.requiredUnits} units of blood.
+              {t('home.requestedUnitsDesc', { units: selectedRequest?.requiredUnits ?? 0 })}
             </Text>
 
             <View style={styles.modalInfoBox}>
               <View style={styles.modalInfoItem}>
                 <Ionicons name="location" size={16} color="#961426" />
-                <Text style={styles.modalInfoText}>Distance: {selectedRequest?.distance}</Text>
+                <Text style={styles.modalInfoText}>{t('home.distanceLine', { distance: selectedRequest?.distance ? td(selectedRequest.distance) : '' })}</Text>
               </View>
               <View style={styles.modalInfoItem}>
                 <Ionicons name="water" size={16} color="#961426" />
-                <Text style={styles.modalInfoText}>Blood Type: {selectedRequest?.bloodGroup}</Text>
+                <Text style={styles.modalInfoText}>{t('home.bloodTypeLine', { group: selectedRequest?.bloodGroup || '' })}</Text>
               </View>
             </View>
 
             <View style={styles.modalActionButtons}>
-              {selectedRequest?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{selectedRequest.acceptanceBlockedReason}</Text> : null}
+              {selectedRequest?.canAccept===false ? <Text style={{color:'#92400E',marginBottom:12,lineHeight:20}}>{selectedRequest.acceptanceBlockedReason ? td(selectedRequest.acceptanceBlockedReason) : t('home.intervalNotPassedError')}</Text> : null}
               <TouchableOpacity
                 style={[styles.modalConfirmBtn,selectedRequest?.canAccept===false && {opacity:0.5}]}
                 accessibilityRole="button"
@@ -804,7 +814,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 onPress={() => selectedRequest && handleConfirmEnRoute(selectedRequest.id)}
                 disabled={responding || selectedRequest?.canAccept===false}
               >
-                <Text style={styles.modalConfirmBtnText}>{responding ? 'Saving response...' : selectedRequest?.canAccept===false ? 'Recorded interval has not passed' : 'Accept & mark as en route'}</Text>
+                <Text style={styles.modalConfirmBtnText}>{responding ? t('home.savingResponse') : selectedRequest?.canAccept===false ? t('home.recordedIntervalNotPassedBtn') : t('home.acceptAndMarkEnRoute')}</Text>
               </TouchableOpacity>
 
               {responseError ? <Text accessibilityRole="alert" style={{ color: '#961426', marginTop: 12 }}>{responseError}</Text> : null}
@@ -815,7 +825,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 activeOpacity={0.8}
                 onPress={() => setResponseModalVisible(false)}
               >
-                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                <Text style={styles.modalCancelBtnText}>{t('common.cancel')}</Text>
               </TouchableOpacity>
             </View>
         </ScrollView>
