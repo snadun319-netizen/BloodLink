@@ -32,7 +32,7 @@ flowchart TB
  D --> G[Google Maps / Directions]
  S --> G
 ```
-Caption: BloodLink logical architecture and external services. Both portals share one React/Vite application. Workers are logical components, not proof of separate production servers. For 3.6 update the old ten-migration claim: the repository contains migrations 001–020, including visits 015, dismissal 016, home confirmation 017, distance cache 018, PostGIS 019 and security 020. This does not establish the migration state of every deployment.
+Caption: BloodLink logical architecture and external services. Both portals share one React/Vite application. Workers are logical components, not proof of separate production servers. For 3.6 update the old ten-migration claim: the repository contains migrations 001–023, including visits 015, PostGIS 019, temporary GPS sharing 021, extended health alerts 022, and blood camps 023. This does not establish the migration state of every deployment.
 
 ## Chapter 4 — implementation
 ### 4.2 Technology table

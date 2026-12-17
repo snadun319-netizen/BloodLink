@@ -16,7 +16,7 @@ function Gallery() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [result, setResult] = useState('No action taken.');
-  const input = useRef<TextInput>(null);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   return <SafeAreaView style={s.page}>
     <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       <Text style={s.title}>BloodLink UI foundations</Text>

@@ -1,6 +1,7 @@
 import { NativeModules, PermissionsAndroid, Platform, TurboModuleRegistry } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import type * as FirebaseMessagingModule from '@react-native-firebase/messaging';
 import { api, getApiUrl } from './api';
 import {
@@ -78,7 +79,7 @@ async function ensureAndroidChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
     name: 'BloodLink Alerts',
     description: 'Blood donation matching requests and account alerts',
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: '#961426',
     sound: 'default',
@@ -104,7 +105,7 @@ async function requestPermission(): Promise<boolean> {
   const localPerms = await Notifications.requestPermissionsAsync();
   return (
     localPerms.granted ||
-    localPerms.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL ||
+    localPerms.ios?.status === IosAuthorizationStatus.PROVISIONAL ||
     Platform.OS === 'android'
   );
 }

@@ -27,7 +27,7 @@ export function ResetPasswordStep2Screen({
   const [error, setError] = useState<string>();
   const [resent, setResent] = useState(false);
   const pending = useRef(false);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const busy = operation !== undefined;
 
   useEffect(() => {

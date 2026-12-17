@@ -23,10 +23,12 @@ It is not a public directory of donor locations or medical records.
   The primary blood bank account also manages teammates and district donor reviews.
 - The super admin manages institutions/accounts and reviews requests. Blood
   requests reach eligible donors only after approval.
-- Donor suspension follows a separate approval workflow: a primary blood bank
+- The required donor suspension workflow is separate from request approval: a primary blood bank
   admin can request suspension of an active donor registered in the same district.
   Submission leaves the donor active. Only super admin approval suspends the
-  entire account and revokes sessions. Rejection leaves access unchanged.
+  entire account and revokes sessions. Rejection leaves access unchanged. The
+  current dashboard and API still apply district-scoped suspension directly,
+  so the required review workflow remains an implementation gap.
 
 ## Repository and authoritative sources
 
@@ -57,9 +59,9 @@ It is not a public directory of donor locations or medical records.
 - `docs/`: requirements, security review and project background. Some early
   proposal/README text describes planned functionality; verify it against code.
 - Read each application's `package.json` for exact versions and commands. There
-  is no npm application at the repository root. At this update, mobile uses Expo
-  SDK 57, React Native 0.86 and `react-native-maps` 1.27.2; do not upgrade unrelated
-  dependencies merely because the latest online documentation uses a newer SDK.
+  is no npm application at the repository root. Use Node.js 24.3+ in the 24.x
+  series. The mobile manifests use Expo SDK 58 and React Native 0.88. Keep
+  dependency changes focused on the requested work.
 
 ## Map vision and data flow
 
@@ -136,7 +138,8 @@ and enforced limits outside development without connecting to the application DB
 Use `npm.cmd` / `npx.cmd` in PowerShell if script execution blocks npm's ps1 shim.
 Run commands from the relevant application directory, not repository root.
 
-- Backend: `npm ci`, `npm run migrate`, `npm run dev`; validation:
+- Backend: `npm ci`, `npm run db:init` for an empty database or `npm run migrate`
+  for an existing database, then `npm run dev`; validation:
   `npm run type-check`, `npm test`, `npm run build`. Database-backed tests use
   disposable databases with a CREATEDB-capable local/test connection. Never run
   test mutations against real application tables or reseed real users.

@@ -14,7 +14,7 @@ export interface AppTextInputProps extends TextInputProps {
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-export const AppTextInput = forwardRef<TextInput, AppTextInputProps>(function AppTextInput({
+export const AppTextInput = forwardRef<React.ComponentRef<typeof TextInput>, AppTextInputProps>(function AppTextInput({
   label, helperText, error, success, disabled = false, loading = false, leadingIcon, trailingIcon,
   containerStyle, style, editable = true, multiline, onFocus, onBlur, accessibilityLabel, accessibilityHint, nativeID, ...rest
 }, ref) {

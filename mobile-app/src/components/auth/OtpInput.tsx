@@ -4,7 +4,7 @@ import { useLanguage } from '../../i18n';
 import { borders, dimensions, radii, spacing, typography, uiColors as c } from '../../theme/tokens';
 
 /** One real input preserves paste, autofill, backspace and screen-reader order. */
-export const OtpInput = forwardRef<TextInput, { value: string; onChangeText: (value: string) => void; disabled?: boolean; onSubmit?: () => void }>(
+export const OtpInput = forwardRef<React.ComponentRef<typeof TextInput>, { value: string; onChangeText: (value: string) => void; disabled?: boolean; onSubmit?: () => void }>(
   function OtpInput({ value, onChangeText, disabled, onSubmit }, ref) {
     const [focused, setFocused] = useState(false);
     const { t } = useLanguage();

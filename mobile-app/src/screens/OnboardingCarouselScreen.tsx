@@ -87,7 +87,7 @@ export const OnboardingCarouselScreen: React.FC<OnboardingCarouselScreenProps> =
 
   return (
     <SafeAreaView style={s.root}>
-      <StatusBar barStyle="dark-content" backgroundColor={c.surface} />
+      <StatusBar barStyle="dark-content" />
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         <View style={s.content}>
           <View style={s.brandRow}>

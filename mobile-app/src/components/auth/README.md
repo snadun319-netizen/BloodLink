@@ -1,10 +1,9 @@
 # Authentication presentation
 
-`AuthLayout` composes the existing `StepIndicator` with Phase 2 tokens and
-buttons. It provides a bounded, scrolling form with keyboard avoidance.
-`AuthError` announces service failures inline. Recovery uses `StepIndicator`
-because the older `PasswordRecoverySteps` contains a fixed validity claim that
-the reset API does not return. The older component remains unchanged.
+`AuthLayout` composes `StepIndicator` with the shared tokens and buttons.
+It provides a bounded, scrolling form with keyboard avoidance.
+`AuthError` announces service failures inline. Recovery progress uses
+`StepIndicator`.
 
 `OtpInput` extracts registration's single-input pattern for both email OTP
 flows. The six visual cells are hidden from assistive technology; the real
