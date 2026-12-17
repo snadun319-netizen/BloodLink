@@ -1,7 +1,6 @@
 # BloodLink UI foundations
 
-These are opt-in presentation components. Existing screens, theme exports, navigation,
-authentication and validation are unchanged. Do not migrate a screen without its phase approval.
+These shared presentation components provide consistent controls and feedback for donor screens.
 `src/theme/tokens.ts` defines the palette, system typography, spacing, radii, borders,
 dimensions, semantic tones and restrained dialog shadow. Existing Header, DonorBottomNav,
 StepIndicator, PasswordRecoverySteps and date picker remain the implementations to reuse.

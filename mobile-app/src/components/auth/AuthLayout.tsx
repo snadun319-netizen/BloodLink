@@ -12,7 +12,7 @@ export function AuthLayout({ title, description, onBack, step, totalSteps = 4, c
 }) {
   const { t } = useLanguage();
   return <SafeAreaView style={s.root}>
-    <StatusBar barStyle="dark-content" backgroundColor={c.surface} />
+    <StatusBar barStyle="dark-content" />
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={s.scroll}>
         <View style={s.content}>

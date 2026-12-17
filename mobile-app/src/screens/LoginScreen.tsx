@@ -39,7 +39,7 @@ export function LoginScreen({ onBack, onSignIn, onForgotPassword, onRegister }: 
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
-  const passwordInput = useRef<TextInput>(null);
+  const passwordInput = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [invalid, setInvalid] = useState<'identifier' | 'password'>();
   function clearError() {
     setInvalid(undefined);

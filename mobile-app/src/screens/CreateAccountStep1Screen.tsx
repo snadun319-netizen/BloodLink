@@ -20,7 +20,10 @@ export function CreateAccountStep1Screen({ onBack, onContinue, onSignIn, initial
   const [errors, setErrors] = useState<Partial<Details>>({});
   const [datePicker, setDatePicker] = useState(false);
   const [districtPicker, setDistrictPicker] = useState(false);
-  const emailRef = useRef<TextInput>(null), phoneRef = useRef<TextInput>(null), dobRef = useRef<TextInput>(null), nicRef = useRef<TextInput>(null);
+  const emailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const dobRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const nicRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   function update(key: keyof Details, value: string) {
     setData(previous => ({ ...previous, [key]: value }));
     setErrors(previous => ({ ...previous, [key]: undefined }));

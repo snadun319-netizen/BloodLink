@@ -10,8 +10,8 @@ export interface AppSearchInputProps extends Omit<AppTextInputProps, 'value' | '
   onChangeText: (value: string) => void;
   onClear?: () => void;
 }
-export const AppSearchInput = forwardRef<TextInput, AppSearchInputProps>(function AppSearchInput({ onClear, ...props }, ref) {
-  const input = useRef<TextInput>(null);
+export const AppSearchInput = forwardRef<React.ComponentRef<typeof TextInput>, AppSearchInputProps>(function AppSearchInput({ onClear, ...props }, ref) {
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { isSinhala, t } = useLanguage();
   useImperativeHandle(ref, () => input.current!);
   const blocked = props.disabled || props.loading || props.editable === false || props.readOnly || props.accessibilityState?.disabled;

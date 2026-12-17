@@ -13,6 +13,7 @@ import { preview } from 'vite';
 const require = createRequire(new URL('../../backend/package.json', import.meta.url));
 require('dotenv').config({ path: new URL('../../backend/.env', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1') });
 const { Pool } = require('pg');
+const { Secret, TOTP } = require('otpauth');
 const configured = process.env.TEST_DATABASE_URL || process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
 assert.ok(configured, 'Configure TEST_DATABASE_URL or a local database connection for disposable browser checks');
 if (!process.env.TEST_DATABASE_URL) assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(configured).hostname), 'Remote browser tests require explicit TEST_DATABASE_URL');
@@ -48,9 +49,11 @@ try {
   await user('bank.b@example.test', 'bloodbank_staff', bankB);
   await user('super.admin@example.test', 'admin');
   const donorId = await user('donor@example.test', 'donor');
-  await pool.query(`INSERT INTO donor_profiles(user_id,full_name,blood_group,blood_group_verified,phone,latitude,longitude,consent_status,consent_recorded_at,availability_updated_at)
-    VALUES ($1,'Test Donor','O-',true,'+94771234567',6.6801,80.4001,'granted',NOW(),NOW())`, [donorId]);
-  await pool.query('UPDATE donor_profiles SET district=$2 WHERE user_id=$1', [donorId, 'Ratnapura']);
+  await pool.query(`INSERT INTO donor_profiles
+    (user_id,full_name,blood_group,blood_group_verified,phone,latitude,longitude,district,
+     home_location_confirmed_at,consent_status,consent_recorded_at,availability_updated_at)
+    VALUES ($1,'Test Donor','O-',true,'+94771234567',6.6801,80.4001,'Ratnapura',
+            NOW(),'granted',NOW(),NOW())`, [donorId]);
   for (const [i, group] of ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].entries()) {
     const units = [42, 8, 31, 3, 18, 2, 55, 7][i];
     await pool.query('INSERT INTO blood_stocks(organization_id,blood_group,available_units,status) VALUES($1,$2,$3,$4)', [bankA, group, units, units <= 2 ? 'Critical' : units < 10 ? 'Low' : 'Normal']);
@@ -98,7 +101,10 @@ try {
   assert.equal((await rawApi('/institution/donors', donorSession.accessToken)).status, 403);
   assert.equal((await rawApi('/institution/donors')).status, 401);
   const foreignSession = await api('/auth/login', null, { email: 'outside@example.test', password });
-  const privateAlert = await api('/institution/health-alerts', bankSession.accessToken, { donorId: foreignId, subject: 'Private follow-up', message: 'Please contact the blood bank.' });
+  const followUp = { donorId: foreignId, subject: 'Private follow-up', message: 'Please contact the blood bank.' };
+  assert.equal((await rawApi('/institution/health-alerts', bankSession.accessToken, followUp)).status, 404);
+  await pool.query('INSERT INTO donations(donor_id,organization_id) VALUES ($1,$2)', [foreignId, bankB]);
+  const privateAlert = await api('/institution/health-alerts', bankSession.accessToken, followUp);
   assert.ok(privateAlert.alert.id);
   const foreignNotice = (await api('/notifications', foreignSession.accessToken)).find(n => n.hasPrivateMessage);
   assert.ok(foreignNotice);
@@ -120,14 +126,12 @@ try {
   const candidate = localFirst.donors[0];
   const statusPath = '/institution/donors/' + candidate.id + '/status';
   const candidateSession = await api('/auth/login', null, { email: candidate.email, password });
-  const superSession = await api('/auth/login', null, { email: 'super.admin@example.test', password });
   assert.equal((await api('/institution/donors', secondary.accessToken)).can_manage, false);
   assert.equal((await rawApi(statusPath, secondary.accessToken, { status: 'suspended', reason: 'Test reason' }, 'PATCH')).status, 403);
   assert.equal((await rawApi(statusPath, donorSession.accessToken, { status: 'suspended', reason: 'Not permitted' }, 'PATCH')).status, 403);
   assert.equal((await rawApi(statusPath, bankSession.accessToken, { status: 'suspended' }, 'PATCH')).status, 400);
   assert.equal((await rawApi('/institution/donors/' + foreignId + '/status', bankSession.accessToken, { status: 'suspended', reason: 'Other district' }, 'PATCH')).status, 403);
   assert.equal((await api('/institution/donors?search=' + foreignId, bankSession.accessToken)).donors[0].can_suspend, false);
-  assert.equal((await rawApi('/admin/donor-suspensions', superSession.accessToken)).status, 404);
   await pool.query("ALTER TABLE audit_logs ADD CONSTRAINT test_donor_audit CHECK (action <> 'DONOR_SUSPENDED') NOT VALID");
   assert.equal((await rawApi(statusPath, bankSession.accessToken, { status: 'suspended', reason: 'Must roll back' }, 'PATCH')).status, 400);
   assert.equal((await pool.query('SELECT status FROM users WHERE id=$1', [candidate.id])).rows[0].status, 'active');
@@ -230,7 +234,16 @@ try {
   assert.equal(await evaluate('document.querySelector(".bank-metric strong").textContent'), '0');
   await go('/bank/requests'); await click('Awaiting approval'); assert.equal(await evaluate('document.querySelectorAll("tbody tr").length'), 0);
   console.log('PASS: A second bank in the same district cannot see the first bank’s stock or pending requests');
-  await logout(); await login('super.admin@example.test'); await wait('document.querySelector("h1")?.textContent === "Network overview"');
+  await logout();
+  await login('super.admin@example.test');
+  await wait('document.querySelector(\'[autocomplete="one-time-code"]\')');
+  const manualKey = await evaluate(`[...document.querySelectorAll('.login-card p')].find(p => p.textContent.startsWith('Manual key:')).textContent.replace('Manual key:', '').trim()`);
+  const authenticator = new TOTP({ secret: Secret.fromBase32(manualKey), algorithm: 'SHA1', digits: 6, period: 30 });
+  await fill('[autocomplete="one-time-code"]', authenticator.generate());
+  await click('Verify and sign in');
+  await wait('document.querySelector(".login-card h2")?.textContent === "Recovery codes"');
+  await click('I have saved my recovery codes');
+  await wait('document.querySelector("h1")?.textContent === "Network overview"');
   await go('/admin/blood-requests'); await click('Review request'); await click('Approve & publish'); await click('Approve & publish');
   await wait('!document.querySelector("dialog[open]")'); await shot('04-admin-request-approvals');
   assert.equal((await api('/requests/me', donorSession.accessToken)).alerts[0].id, String(request.id));

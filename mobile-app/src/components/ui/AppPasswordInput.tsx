@@ -8,7 +8,7 @@ import { AppTextInput, AppTextInputProps } from './AppTextInput';
 export interface AppPasswordInputProps extends Omit<AppTextInputProps, 'secureTextEntry' | 'trailingIcon' | 'multiline'> {
   purpose?: 'current' | 'new';
 }
-export const AppPasswordInput = forwardRef<TextInput, AppPasswordInputProps>(function AppPasswordInput({
+export const AppPasswordInput = forwardRef<React.ComponentRef<typeof TextInput>, AppPasswordInputProps>(function AppPasswordInput({
   purpose = 'current', label, disabled, loading, editable, ...props
 }, ref) {
   const [visible, setVisible] = useState(false);

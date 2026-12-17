@@ -29,7 +29,7 @@ export default function BanksScreen({ state, onNavigateTab, onNavigateToProfile 
   const [pickerOpen, setPickerOpen] = useState(false), [pickerQuery, setPickerQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false), [actionError, setActionError] = useState('');
   const [draftDistrict, setDraftDistrict] = useState<string | null>(null), [draftGroup, setDraftGroup] = useState<string | null>(null), [draftLevel, setDraftLevel] = useState<string | null>(null);
-  const scroll = useRef<ScrollView>(null), mapY = useRef(0), detailsY = useRef(0);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null), mapY = useRef(0), detailsY = useRef(0);
   const districts = useMemo(() => getDistinctDistricts(banks), [banks]);
   const filtered = useMemo(() => filterBanks(banks, { query, district, bloodGroup: group, stockStatus: level, bankId: selectedId }), [banks, query, district, group, level, selectedId]);
   const selected = getSelectedBank(filtered, selectedId);
