@@ -28,7 +28,7 @@ label.visit-check>span { min-width: 0; color: inherit; }
 label { font-size: 13px; font-weight: 550; gap: 7px; }
 label small { font-size: 12px; line-height: 1.6; }
 button:disabled { opacity: .55; }
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #C5162E70; outline-offset: 3px; }
+a:focus-visible, button:focus-visible, input[type='checkbox']:focus-visible, input[type='radio']:focus-visible { outline: 3px solid #C5162E70; outline-offset: 3px; }
 .button { border-radius: var(--radius-control); min-height: 40px; font-size: 13px; font-weight: 600; padding: 9px 15px; gap: 8px; }
 .primary, .danger-button { background: var(--red); color: white; box-shadow: 0 2px 3px #651B3210; }
 .primary:hover:not(:disabled), .danger-button:hover:not(:disabled) { background: var(--red-dark); box-shadow: none; }
@@ -166,9 +166,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .table-toolbar, .workspace-controls, .team-controls { padding: 18px 24px; gap: 12px; flex-wrap: wrap; }
 .table-toolbar select { width: auto; max-width: 100%; font-size: 12px; min-width: 140px; }
 .search-box { min-width: 0; border: 1px solid #CDD4DC; border-radius: 8px; background: white; min-height: 40px; padding: 0 11px; gap: 9px; color: var(--muted); }
-.search-box:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px #C5162E12; }
 .search-box input { min-height: 40px; font-size: 13px; background: transparent; padding: 8px 0; border: 0; border-radius: 0; box-shadow: none; }
-.search-box input:focus { outline: none; box-shadow: none; }
 .search-box button { min-width: 28px; min-height: 30px; }
 .filter-controls { gap: 12px; }
 .checkbox-label { font-size: 12px; }
@@ -337,6 +335,46 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .password-field .icon-button { position: absolute; right: 5px; }
 .login-card form>.button { margin-top: 19px; min-height: 46px; font-size: 13px; }
 .login-restricted { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; gap: 7px; }
+
+/* Unified focus border and glow across Super Admin and Institution dashboards. */
+input:not([type='checkbox']):not([type='radio']):focus,
+input:not([type='checkbox']):not([type='radio']):focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+.bank-subpage .modal-body input:not([type='checkbox']):not([type='radio']):focus,
+.bank-subpage .modal-body input:not([type='checkbox']):not([type='radio']):focus-visible,
+.bank-subpage .modal-body select:focus,
+.bank-subpage .modal-body select:focus-visible,
+.bank-subpage .modal-body textarea:focus,
+.bank-subpage .modal-body textarea:focus-visible {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px #C5162E12;
+  outline: none;
+}
+.search-box:focus-within,
+.bank-subpage .search-box:focus-within,
+.units-stepper:focus-within,
+.workspace-sort:focus-within {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px #C5162E12;
+  outline: none;
+}
+.search-box input:not([type='checkbox']):not([type='radio']):focus,
+.search-box input:not([type='checkbox']):not([type='radio']):focus-visible,
+.bank-subpage .modal-body .search-box input:not([type='checkbox']):not([type='radio']):focus,
+.bank-subpage .modal-body .search-box input:not([type='checkbox']):not([type='radio']):focus-visible,
+.units-stepper input:not([type='checkbox']):not([type='radio']):focus,
+.units-stepper input:not([type='checkbox']):not([type='radio']):focus-visible,
+.bank-subpage .modal-body .units-stepper input:not([type='checkbox']):not([type='radio']):focus,
+.bank-subpage .modal-body .units-stepper input:not([type='checkbox']):not([type='radio']):focus-visible,
+.workspace-sort select:focus,
+.workspace-sort select:focus-visible {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
 
 @media (max-width: 1200px) {
   .app-layout { --sidebar-width: 224px; }

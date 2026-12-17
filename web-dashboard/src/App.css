@@ -1157,10 +1157,6 @@ td small {
   color:#8b95a8;
 }
 
-.search-box:focus-within {
-  outline:2px solid #cad3ec;
-}
-
 .table-toolbar>select {
   width:auto;
   min-height:36px;

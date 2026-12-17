@@ -170,7 +170,7 @@ test('server and gateway failures show plain-language messages without technical
   const api = new Api('admin@example.com', () => assert.fail('Service outage must not sign out'), tokens);
   for (const status of [500, 502, 503, 504]) {
     globalThis.fetch = async () => json({ error: 'SQLSTATE 08006: connection failed' }, status);
-    await assert.rejects(api.request('/admin/donor-suspensions'), error => {
+    await assert.rejects(api.request('/admin/blood-requests'), error => {
       assert.equal(error.status, status, 'HTTP status remains available internally');
       assert.match(error.message, /temporarily unavailable|taking longer than expected/);
       assert.doesNotMatch(error.message, /\b[45]\d{2}\b|SQLSTATE|server error|gateway|backend/i);
@@ -203,9 +203,9 @@ test('missing or technical client error messages get actionable fallbacks', asyn
 
 test('specific district restrictions and approval feedback remain visible', async () => {
   const api = new Api('admin@example.com', () => {}, tokens);
-  const message = 'Suspension requests are limited to donors registered in your district';
+  const message = 'Donor suspension is limited to donors registered in your district';
   globalThis.fetch = async () => json({ error: message }, 403);
-  await assert.rejects(api.request('/institution/donors/12/suspension-requests', 'POST', { reason: 'Review' }), { message });
+  await assert.rejects(api.request('/institution/donors/12/status', 'PATCH', { status: 'suspended', reason: 'Review' }), { message });
 });
 
 test('uncertain writes advise checking the saved state and are never replayed', async () => {
@@ -217,7 +217,7 @@ test('uncertain writes advise checking the saved state and are never replayed', 
       if (outage === 'network') throw new TypeError('Failed to fetch');
       return new Response('Bad Gateway', { status: 502 });
     };
-    await assert.rejects(api.request('/admin/donor-suspensions/12/review', 'PATCH', { decision: 'Approved' }), /Refresh the page to check before trying again/);
+    await assert.rejects(api.request('/institution/donors/12/status', 'PATCH', { status: 'suspended', reason: 'Review' }), /Refresh the page to check before trying again/);
     assert.equal(calls, 1);
   }
 });

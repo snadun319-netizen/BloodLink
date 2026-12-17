@@ -107,7 +107,7 @@ function DonorReviewPanel({ requestId, donorId, onClose, onDone }: { requestId: 
     setError('');
     if (decision === 'rejected' && !rejectReason.trim()) { setError('Enter a reason before rejecting this donor response.'); return; }
     try {
-      await mutate(`/requests/${requestId}/donors/${donorId}/review`, { decision, reason: rejectReason.trim() }, decision === 'approved' ? 'Donor response approved.' : decision === 'rejected' ? 'Donor response rejected.' : 'Additional review requested.');
+      await mutate(`/requests/${requestId}/donors/${donorId}/review`, { decision, reason: rejectReason.trim() }, decision === 'approved' ? 'Attendance confirmed. The donor has been notified.' : decision === 'rejected' ? 'Donor response rejected.' : 'Additional review requested.');
       onDone();
     } catch (e) { setError((e as Error).message); }
   }
@@ -135,7 +135,7 @@ function DonorReviewPanel({ requestId, donorId, onClose, onDone }: { requestId: 
       {reviewData.eligibilityReview.existingReview && <small className="muted">Latest decision: <strong>{reviewData.eligibilityReview.existingReview.decision}</strong>{reviewData.eligibilityReview.existingReview.reason ? ` (${reviewData.eligibilityReview.existingReview.reason})` : ''}</small>}
       <label>Decision / rejection note<input value={rejectReason} onChange={e => setRejectReason(e.target.value)} maxLength={1000} placeholder="Required when rejecting; optional note for approval/review" /></label>
       <div className="inline-actions">
-        <button type="button" className="button primary" disabled={busy || !reviewData.eligibilityReview.eligibleForApproval} onClick={() => void submitDecision('approved')}>Approve donor</button>
+        <button type="button" className="button primary" disabled={busy || !reviewData.eligibilityReview.eligibleForApproval} onClick={() => void submitDecision('approved')}>Approve attendance</button>
         <button type="button" className="button secondary" disabled={busy} onClick={() => void submitDecision('review_requested')}>Request review</button>
         <button type="button" className="button secondary critical-text" disabled={busy} onClick={() => void submitDecision('rejected')}>Reject donor</button>
       </div>
@@ -145,11 +145,8 @@ function DonorReviewPanel({ requestId, donorId, onClose, onDone }: { requestId: 
 function RequestDetailsModal({ id, onClose }: { id: number; onClose: () => void }) {
   const { api, revision, busy, mutate } = useBank();
   const [details, setDetails] = useState<RequestDetails | null>(null), [error, setError] = useState(''), [retry, setRetry] = useState(0);
-  const [confirm, setConfirm] = useState<'cancel' | number | null>(null);
+  const [confirm, setConfirm] = useState<'cancel' | null>(null);
   const [reviewDonorId, setReviewDonorId] = useState<number | null>(null);
-  useEffect(()=>{
-    if(typeof confirm==='number') document.getElementById(`attendance-confirmation-${confirm}`)?.scrollIntoView({block:'nearest',behavior:'smooth'});
-  },[confirm]);
   useEffect(() => { let active = true; api.request<RequestDetails>(`/requests/${id}`).then(result => { if (active) { setDetails(result); setError(''); } }).catch(failure => { if (active) setError(failure.message); }); return () => { active = false; }; }, [api, id, revision, retry]);
   const request = details?.request, live = request && requestState(request) === 'Active';
   async function action(path: string, body: unknown, message: string, method = 'POST') {
@@ -163,28 +160,18 @@ function RequestDetailsModal({ id, onClose }: { id: number; onClose: () => void 
         <h3>Donor responses <span className="count-chip">{details.responses.length}</span></h3>
         {details.responses.length ? <div className="table-scroll"><DataTable><thead><tr><th>Donor</th><th>Response</th><th>Contact</th><th>Action</th></tr></thead><tbody>
           {details.responses.map(response => <Fragment key={response.donor_id}>
-            <tr className={confirm===response.donor_id?'attendance-selected-row':undefined}>
+            <tr>
               <td><strong>{response.full_name || `Donor #${response.donor_id}`}</strong><small>Donor #{response.donor_id}</small></td>
               <td><span className={`visit-status visit-${response.visit_status||'pending'}`}>{response.visit_status ? visitLabels[response.visit_status] : response.closed_at ? 'Closed' : response.response_status==='accepted' ? 'Accepted / En route' : response.response_status}</span></td>
               <td>{response.phone ? <a className="text-link" href={`tel:${response.phone}`}>{response.phone}</a> : 'Not provided'}</td>
               <td><div className="donor-actions">
                 {response.response_status==='accepted' && <button className="text-button" disabled={busy} onClick={()=>setReviewDonorId(reviewDonorId===response.donor_id ? null : response.donor_id)}>Review donor</button>}
-                {live && response.response_status==='accepted' && !response.closed_at && !response.visit_id && !response.has_active_restriction && <button className="text-button" disabled={busy} aria-expanded={confirm===response.donor_id} aria-controls={`attendance-confirmation-${response.donor_id}`} onClick={()=>setConfirm(response.donor_id)}>Confirm attendance</button>}
                 {response.has_active_restriction && <small className="critical-text">Clinical deferral active</small>}
                 {response.review_decision && !response.visit_id && <small className="muted">Review: {response.review_decision}</small>}
                 {response.response_status==='accepted' && <Link className="text-button" to={`/bank/donors?donor=${response.donor_id}`}>Open donor</Link>}
               </div></td>
             </tr>
             {reviewDonorId===response.donor_id && <tr><td colSpan={4}><DonorReviewPanel requestId={id} donorId={response.donor_id} onClose={() => setReviewDonorId(null)} onDone={() => { setReviewDonorId(null); setRetry(n => n + 1); }} /></td></tr>}
-            {confirm===response.donor_id && live && !response.closed_at && !response.visit_id && <tr className="attendance-confirmation-row"><td colSpan={4}>
-              <div id={`attendance-confirmation-${response.donor_id}`} className="bank-confirm-panel" role="group" aria-label={`Confirm attendance for ${response.full_name || `Donor #${response.donor_id}`}`}>
-                <strong>Confirm attendance for {response.full_name || `Donor #${response.donor_id}`}?</strong>
-                <p>Donor #{response.donor_id} will be notified. Record arrival and collection separately in Donors.</p>
-                <div className="inline-actions"><button className="button secondary" disabled={busy} onClick={()=>setConfirm(null)}>Go back</button><button className="button primary" disabled={busy} onClick={()=>void action(`/requests/${id}/attendance`,{donorId:response.donor_id},'Attendance confirmed. The donor has been notified.')}>
-                  {busy?<LoaderCircle size={16} className="spin"/>:<Check size={16}/>}Confirm attendance
-                </button></div>
-              </div>
-            </td></tr>}
           </Fragment>)}
         </tbody></DataTable></div> : <p className="muted">{live ? 'Donor responses will appear here as they arrive.' : 'No donor responses recorded.'}</p>}
       </section>

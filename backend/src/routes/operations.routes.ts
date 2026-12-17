@@ -4,7 +4,7 @@ import { institutionOverview, listTeammates, createTeammate, setTeammateStatus, 
 import { validateRouteIds } from '../middleware/validation.middleware';
 import { listHealthAlerts, healthAlertRecipients, sendHealthAlert, updateHealthAlert, listHealthAlertEvents } from '../controllers/healthAlerts.controller';
 import { listInstitutionDonors } from '../controllers/institutionDonors.controller';
-import { requestDonorSuspension } from '../controllers/donorSuspension.controller';
+import { setDonorStatus } from '../controllers/donorSuspension.controller';
 import { donorVisitDetails, lookupVisitDonor, startDonorVisit, recordVisitOutcome } from '../controllers/donorVisits.controller';
 import { uploadLimiter } from '../middleware/rateLimiter.middleware';
 import {
@@ -27,7 +27,7 @@ institutionRoutes.post('/donors/lookup', lookupVisitDonor);
 institutionRoutes.get('/donors/:id', validateRouteIds, donorVisitDetails);
 institutionRoutes.post('/donors/:id/visits', validateRouteIds, startDonorVisit);
 institutionRoutes.post('/donors/:id/visits/:visitId/outcome', validateRouteIds, recordVisitOutcome);
-institutionRoutes.post('/donors/:id/suspension-requests', requireRole('bloodbank_staff'), validateRouteIds, requestDonorSuspension);
+institutionRoutes.patch('/donors/:id/status', requireRole('bloodbank_staff'), validateRouteIds, setDonorStatus);
 institutionRoutes.get('/health-alerts', listHealthAlerts);
 institutionRoutes.get('/health-alerts/recipients', healthAlertRecipients);
 institutionRoutes.post('/health-alerts', sendHealthAlert);
