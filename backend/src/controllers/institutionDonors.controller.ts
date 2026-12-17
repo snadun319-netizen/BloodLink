@@ -35,13 +35,11 @@ export async function listInstitutionDonors(req: AuthRequest, res: Response) {
       (SELECT COUNT(*)::integer FROM donations d WHERE d.donor_id = u.id AND d.organization_id = $1) AS donation_count,
       (SELECT MAX(donation_date) FROM donations d WHERE d.donor_id = u.id AND d.organization_id = $1) AS last_donation,
       NULLIF(LOWER(BTRIM(dp.district)), '') = NULLIF(LOWER(BTRIM(site.district)), '') AS in_district,
-      EXISTS (SELECT 1 FROM donor_suspension_requests sr WHERE sr.donor_id = u.id AND sr.approval_status = 'Pending') AS suspension_pending,
-      (SELECT approval_status FROM donor_suspension_requests sr WHERE sr.donor_id = u.id AND sr.organization_id = $1 ORDER BY sr.id DESC LIMIT 1) AS suspension_status,
-      (SELECT review_reason FROM donor_suspension_requests sr WHERE sr.donor_id = u.id AND sr.organization_id = $1 ORDER BY sr.id DESC LIMIT 1) AS suspension_review_reason,
       u.status = 'active' AS can_send_alert ${scope}
       ORDER BY LOWER(COALESCE(dp.full_name, '')), u.id LIMIT 20 OFFSET $6`, [...values, (page - 1) * 20])).rows;
     return { donors: donors.map(donor => ({ ...donor,
-      can_request_suspension: !!(bloodBank && actor.is_bank_account && donor.in_district && donor.status === 'active' && !donor.suspension_pending),
+      can_suspend: !!(bloodBank && actor.is_bank_account && donor.in_district && donor.status === 'active'),
+      can_activate: !!(bloodBank && actor.is_bank_account && donor.in_district && donor.status === 'suspended'),
     })), total, page, can_manage: bloodBank && actor.is_bank_account };
   });
   res.json(result);

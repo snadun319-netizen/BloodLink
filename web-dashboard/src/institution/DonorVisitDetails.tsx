@@ -1,8 +1,6 @@
-import { DataTable } from '../components';
+import { DataTable, Modal, Pagination, formatDate } from '../components';
 import { useEffect, useRef, useState } from 'react';
-import { Check, ClipboardCheck, LoaderCircle, RefreshCw, UserCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { Modal, formatDate } from '../components';
+import { Check, ChevronDown, ChevronRight, ClipboardCheck, LoaderCircle, RefreshCw, UserCheck } from 'lucide-react';
 import { requestCode, useBank } from './context';
 import './donor-visits.css';
 
@@ -31,6 +29,10 @@ export function DonorVisitDetails({ id,onClose }: {id:number;onClose:()=>void}) 
   const {api,mutate,busy,revision}=useBank();
   const [details,setDetails]=useState<Details|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
   const [outcome,setOutcome]=useState(''),[date,setDate]=useState(''),[identity,setIdentity]=useState(false),[review,setReview]=useState(false);
+  const [expandedVisit, setExpandedVisit] = useState<number | null>(null);
+  const [visitFilter, setVisitFilter] = useState<'all' | 'collected' | 'other'>('all');
+  const [visitPage, setVisitPage] = useState(1);
+  const [donationPage, setDonationPage] = useState(1);
   const operationKey=useRef(crypto.randomUUID());
   useEffect(()=>{if(review)return;let active=true;api.request<Details>(`/institution/donors/${id}`).then(result=>{
     if(active){setDetails(result);setError('');setDate(current=>current||result.today);}
@@ -40,6 +42,10 @@ export function DonorVisitDetails({ id,onClose }: {id:number;onClose:()=>void}) 
   const selected=options.includes(outcome)?outcome:options[0]||'';
   const donor=details?.donor;
   const activeDonor=donor?.status==='active';
+  const PAGE_SIZE = 5;
+  const currentDonationPage = Math.min(donationPage, Math.max(1, Math.ceil((details?.donations.length || 0) / PAGE_SIZE)));
+  const filteredVisits = (details?.visits || []).filter(v => visitFilter === 'all' ? true : visitFilter === 'collected' ? v.status === 'collected' : v.status !== 'collected');
+  const currentVisitPage = Math.min(visitPage, Math.max(1, Math.ceil(filteredVisits.length / PAGE_SIZE)));
   const reset=()=>{setReview(false);setIdentity(false);setOutcome('');operationKey.current=crypto.randomUUID();};
   async function save(path:string,body:unknown,message:string) {
     setError('');try {await mutate(path,body,message);reset();}catch(failure){setError((failure as Error).message);}
@@ -52,11 +58,8 @@ export function DonorVisitDetails({ id,onClose }: {id:number;onClose:()=>void}) 
       {details&&donor&&<>
         <div className="visit-identity"><span className="workspace-blood-group">{donor.blood_group}</span><div><strong>Donor #{donor.id}</strong><small>{donor.blood_group_verified?'Verified blood group':'Blood group not verified'} · {donor.status}</small></div><span className="visit-nic">NIC {donor.masked_nic||'Not recorded'}</span></div>
         <dl className="visit-facts"><div><dt>Contact</dt><dd>{donor.phone||'Not recorded'}</dd></div><div><dt>District</dt><dd>{donor.district||'Not recorded'}</dd></div><div><dt>Recorded donations</dt><dd>{donor.total_donations}</dd></div><div><dt>Last donation</dt><dd>{donor.last_donation_date?formatDate(donor.last_donation_date):'No recorded donations'}</dd></div><div><dt>Next eligible date</dt><dd>{donor.next_eligible_date?formatDate(donor.next_eligible_date):'No restriction recorded'}</dd></div></dl>
-        <section className="visit-outcome-section"><div className="visit-section-heading"><div><h3>{visit?'Current visit':'New visit'}</h3><p>{visit?.request_id?`Linked request ${requestCode(visit.request_id)}`:visit?'Walk-in visit':'Record arrival after checking the donor’s identity.'}</p></div>{visit&&<span className={`visit-status visit-${visit.status}`}>{visitLabels[visit.status]}</span>}</div>
-          {!activeDonor?<p className="error-message">An active donor account is required to record a visit.</p>:!visit&&details.requests.length>0?<div className="inline-actions"><button className="button primary" disabled={busy} onClick={()=>void save(`/requests/${details.requests[0].id}/attendance`,{donorId:id},'Attendance confirmed. The donor has been notified.')}>Confirm attendance for {requestCode(details.requests[0].id)}</button></div>:!visit?<>
-            <label className="visit-check"><input type="checkbox" checked={identity} onChange={e=>setIdentity(e.target.checked)}/><span>I checked this donor’s identity in person.</span></label>
-            <button className="button primary" disabled={busy||!identity} onClick={()=>void save(`/institution/donors/${id}/visits`,{identityConfirmed:true,operationKey:operationKey.current},'Arrival recorded. Assessment is pending.')}><UserCheck size={16}/>Record walk-in arrival</button>
-          </>:<form onSubmit={event=>{event.preventDefault();setError('');if(!identity)return;setReview(true);}}>
+        {visit&&<section className="visit-outcome-section"><div className="visit-section-heading"><div><h3>Current visit</h3><p>{visit.request_id?`Linked request ${requestCode(visit.request_id)}`:'Walk-in visit'}</p></div><span className={`visit-status visit-${visit.status}`}>{visitLabels[visit.status]}</span></div>
+          {!activeDonor?<p className="error-message">An active donor account is required to record a visit.</p>:<form onSubmit={event=>{event.preventDefault();setError('');if(!identity)return;setReview(true);}}>
             <div className="form-grid"><label>Visit outcome<select name="visitOutcome" value={selected} disabled={review||busy} onChange={e=>{setOutcome(e.target.value);setIdentity(false);operationKey.current=crypto.randomUUID();}}>{options.map(value=><option value={value} key={value}>{visitLabels[value]}</option>)}</select></label>
               {selected==='collected'&&<label>Collection date<input name="collectionDate" type="date" required value={date} min={visit.arrived_at?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(visit.arrived_at)):details.today} max={details.today} disabled={review||busy} onChange={e=>setDate(e.target.value)}/></label>}
             </div>
@@ -64,10 +67,39 @@ export function DonorVisitDetails({ id,onClose }: {id:number;onClose:()=>void}) 
             <p className="visit-impact">{selected==='collected'?'Updates donation history, recorded interval and linked request collection progress. Available stock must be updated separately in Inventory.':'Records attendance or the visit outcome only. Donation history and inventory stay unchanged.'}</p>
             {review?<div className="bank-confirm-panel" role="group" aria-label="Review visit outcome"><strong>Save “{visitLabels[selected]}” for Donor #{id}?</strong>{selected==='collected'&&<p>One unit · {donor.blood_group} · {formatDate(date)}</p>}<div className="inline-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setReview(false)}>Go back</button><button type="button" className="button primary" disabled={busy} onClick={()=>void save(`/institution/donors/${id}/visits/${visit.id}/outcome`,{outcome:selected,expectedVersion:visit.version,collectionDate:selected==='collected'?date:undefined,identityConfirmed:true,operationKey:operationKey.current},selected==='collected'?'Donation recorded. Update available stock separately in Inventory.':'Visit outcome saved.')}><Check size={16}/>{busy?'Saving…':'Save outcome'}</button></div></div>:<button className="button primary" disabled={busy||!identity||(selected==='collected'&&!donor.blood_group_verified)}><ClipboardCheck size={16}/>Review outcome</button>}
           </form>}
+        </section>}
+        <section className="visit-history-section">
+          <div className="visit-history-header"><h3>Donation history {details.donations.length > 0 && <span className="count-chip">{details.donations.length}</span>}</h3></div>
+          {details.donations.length ? <div className="visit-history-panel"><div className="table-scroll"><DataTable><thead><tr><th>Date</th><th>Institution</th><th>Collection</th></tr></thead><tbody>{details.donations.slice((currentDonationPage - 1) * PAGE_SIZE, currentDonationPage * PAGE_SIZE).map(d => <tr key={d.id}><td>{formatDate(d.donation_date)}</td><td>{d.institution}</td><td>{d.units_donated} unit · {d.blood_group || 'Group not recorded'}</td></tr>)}</tbody></DataTable></div>{details.donations.length > PAGE_SIZE && <Pagination page={currentDonationPage} total={details.donations.length} size={PAGE_SIZE} onChange={setDonationPage} />}</div> : <p className="muted">No completed donations recorded.</p>}
         </section>
-        <section><h3>Donation history</h3>{details.donations.length?<div className="table-scroll"><DataTable><thead><tr><th>Date</th><th>Institution</th><th>Collection</th></tr></thead><tbody>{details.donations.map(d=><tr key={d.id}><td>{formatDate(d.donation_date)}</td><td>{d.institution}</td><td>{d.units_donated} unit · {d.blood_group||'Group not recorded'}</td></tr>)}</tbody></DataTable></div>:<p className="muted">No completed donations recorded.</p>}</section>
-        <section><h3>Visits at this institution</h3>{details.visits.length?details.visits.map(v=><article className="visit-history-row" key={v.id}><div><strong>{visitLabels[v.status]}</strong><small>{v.request_id?requestCode(v.request_id):'Walk-in'} · {formatDate(v.created_at,true)}</small></div><ol className="visit-event-list">{v.events?.map((e,index)=><li key={index}>{visitLabels[e.status]} <time>{formatDate(e.created_at,true)}</time></li>)}</ol></article>):<p className="muted">No visits recorded here.</p>}</section>
+        <section className="visit-history-section">
+          <div className="visit-history-header">
+            <h3>Visits at this institution {details.visits.length > 0 && <span className="count-chip">{details.visits.length}</span>}</h3>
+            {details.visits.length > PAGE_SIZE && <div className="visit-filter-pills" role="group" aria-label="Filter visits">
+              {([['all', 'All'], ['collected', 'Collected'], ['other', 'Other']] as const).map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={visitFilter === key} className={visitFilter === key ? 'is-selected' : ''} onClick={() => { setVisitFilter(key); setVisitPage(1); }}>{label}</button>
+              ))}
+            </div>}
+          </div>
+          {details.visits.length ? (filteredVisits.length ? <div className="visit-history-panel">
+            {filteredVisits.slice((currentVisitPage - 1) * PAGE_SIZE, currentVisitPage * PAGE_SIZE).map(v => {
+              const events = v.events || [];
+              const lastTime = events.length ? events[events.length - 1].created_at : v.created_at;
+              const isOpen = expandedVisit === v.id;
+              return <article className={`visit-history-row ${isOpen ? 'is-open' : ''}`} key={v.id}>
+                <button type="button" className="visit-history-summary" aria-expanded={isOpen} onClick={() => setExpandedVisit(isOpen ? null : v.id)}>
+                  <span className={`visit-status visit-${v.status}`}>{visitLabels[v.status]}</span>
+                  <span className="visit-history-source">{v.request_id ? requestCode(v.request_id) : 'Walk-in'}</span>
+                  <time className="visit-history-time">{formatDate(lastTime, true)}</time>
+                  {events.length > 0 && <span className="visit-history-toggle">{events.length} {events.length === 1 ? 'step' : 'steps'}<ChevronDown size={14} className={isOpen ? 'is-rotated' : ''} /></span>}
+                </button>
+                {isOpen && events.length > 0 && <ol className="visit-step-trail">{events.map((e, index) => <li key={index}>{index > 0 && <ChevronRight size={12} aria-hidden="true" />}<span>{visitLabels[e.status]}</span><time>{formatDate(e.created_at, true)}</time></li>)}</ol>}
+              </article>;
+            })}
+            {filteredVisits.length > PAGE_SIZE && <Pagination page={currentVisitPage} total={filteredVisits.length} size={PAGE_SIZE} onChange={setVisitPage} />}
+          </div> : <p className="muted">No visits match this filter.</p>) : <p className="muted">No visits recorded here.</p>}
+        </section>
       </>}
-    </div><div className="modal-footer"><button className="button secondary" disabled={busy} onClick={onClose}>Close</button><Link className="button secondary" to="/bank/stock" aria-disabled={busy} onClick={event=>{if(busy)event.preventDefault();else onClose();}}>Open inventory</Link></div>
+    </div><div className="modal-footer"><button className="button secondary" disabled={busy} onClick={onClose}>Close</button></div>
   </Modal>;
 }

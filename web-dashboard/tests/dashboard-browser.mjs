@@ -18,7 +18,8 @@ const testPassword = 'BrowserCheck123!';
 let authenticated = false;
 let logouts = 0;
 let interruptedDashboardRead = false;
-let suspensionAttempts = 0;
+let simulateRequestsOutage = false;
+let requestsOutageAttempts = 0;
 const intercepted = [];
 
 const chromium = process.env.CHROMIUM_PATH;
@@ -67,15 +68,15 @@ try {
           interruptedDashboardRead = true;
           await send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' });
           return;
-        } else if (route === '/admin/donor-suspensions') {
-          suspensionAttempts++;
-          if (suspensionAttempts <= 3) {
+        } else if (route === '/admin/blood-requests' && simulateRequestsOutage) {
+          requestsOutageAttempts++;
+          if (requestsOutageAttempts <= 3) {
             await send('Fetch.fulfillRequest', { requestId, responseCode: 502,
               responseHeaders: [{ name: 'Content-Type', value: 'text/html' }],
               body: Buffer.from('<h1>502 Bad Gateway</h1>').toString('base64') });
             return;
           }
-          response = { requests: [], total: 0, page: 1 };
+          response = await testData(route + new URL(request.url).search, request.method, body);
         } else {
           try { response = await testData(route + new URL(request.url).search, request.method, body); }
           catch (error) { status = 400; response = { error: error.message }; }
@@ -290,16 +291,16 @@ try {
   await evaluate(`document.querySelector('dialog [aria-label="Close dialog"]').click()`);
   console.log('PASS: Standalone bank registration, automatic bank code and saved Google Maps location');
 
-  await go('/donor-suspensions');
+  simulateRequestsOutage = true;
+  await click('Refresh');
   await wait('document.querySelector(\'[role="alert"]\')?.textContent.includes("BloodLink is temporarily unavailable")');
-  assert.equal(suspensionAttempts, 3, 'Read retries stop after three failed attempts');
+  assert.equal(requestsOutageAttempts, 3, 'Read retries stop after three failed attempts');
   assert.equal(await evaluate('/502|Bad Gateway|Request failed/.test(document.querySelector(\'[role="alert"]\').textContent)'), false, 'Admins do not see technical gateway errors');
-  assert.equal(await evaluate('document.querySelector(".table-toolbar").textContent.includes("Unable to load requests")'), true, 'Failed queue is not labelled as still loading');
-  await click('Retry'); await wait('document.body.innerText.includes("No suspension requests")');
-  assert.equal(await evaluate('!!document.querySelector(\'[role="alert"]\')'), false, 'Successful retry clears the error banner');
-  console.log('PASS: Suspension queue shows a friendly outage message and recovers through Retry');
+  await click('Retry');
+  await wait('!document.querySelector(\'[role="alert"]\')');
+  console.log('PASS: Outage shows a friendly message and recovers through Retry');
 
-  for (const page of ['', '/blood-banks', '/blood-requests', '/bank-accounts', '/donor-suspensions']) {
+  for (const page of ['', '/blood-banks', '/blood-requests', '/bank-accounts']) {
     await go(page);
     for (const size of [320, 390, 768, 1024, 1440]) {
       await width(size);

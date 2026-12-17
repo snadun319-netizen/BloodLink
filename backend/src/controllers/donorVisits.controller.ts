@@ -68,6 +68,28 @@ export async function lookupVisitDonor(req: AuthRequest, res: Response) {
   });
   res.json(result);
 }
+async function ensureConfirmedVisit(
+  client: PoolClient,
+  req: AuthRequest,
+  request: { id: number; organization_id: number; hospital_name: string },
+  donorId: number,
+) {
+  const existing = (await client.query('SELECT * FROM donor_visits WHERE request_id=$1 AND donor_id=$2', [request.id, donorId])).rows[0];
+  if (existing) return existing;
+  if ((await client.query("SELECT id FROM donor_visits WHERE donor_id=$1 AND organization_id=$2 AND status IN ('confirmed','arrived')", [donorId, request.organization_id])).rowCount) {
+    throw new HttpError(409, 'Open the donor’s existing visit in Donors.');
+  }
+  const key = crypto.randomUUID();
+  const row = (await client.query(
+    `INSERT INTO donor_visits(donor_id,organization_id,request_id,status,creation_key,created_by) VALUES($1,$2,$3,'confirmed',$4,$5) RETURNING *`,
+    [donorId, request.organization_id, request.id, key, req.user!.id],
+  )).rows[0];
+  await client.query("INSERT INTO donor_visit_events(visit_id,status,actor_id,operation_key) VALUES($1,'confirmed',$2,$3)", [row.id, req.user!.id, key]);
+  await notice(client, donorId, 'Attendance confirmed', `${request.hospital_name} has confirmed your attendance for request #${request.id}. Show your Donor ID when you arrive. You can cancel your mission if you cannot attend.`, `attendance:${row.id}`);
+  await audit(client, req, 'DONOR_ATTENDANCE_CONFIRMED', 'donor_visit', row.id, { requestId: request.id, donorId });
+  return row;
+}
+
 export async function confirmAttendance(req: AuthRequest, res: Response) {
   const requestId=positiveId(req.params.id),donorId=positiveId(req.body.donorId);
   const visit=await transaction(async client=>{
@@ -85,17 +107,11 @@ export async function confirmAttendance(req: AuthRequest, res: Response) {
       const globalSummary = await getGlobalDonorSummary(client, donorId);
       if (!globalSummary.interval_eligible) throw new HttpError(409, `Donation interval not passed. Next eligible date: ${globalSummary.next_eligible_date}.`);
     }
-    if ((await client.query("SELECT id FROM donor_visits WHERE donor_id=$1 AND organization_id=$2 AND status IN ('confirmed','arrived')",[donorId,request.organization_id])).rowCount) throw new HttpError(409,'Open the donor’s existing visit in Donors.');
-    const key=crypto.randomUUID();
-    const row=(await client.query(`INSERT INTO donor_visits(donor_id,organization_id,request_id,status,creation_key,created_by) VALUES($1,$2,$3,'confirmed',$4,$5) RETURNING *`,[donorId,request.organization_id,requestId,key,req.user!.id])).rows[0];
-    await client.query("INSERT INTO donor_visit_events(visit_id,status,actor_id,operation_key) VALUES($1,'confirmed',$2,$3)",[row.id,req.user!.id,key]);
     await client.query(`INSERT INTO request_response_reviews(request_id,donor_id,organization_id,reviewed_by,decision,reason)
       VALUES($1,$2,$3,$4,'approved','Attendance confirmed after donor review')
       ON CONFLICT (request_id,donor_id) DO UPDATE SET reviewed_by=EXCLUDED.reviewed_by,decision='approved',reason=EXCLUDED.reason,created_at=NOW()`,
       [requestId,donorId,request.organization_id,req.user!.id]);
-    await notice(client,donorId,'Attendance confirmed',`${request.hospital_name} has confirmed your attendance for request #${requestId}. Show your Donor ID when you arrive. You can cancel your mission if you cannot attend.`,`attendance:${row.id}`);
-    await audit(client,req,'DONOR_ATTENDANCE_CONFIRMED','donor_visit',row.id,{requestId,donorId});
-    return row;
+    return ensureConfirmedVisit(client, req, request, donorId);
   });
   res.json({visit});
 }
@@ -193,14 +209,18 @@ export async function reviewDonorResponse(req: AuthRequest, res: Response) {
        RETURNING *`,
       [requestId, donorId, request.organization_id, req.user!.id, decision, cleanReason, JSON.stringify(snapshot)],
     )).rows[0];
+    let visit = null;
+    if (decision === 'approved' && request.status === 'Active' && request.approval_status === 'Approved' && !notif.closed_at) {
+      visit = await ensureConfirmedVisit(client, req, request, donorId);
+    }
     if (decision === 'rejected' && !notif.closed_at) {
       await client.query('UPDATE notifications SET closed_at = NOW() WHERE id = $1', [notif.id]);
       await notice(client, donorId, 'Request response updated', `${request.hospital_name} could not confirm your participation for request #${requestId} at this time.`, `review-reject:${requestId}:${donorId}`);
     }
     await audit(client, req, 'REQUEST_DONOR_DECISION', 'blood_request', requestId, { donorId, decision });
-    return saved;
+    return { review: saved, visit };
   });
-  res.json({ review: result });
+  res.json(result);
 }
 export async function startDonorVisit(req: AuthRequest, res: Response) {
   const donorId=positiveId(req.params.id),key=uuid(req.body.operationKey);

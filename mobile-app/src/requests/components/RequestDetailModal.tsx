@@ -345,7 +345,7 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background },
   flex: { flex: 1, minWidth: 0 },
   width: { alignSelf: 'center', maxWidth: dimensions.content, width: '100%' },
-  top: { backgroundColor: c.crimson },
+  top: { backgroundColor: c.crimson, marginBottom: -1, paddingBottom: 1, zIndex: 1 },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
