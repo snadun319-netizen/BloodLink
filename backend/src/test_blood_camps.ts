@@ -7,6 +7,13 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 async function createDisposableDb() {
+  const configured = process.env.TEST_DATABASE_URL || process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
+  if (!configured) throw new Error('Set TEST_DATABASE_URL to a PostgreSQL account with CREATEDB permission');
+  const configuredUrl = new URL(configured);
+  if (!process.env.TEST_DATABASE_URL && !['localhost', '127.0.0.1', '[::1]'].includes(configuredUrl.hostname)) {
+    throw new Error('Remote tests require explicit TEST_DATABASE_URL');
+  }
+  process.env.DATABASE_URL = configured;
   const baseUrl = new URL(process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/postgres');
   const dbName = `bloodlink_camps_test_${crypto.randomBytes(4).toString('hex')}`;
   const adminUrl = new URL(baseUrl.toString());
