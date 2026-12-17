@@ -9,12 +9,10 @@ dotenv.config();
 async function createDisposableDb() {
   const configured = process.env.TEST_DATABASE_URL || process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
   if (!configured) throw new Error('Set TEST_DATABASE_URL to a PostgreSQL account with CREATEDB permission');
-  const configuredUrl = new URL(configured);
-  if (!process.env.TEST_DATABASE_URL && !['localhost', '127.0.0.1', '[::1]'].includes(configuredUrl.hostname)) {
+  const baseUrl = new URL(configured);
+  if (!process.env.TEST_DATABASE_URL && !['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname)) {
     throw new Error('Remote tests require explicit TEST_DATABASE_URL');
   }
-  process.env.DATABASE_URL = configured;
-  const baseUrl = new URL(process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/postgres');
   const dbName = `bloodlink_camps_test_${crypto.randomBytes(4).toString('hex')}`;
   const adminUrl = new URL(baseUrl.toString());
   adminUrl.pathname = '/postgres';
@@ -24,8 +22,10 @@ async function createDisposableDb() {
   testUrl.pathname = `/${dbName}`;
   process.env.DATABASE_URL = testUrl.toString();
   process.env.NODE_ENV = 'test';
-  process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-12345678901234567890';
-  process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-1234567890123456';
+  process.env.EMAIL_TRANSPORT = 'console';
+  process.env.RATE_LIMIT_STORE = 'memory';
+  process.env.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || crypto.randomBytes(48).toString('hex');
+  process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || crypto.randomBytes(48).toString('hex');
   return {
     dbName,
     async cleanup() {
